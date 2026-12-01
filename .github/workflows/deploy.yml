@@ -35,6 +35,17 @@ jobs:
         env:
           VITE_BASE_PATH: /finly/
 
+      - name: Install pitch dependencies
+        run: npm ci --prefix finly-pitch
+
+      - name: Build pitch
+        run: npm run build --prefix finly-pitch
+
+      - name: Publish pitch under /finly/pitch/
+        run: |
+          mkdir -p dist/pitch
+          cp -R finly-pitch/dist/. dist/pitch/
+
       # GitHub Pages serves 404.html for unknown paths. Reusing the SPA shell
       # lets React Router handle /movimientos, /metas, /analisis, etc.
       - name: Add SPA fallback
