@@ -177,7 +177,7 @@ function enterScene(index, direction = 1) {
 
   // 3. Animate copy entrance
   const copyElements = currentSlide.querySelectorAll(
-    '.kicker, h1, .lede, .check, .outro, .value-card, .promo__lockup, .promo__invite, .promo__cta'
+    '.kicker, h1, .lede, .check, .outro, .problem-card, .problem-visual, .promo__lockup, .promo__invite, .promo__cta'
   )
   gsap.fromTo(
     copyElements,
@@ -229,7 +229,7 @@ function goTo(targetIndex) {
   const direction = targetIndex > currentIndex ? 1 : -1
   const currentSlide = deck.getCurrentSlide()
   const copyElements = currentSlide.querySelectorAll(
-    '.kicker, h1, .lede, .check, .outro, .value-card, .promo__lockup, .promo__invite, .promo__cta'
+    '.kicker, h1, .lede, .check, .outro, .problem-card, .problem-visual, .promo__lockup, .promo__invite, .promo__cta'
   )
 
   // Smooth exit transition

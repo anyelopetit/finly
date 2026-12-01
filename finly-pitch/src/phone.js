@@ -1,16 +1,19 @@
 import { gsap } from 'gsap'
 
-// The Finly phone is a single element that lives beside the slides,
-// gliding smoothly across the stage between scenes while its screen keeps playing.
+// The Finly phone is a single persistent element beside the slides,
+// gliding smoothly across the stage between scenes while its screen plays.
 
-const money = (value, { mask = '••••', next } = {}) => `
-  <span class="money"><span class="real">${next ? `<span class="v1">${value}</span><span class="v2">${next}</span>` : value}</span><span class="mask">${mask}</span></span>`
+const money = (value, { next } = {}) => `
+  <span class="money"><span class="real">${next ? `<span class="v1">${value}</span><span class="v2">${next}</span>` : value}</span></span>`
 
-const tx = (icon, tint, title, sub, amount, positive) => `
-  <div class="tx">
+const tx = (icon, tint, title, sub, amount, bs, positive, extraClass = '') => `
+  <div class="tx ${extraClass}">
     <span class="tx__ico" style="background:${tint}">${icon}</span>
     <span class="tx__text"><b>${title}</b><small>${sub}</small></span>
-    <span class="tx__amt${positive ? ' is-positive' : ''}">${money(amount)}</span>
+    <span class="tx__right">
+      <span class="tx__amt${positive ? ' is-positive' : ''}">${money(amount)}</span>
+      <small class="tx__bs">${bs}</small>
+    </span>
   </div>`
 
 const CATEGORIES = [
@@ -38,17 +41,17 @@ const buildMarkup = ({ userName = 'Ana', avatar = 'A' } = {}) => `
       <header class="greet">
         <span class="avatar">${avatar}</span>
         <span class="greet__text"><small>Welcome back</small><b>Hi, ${userName}</b></span>
-        <span class="chip-local">LOCAL MODE</span>
+        <span class="chip-local">BCV · 930 Bs/$</span>
       </header>
 
       <div class="hero">
         <i class="hero__glow"></i>
         <div class="hero__top">
           <span>Total balance</span>
-          <span class="eye"><i class="eye__on"></i><span class="eye__open">👁</span><span class="eye__closed">🙈</span></span>
+          <span class="hero__rate">Auto-synced</span>
         </div>
-        <div class="hero__balance">${money('$1,910.50', { mask: '••••••', next: '$1,892.00' })}</div>
-        <div class="fx"><i class="fx__on"></i><span class="fx__label">USD ⇄ VES ·</span>${money('≈ Bs. 69,733.25', { mask: '••••••', next: '≈ Bs. 69,058.00' })}</div>
+        <div class="hero__balance">${money('$1,910.50', { next: '$1,892.00' })}</div>
+        <div class="fx"><span class="fx__label">USD ⇄ VES ·</span>${money('≈ Bs. 1,776,765', { next: '≈ Bs. 1,759,560' })}</div>
         <div class="hero__pills">
           <span class="pill"><small>INCOME</small><b class="is-lime">${money('+$850.00')}</b></span>
           <span class="pill"><small>EXPENSES</small><b class="is-pink">${money('-$189.50', { next: '-$208.00' })}</b></span>
@@ -60,11 +63,50 @@ const buildMarkup = ({ userName = 'Ana', avatar = 'A' } = {}) => `
         <div class="tx-new"><div class="tx tx--fresh">
           <span class="tx__ico" style="background:#fff0eb">☕</span>
           <span class="tx__text"><b>Specialty coffee</b><small class="is-saved">Just saved · USD</small></span>
-          <span class="tx__amt is-negative">${money('-$18.50')}</span>
+          <span class="tx__right">
+            <span class="tx__amt">-${'$'}18.50</span>
+            <small class="tx__bs">≈ Bs. 17,205.00</small>
+          </span>
         </div></div>
-        ${tx('💼', '#e9ddff', 'Bi-weekly salary', 'Salary · USD', '+$850.00', true)}
-        ${tx('🛒', '#eef4ff', 'Weekly groceries', 'Groceries · USD', '-$142.50')}
-        ${tx('⚡', '#eef4ff', 'Fiber internet', 'Utilities · USD', '-$35.00')}
+        ${tx('💼', '#e9ddff', 'Bi-weekly salary', 'Salary · USD', '+$850.00', '≈ Bs. 790,500.00', true)}
+        ${tx('🛒', '#eef4ff', 'Weekly groceries', 'Groceries · USD', '-$142.50', '≈ Bs. 132,525.00')}
+        ${tx('⚡', '#eef4ff', 'Fiber internet', 'Utilities · USD', '-$35.00', '≈ Bs. 32,550.00')}
+      </div>
+    </section>
+
+    <section class="scr scr--activity">
+      <div class="act-head">
+        <h3 class="scr__title">Activity</h3>
+        <span class="act-new">+ New</span>
+      </div>
+
+      <div class="act-search-row">
+        <div class="search-box">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>Search transactions...</span>
+        </div>
+        <button class="filter-btn" type="button" aria-label="Filters">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>
+          <i class="filter-badge">1</i>
+        </button>
+      </div>
+
+      <div class="type-pills">
+        <span class="tpill is-on">All</span>
+        <span class="tpill">Expenses</span>
+        <span class="tpill">Income</span>
+        <span class="tpill">Transfers</span>
+      </div>
+
+      <div class="act-groups">
+        <div class="act-day">TODAY</div>
+        ${tx('☕', '#fff0eb', 'Specialty coffee', 'Coffee shops · 09:41', '-$18.50', '≈ Bs. 17,205.00', false, 'act-cafe')}
+        ${tx('💼', '#e9ddff', 'Bi-weekly salary', 'Salary · Banesco', '+$850.00', '≈ Bs. 790,500.00', true, 'act-non-cafe')}
+
+        <div class="act-day act-non-cafe">YESTERDAY</div>
+        ${tx('🛒', '#eef4ff', 'Weekly groceries', 'Groceries · Cash', '-$142.50', '≈ Bs. 132,525.00', false, 'act-non-cafe')}
+        ${tx('⚡', '#eef4ff', 'Fiber internet', 'Utilities · Banesco', '-$35.00', '≈ Bs. 32,550.00', false, 'act-non-cafe')}
+        ${tx('🚕', '#eef4ff', 'City ride', 'Transport · Cash', '-$12.00', '≈ Bs. 11,160.00', false, 'act-non-cafe')}
       </div>
     </section>
 
@@ -82,28 +124,28 @@ const buildMarkup = ({ userName = 'Ana', avatar = 'A' } = {}) => `
         <div class="bar"><i class="bar__fill goal-fill"></i></div>
         <div class="goal__row goal__row--foot">
           <b>$<span class="goal-saved">180</span> / $300</b>
-          <span class="contrib"><span class="contrib__a">Pay $60</span><span class="contrib__b">✓ $60 paid</span></span>
+          <span class="contrib"><span class="contrib__a">Add payment</span><span class="contrib__b">✓ $60 paid</span></span>
         </div>
       </div>
 
       <div class="goal">
         <div class="goal__row">
-          <span class="goal__ico" style="background:#eef4ff">🛡️</span>
-          <span class="goal__text"><b>Emergency fund (USDT)</b><small>Inflation-proof · $900 / $1,500</small></span>
+          <span class="goal__ico goal__ico--usdt"><img src="./usdt.png" alt="USDT" class="goal__img" /></span>
+          <span class="goal__text"><b>USDT Savings</b><small>Savings goal · $900 / $1,500</small></span>
           <span class="goal__pct is-green">60%</span>
         </div>
-        <div class="bar"><i class="bar__fill" style="transform:scaleX(.6);background:#5d39ae"></i></div>
+        <div class="bar"><i class="bar__fill" style="transform:scaleX(.6);background:#26a17b"></i></div>
       </div>
 
       <div class="debt">
-        <span><small>SAVINGS GOAL</small><b>Home power backup · 75%</b></span>
-        <b class="is-lime">$120 left</b>
+        <span><small>EMERGENCY FUND · 67%</small><b>3-month cushion · $700 / $1,050</b></span>
+        <b class="is-lime">$350 left</b>
       </div>
     </section>
 
     <section class="scr scr--analytics">
       <div class="an-head">
-        <span><p class="scr__kicker">INSIGHTS</p><h3 class="scr__title">This month</h3></span>
+        <span><p class="scr__kicker">INSIGHTS</p><h3 class="scr__title">Financial health</h3></span>
         <span class="chip-lime">+34% saved</span>
       </div>
 
@@ -138,17 +180,17 @@ const buildMarkup = ({ userName = 'Ana', avatar = 'A' } = {}) => `
         </div>
         <div class="tips__list">
           <div class="tip tip--usdt">
-            <span class="tip__ico">🪙</span>
+            <span class="tip__ico">🛡️</span>
             <div class="tip__body">
-              <b>Protect surplus in USDT</b>
-              <small>Move extra VES to USDT Earn (5–10% APY) to beat devaluation.</small>
+              <b>Emergency Fund · $1,050 target</b>
+              <small>Calibrated to your $350/mo fixed costs (3-month cushion).</small>
             </div>
           </div>
           <div class="tip tip--micro">
-            <span class="tip__ico">☕</span>
+            <span class="tip__ico">💡</span>
             <div class="tip__body">
-              <b>Micro-expense alert · 18%</b>
-              <small>Cut small daily treats by 40% to save $180/yr for goals.</small>
+              <b>50 / 30 / 20 Rule · +$500 surplus</b>
+              <small>$250 needs · $150 goals &amp; savings · $100 personal.</small>
             </div>
           </div>
         </div>
@@ -170,9 +212,61 @@ const buildMarkup = ({ userName = 'Ana', avatar = 'A' } = {}) => `
       <span class="save">Save transaction ✓</span>
     </section>
 
+    <div class="filter-backdrop"></div>
+    <section class="filter-sheet">
+      <i class="sheet__grip"></i>
+      <div class="fs-head">
+        <h3>Filter activity</h3>
+        <span class="fs-reset">Reset</span>
+      </div>
+      <div class="fs-sec">
+        <small>CURRENCY</small>
+        <div class="fs-chips">
+          <span class="fchip is-on">All</span><span class="fchip">USD ($)</span><span class="fchip">VES (Bs.)</span><span class="fchip">USDT (₮)</span>
+        </div>
+      </div>
+      <div class="fs-sec">
+        <small>PERIOD</small>
+        <div class="fs-chips">
+          <span class="fchip is-on">This month</span><span class="fchip">Last 7 days</span><span class="fchip">Last month</span>
+        </div>
+      </div>
+      <div class="fs-sec">
+        <small>ACCOUNT</small>
+        <div class="fs-chips">
+          <span class="fchip is-on">All</span><span class="fchip">Banesco</span><span class="fchip">Binance</span><span class="fchip">Cash</span>
+        </div>
+      </div>
+      <div class="fs-sec">
+        <small>CATEGORY</small>
+        <div class="fs-chips">
+          <span class="fchip">🛒 Groceries</span><span class="fchip fchip--cafe">☕ Coffee<i class="fchip__sel"></i></span><span class="fchip">⚡ Utilities</span>
+        </div>
+      </div>
+      <div class="fs-sec">
+        <small>SORT BY</small>
+        <div class="fs-chips">
+          <span class="fchip is-on">Newest</span><span class="fchip">Highest</span><span class="fchip">Lowest</span>
+        </div>
+      </div>
+      <span class="filter-apply">Apply filters ✓</span>
+    </section>
+
+    <div class="pay-backdrop"></div>
+    <section class="pay-sheet">
+      <i class="sheet__grip"></i>
+      <h3>Pay Cashea debt</h3>
+      <div class="amount pay-amount">
+        <div class="amount__value"><span class="pay-ph">$0.00</span><span class="amount__typed">${[...'$60.00'].map(c => `<i class="pay-ch">${c}</i>`).join('')}</span></div>
+        <div class="amount__cur"><span class="is-on">USD ($)</span></div>
+      </div>
+      <p class="pay-meta">Remaining balance: <b>$120.00 → $60.00</b></p>
+      <span class="pay-confirm">Confirm payment ✓</span>
+    </section>
+
     <nav class="nav">
       <span class="tab tab--home">Home</span>
-      <span class="tab">Activity</span>
+      <span class="tab tab--activity">Activity</span>
       <span class="fab">+</span>
       <span class="tab tab--goals">Goals</span>
       <span class="tab tab--analytics">Insights</span>
@@ -193,8 +287,8 @@ export function createPhone(container, options = {}) {
   const q = selector => screen.querySelector(selector)
   const qa = selector => screen.querySelectorAll(selector)
 
-  // Initialize sheet position cleanly with GSAP
-  gsap.set(q('.sheet'), { autoAlpha: 0, yPercent: 100, y: 0 })
+  // Initialize sheets cleanly with GSAP
+  gsap.set([q('.sheet'), q('.filter-sheet'), q('.pay-sheet')], { autoAlpha: 0, yPercent: 100, y: 0 })
 
   function point(selector) {
     const target = q(selector)
@@ -211,19 +305,19 @@ export function createPhone(container, options = {}) {
   }
 
   const DEFAULTS = [
-    ['.mask, .v2, .eye__closed, .eye__on, .fx__on, .scr--goals, .scr--analytics, .sheet-backdrop, .ch, .cat__sel, .contrib__b, .goal__on, .cursor, .ripple', { autoAlpha: 0 }],
+    ['.v2, .scr--activity, .scr--goals, .scr--analytics, .sheet-backdrop, .filter-backdrop, .pay-backdrop, .ch, .pay-ch, .cat__sel, .fchip__sel, .filter-badge, .contrib__b, .goal__on, .cursor, .ripple', { autoAlpha: 0 }],
     ['.tips-card, .tip', { autoAlpha: 0, y: 10 }],
-    ['.real, .v1, .eye__open, .scr--home, .amount__ph, .contrib__a', { autoAlpha: 1 }],
-    ['.sheet', { autoAlpha: 0, yPercent: 100, y: 0 }],
+    ['.v1, .scr--home, .amount__ph, .pay-ph, .contrib__a, .act-non-cafe', { autoAlpha: 1 }],
+    ['.sheet, .filter-sheet, .pay-sheet', { autoAlpha: 0, yPercent: 100, y: 0 }],
     ['.tx-new', { height: 0, autoAlpha: 0 }],
     ['.tab--home', { color: '#5d39ae' }],
-    ['.tab--goals, .tab--analytics', { color: '#8e8b9e' }],
+    ['.tab--activity, .tab--goals, .tab--analytics', { color: '#8e8b9e' }],
     ['.goal-pct', { innerText: 60 }],
     ['.goal-saved', { innerText: 180 }],
     ['.goal-fill', { scaleX: 0.60 }],
     ['.donut__seg', { attr: { 'stroke-dasharray': '0 100' } }],
     ['.bars__bar', { scaleY: 0 }],
-    ['.fab, .save, .contrib, .eye, .fx', { scale: 1 }],
+    ['.fab, .save, .contrib, .filter-btn, .filter-apply, .pay-confirm', { scale: 1 }],
   ]
 
   function reset(duration = 0) {

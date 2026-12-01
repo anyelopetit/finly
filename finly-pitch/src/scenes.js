@@ -1,8 +1,7 @@
 import { gsap } from 'gsap'
 
-// The four scenes of the Finly investor pitch. Each scene supplies its copy, where the phone
-// stands on the stage, and a `loop`: the app demo that repeats on the phone until the
-// presenter moves on. `checks` light up the first time their tap happens in the loop.
+// The four scenes of the Finly investor pitch:
+// 01 Problem -> 02 Transactions (Add + Activity & Filters at 930 Bs/$) -> 03 Growth (Insights -> Goals & Debt Payment) -> 04 Finly (Promo Finale).
 
 const check = (label, i) => `
   <li class="check">
@@ -22,149 +21,172 @@ const stepCopy = scene => `
 
 /* ----------------------------------- loops ----------------------------------- */
 
-// Scene 01: the phone breathes peacefully on the right while value cards float on the left.
-function heroLoop(phone, section) {
+// Scene 01: calm ambient float on the problem diagram and cards.
+function problemLoop(_phone, section) {
   const breathe = { repeat: -1, yoyo: true, ease: 'sine.inOut' }
   const timeline = gsap.timeline()
-  timeline
-    .fromTo(phone.el, { y: 0 }, { y: -10, duration: 3, ...breathe }, 0)
-    .fromTo(phone.q('.hero__glow'), { x: 0, y: 0, scale: 1 }, { x: -45, y: 35, scale: 1.3, duration: 3.5, ...breathe }, 0)
-  section.querySelectorAll('.value-card').forEach((card, i) => {
-    timeline.fromTo(card, { y: 3 }, { y: -4, duration: 2.2, ...breathe }, i * 0.5)
-  })
+  const visual = section.querySelector('.problem-img')
+  const cards = section.querySelectorAll('.problem-card')
+  if (visual) timeline.fromTo(visual, { y: 0 }, { y: -8, duration: 3.2, ...breathe }, 0.7)
+  if (cards.length) timeline.fromTo(cards, { y: 0 }, { y: -5, duration: 2.8, ...breathe }, 0.7)
   return timeline
 }
 
-// Scene 02: tap the USD ⇄ VES pill, then the eye to hide every number, then show them again.
-function privacyLoop(phone) {
-  const q = phone.q
-  const timeline = gsap.timeline({ repeat: -1, repeatDelay: 0.5 })
-  phone.showCursorAt(timeline, '.list-head', 0)
-  phone.moveTo(timeline, '.fx', 0.6, 0.8)
-  phone.tap(timeline, '.fx', 1.5, '.fx')
-  timeline
-    .to(q('.fx__on'), { autoAlpha: 1, duration: 0.3 }, 1.5)
-    .to(q('.fx__on'), { autoAlpha: 0, duration: 0.5 }, 3.1)
-  phone.moveTo(timeline, '.eye', 3.3, 0.8)
-  phone.tap(timeline, '.eye', 4.2, '.eye')
-  const hide = [phone.qa('.real'), q('.eye__open')]
-  const show = [phone.qa('.mask'), q('.eye__closed'), q('.eye__on')]
-  timeline
-    .to(hide, { autoAlpha: 0, duration: 0.3 }, 4.25)
-    .to(show, { autoAlpha: 1, duration: 0.3 }, 4.25)
-  phone.tap(timeline, '.eye', 6.5, '.eye')
-  timeline
-    .to(show, { autoAlpha: 0, duration: 0.3 }, 6.55)
-    .to(hide, { autoAlpha: 1, duration: 0.3 }, 6.55)
-  phone.hideCursor(timeline, 7.4)
-  timeline.to({}, { duration: 0.6 }, 7.8)
-  return timeline
-}
-
-// Scene 03: the lime button opens the sheet, $18.50 is typed, Coffee shops is picked, saved.
+// Scene 02: add $18.50 coffee on Home (930 Bs/$), then open Activity and filter by Coffee.
 function createLoop(phone) {
   const q = phone.q
   const timeline = gsap.timeline({ repeat: -1, repeatDelay: 0.5 })
   const updated = [phone.qa('.v2')]
   const previous = [phone.qa('.v1')]
+  const goTo = (from, to, tab, at) => {
+    timeline
+      .to(q(from), { autoAlpha: 0, duration: 0.35 }, at)
+      .fromTo(q(to), { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: 'power3.out' }, at + 0.05)
+      .to(phone.qa('.tab--home, .tab--activity, .tab--goals, .tab--analytics'), { color: '#8e8b9e', duration: 0.25 }, at)
+      .to(q(tab), { color: '#5d39ae', duration: 0.25 }, at)
+  }
 
+  // 1. Add transaction on Home
   phone.showCursorAt(timeline, '.txs', 0)
-  phone.moveTo(timeline, '.fab', 0.5, 0.85)
-  phone.tap(timeline, '.fab', 1.4, '.fab')
-
-  // Bottom modal slides up clearly
+  phone.moveTo(timeline, '.fab', 0.45, 0.7)
+  phone.tap(timeline, '.fab', 1.2, '.fab')
   timeline
-    .to(q('.sheet-backdrop'), { autoAlpha: 1, duration: 0.4 }, 1.45)
-    .to(q('.sheet'), { autoAlpha: 1, yPercent: 0, y: 0, duration: 0.65, ease: 'power3.out' }, 1.45)
+    .to(q('.sheet-backdrop'), { autoAlpha: 1, duration: 0.35 }, 1.25)
+    .to(q('.sheet'), { autoAlpha: 1, yPercent: 0, y: 0, duration: 0.55, ease: 'power3.out' }, 1.25)
 
-  // Cursor moves to amount, types $18.50
-  phone.moveTo(timeline, '.amount', 2.1, 0.55)
+  phone.moveTo(timeline, '.amount', 1.85, 0.45)
   timeline
-    .to(q('.amount__ph'), { autoAlpha: 0, duration: 0.15 }, 2.5)
-    .to(phone.qa('.ch'), { autoAlpha: 1, duration: 0.08, stagger: 0.12 }, 2.55)
+    .to(q('.amount__ph'), { autoAlpha: 0, duration: 0.12 }, 2.2)
+    .to(phone.qa('.ch'), { autoAlpha: 1, duration: 0.07, stagger: 0.1 }, 2.25)
 
-  // Picks Coffee category
-  phone.moveTo(timeline, '.cat--cafe', 3.4, 0.65)
-  phone.tap(timeline, '.cat--cafe', 4.1)
-  timeline.to(q('.cat--cafe .cat__sel'), { autoAlpha: 1, duration: 0.2 }, 4.15)
+  phone.moveTo(timeline, '.cat--cafe', 3.0, 0.55)
+  phone.tap(timeline, '.cat--cafe', 3.6)
+  timeline.to(q('.cat--cafe .cat__sel'), { autoAlpha: 1, duration: 0.18 }, 3.65)
 
-  // Clicks Save button
-  phone.moveTo(timeline, '.save', 4.5, 0.65)
-  phone.tap(timeline, '.save', 5.25, '.save')
-
-  // Modal slides down
+  phone.moveTo(timeline, '.save', 3.95, 0.55)
+  phone.tap(timeline, '.save', 4.55, '.save')
   timeline
-    .to(q('.sheet'), { autoAlpha: 0, yPercent: 100, y: 0, duration: 0.55, ease: 'power3.in' }, 5.45)
-    .to(q('.sheet-backdrop'), { autoAlpha: 0, duration: 0.45 }, 5.55)
-    // New transaction item animates into list
-    .to(q('.tx-new'), { height: 72, autoAlpha: 1, duration: 0.6, ease: 'power3.out' }, 6.0)
-    .to(previous, { autoAlpha: 0, duration: 0.35 }, 6.05)
-    .to(updated, { autoAlpha: 1, duration: 0.35 }, 6.05)
-    // Quietly reset sheet fields
-    .set([phone.qa('.ch'), q('.cat--cafe .cat__sel')], { autoAlpha: 0 }, 6.2)
-    .set(q('.amount__ph'), { autoAlpha: 1 }, 6.2)
+    .to(q('.sheet'), { autoAlpha: 0, yPercent: 100, y: 0, duration: 0.45, ease: 'power3.in' }, 4.7)
+    .to(q('.sheet-backdrop'), { autoAlpha: 0, duration: 0.35 }, 4.75)
+    .to(q('.tx-new'), { height: 74, autoAlpha: 1, duration: 0.55, ease: 'power3.out' }, 5.1)
+    .to(previous, { autoAlpha: 0, duration: 0.3 }, 5.15)
+    .to(updated, { autoAlpha: 1, duration: 0.3 }, 5.15)
+    .set([phone.qa('.ch'), q('.cat--cafe .cat__sel')], { autoAlpha: 0 }, 5.3)
+    .set(q('.amount__ph'), { autoAlpha: 1 }, 5.3)
 
-  phone.hideCursor(timeline, 6.6)
+  // 2. Switch to Activity tab & open Filter drawer
+  phone.moveTo(timeline, '.tab--activity', 6.3, 0.7)
+  phone.tap(timeline, '.tab--activity', 7.05)
+  goTo('.scr--home', '.scr--activity', '.tab--activity', 7.1)
+
+  phone.moveTo(timeline, '.filter-btn', 7.75, 0.6)
+  phone.tap(timeline, '.filter-btn', 8.4, '.filter-btn')
   timeline
-    .to(q('.tx-new'), { height: 0, autoAlpha: 0, duration: 0.55, ease: 'power2.inOut' }, 9.2)
-    .to(updated, { autoAlpha: 0, duration: 0.35 }, 9.2)
-    .to(previous, { autoAlpha: 1, duration: 0.35 }, 9.2)
-    .to({}, { duration: 0.4 }, 9.8)
+    .to(q('.filter-backdrop'), { autoAlpha: 1, duration: 0.35 }, 8.45)
+    .to(q('.filter-sheet'), { autoAlpha: 1, yPercent: 0, y: 0, duration: 0.55, ease: 'power3.out' }, 8.45)
+
+  phone.moveTo(timeline, '.fchip--cafe', 9.05, 0.55)
+  phone.tap(timeline, '.fchip--cafe', 9.65)
+  timeline.to(q('.fchip--cafe .fchip__sel'), { autoAlpha: 1, duration: 0.18 }, 9.7)
+
+  phone.moveTo(timeline, '.filter-apply', 10.0, 0.55)
+  phone.tap(timeline, '.filter-apply', 10.6, '.filter-apply')
+  timeline
+    .to(q('.filter-sheet'), { autoAlpha: 0, yPercent: 100, y: 0, duration: 0.45, ease: 'power3.in' }, 10.75)
+    .to(q('.filter-backdrop'), { autoAlpha: 0, duration: 0.35 }, 10.8)
+    .to(q('.filter-badge'), { autoAlpha: 1, duration: 0.25 }, 10.9)
+    .to(phone.qa('.act-non-cafe'), { autoAlpha: 0, height: 0, margin: 0, paddingTop: 0, paddingBottom: 0, duration: 0.4, ease: 'power2.inOut' }, 10.95)
+
+  phone.hideCursor(timeline, 11.4)
+
+  // 3. Return cleanly to Home for next loop
+  goTo('.scr--activity', '.scr--home', '.tab--home', 13.4)
+  timeline
+    .set(q('.tx-new'), { height: 0, autoAlpha: 0 }, 13.95)
+    .set(updated, { autoAlpha: 0 }, 13.95)
+    .set(previous, { autoAlpha: 1 }, 13.95)
+    .set([q('.filter-badge'), q('.fchip--cafe .fchip__sel')], { autoAlpha: 0 }, 13.95)
+    .set(phone.qa('.act-non-cafe'), { clearProps: 'height,margin,paddingTop,paddingBottom', autoAlpha: 1 }, 13.95)
+    .to({}, { duration: 0.2 }, 14.0)
+
   return timeline
 }
 
-// Scene 04: open Goals & Debts, pay a $60 Cashea quota, then open Insights and reveal smart tips.
+// Scene 03: open Insights first (donut, bars, calibrated tips), then Goals & Debts and pay a Cashea quota.
 function growLoop(phone) {
   const q = phone.q
   const timeline = gsap.timeline({ repeat: -1, repeatDelay: 0.5 })
   const goTo = (from, to, tab, at) => {
     timeline
-      .to(q(from), { autoAlpha: 0, duration: 0.4 }, at)
-      .fromTo(q(to), { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power3.out' }, at + 0.05)
-      .to(phone.qa('.tab--home, .tab--goals, .tab--analytics'), { color: '#8e8b9e', duration: 0.3 }, at)
-      .to(q(tab), { color: '#5d39ae', duration: 0.3 }, at)
+      .to(q(from), { autoAlpha: 0, duration: 0.35 }, at)
+      .fromTo(q(to), { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: 'power3.out' }, at + 0.05)
+      .to(phone.qa('.tab--home, .tab--activity, .tab--goals, .tab--analytics'), { color: '#8e8b9e', duration: 0.25 }, at)
+      .to(q(tab), { color: '#5d39ae', duration: 0.25 }, at)
   }
 
+  // 1. Open Insights first
   phone.showCursorAt(timeline, '.hero', 0)
-  phone.moveTo(timeline, '.tab--goals', 0.5, 0.85)
-  phone.tap(timeline, '.tab--goals', 1.4)
-  goTo('.scr--home', '.scr--goals', '.tab--goals', 1.45)
-  phone.moveTo(timeline, '.contrib', 2.2, 0.8)
-  phone.tap(timeline, '.contrib', 3.1, '.contrib')
-  timeline
-    .to(q('.goal-pct'), { innerText: 80, snap: { innerText: 1 }, duration: 1, ease: 'power2.out' }, 3.15)
-    .to(q('.goal-saved'), { innerText: 240, snap: { innerText: 1 }, duration: 1, ease: 'power2.out' }, 3.15)
-    .to(q('.goal-fill'), { scaleX: 0.80, duration: 1, ease: 'power3.out' }, 3.15)
-    .to(q('.contrib__a'), { autoAlpha: 0, duration: 0.25 }, 3.15)
-    .to(q('.contrib__b'), { autoAlpha: 1, duration: 0.25 }, 3.15)
-    .to(q('.goal__on'), { autoAlpha: 1, duration: 0.3 }, 3.15)
-  phone.moveTo(timeline, '.tab--analytics', 4.8, 0.85)
-  phone.tap(timeline, '.tab--analytics', 5.7)
-  goTo('.scr--goals', '.scr--analytics', '.tab--analytics', 5.75)
+  phone.moveTo(timeline, '.tab--analytics', 0.45, 0.75)
+  phone.tap(timeline, '.tab--analytics', 1.25)
+  goTo('.scr--home', '.scr--analytics', '.tab--analytics', 1.3)
+
   phone.qa('.donut__seg').forEach((seg, i) => {
-    timeline.to(seg, { attr: { 'stroke-dasharray': `${seg.dataset.pct} 100` }, duration: 0.9, ease: 'power2.inOut' }, 5.9 + i * 0.14)
+    timeline.to(seg, { attr: { 'stroke-dasharray': `${seg.dataset.pct} 100` }, duration: 0.8, ease: 'power2.inOut' }, 1.45 + i * 0.12)
   })
   timeline
-    .to(phone.qa('.bars__bar'), { scaleY: 1, duration: 0.8, stagger: 0.06, ease: 'power3.out' }, 6.3)
-    .fromTo(q('.tips-card'), { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: 'power3.out' }, 6.7)
-    .fromTo(phone.qa('.tip'), { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.4, stagger: 0.15, ease: 'power3.out' }, 6.85)
-  phone.hideCursor(timeline, 7.6)
-  goTo('.scr--analytics', '.scr--home', '.tab--home', 11.2)
-  // Reset for next pass
+    .to(phone.qa('.bars__bar'), { scaleY: 1, duration: 0.7, stagger: 0.05, ease: 'power3.out' }, 1.85)
+    .fromTo(q('.tips-card'), { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: 'power3.out' }, 2.35)
+    .fromTo(phone.qa('.tip'), { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.4, stagger: 0.14, ease: 'power3.out' }, 2.5)
+
+  // 2. Switch to Goals & Debts and open Pay Debt modal
+  phone.moveTo(timeline, '.tab--goals', 4.6, 0.75)
+  phone.tap(timeline, '.tab--goals', 5.4)
+  goTo('.scr--analytics', '.scr--goals', '.tab--goals', 5.45)
+
+  phone.moveTo(timeline, '.contrib', 6.1, 0.65)
+  phone.tap(timeline, '.contrib', 6.8, '.contrib')
   timeline
-    .set(phone.qa('.donut__seg'), { attr: { 'stroke-dasharray': '0 100' } }, 11.8)
-    .set(phone.qa('.bars__bar'), { scaleY: 0 }, 11.8)
-    .set([q('.tips-card'), phone.qa('.tip')], { autoAlpha: 0, y: 10 }, 11.8)
-    .set(q('.goal-pct'), { innerText: 60 }, 11.8)
-    .set(q('.goal-saved'), { innerText: 180 }, 11.8)
-    .set(q('.goal-fill'), { scaleX: 0.60 }, 11.8)
-    .set([q('.contrib__b'), q('.goal__on')], { autoAlpha: 0 }, 11.8)
-    .set(q('.contrib__a'), { autoAlpha: 1 }, 11.8)
-    .to({}, { duration: 0.2 }, 11.8)
+    .to(q('.pay-backdrop'), { autoAlpha: 1, duration: 0.35 }, 6.85)
+    .to(q('.pay-sheet'), { autoAlpha: 1, yPercent: 0, y: 0, duration: 0.55, ease: 'power3.out' }, 6.85)
+
+  phone.moveTo(timeline, '.pay-amount', 7.4, 0.45)
+  timeline
+    .to(q('.pay-ph'), { autoAlpha: 0, duration: 0.12 }, 7.75)
+    .to(phone.qa('.pay-ch'), { autoAlpha: 1, duration: 0.07, stagger: 0.1 }, 7.8)
+
+  phone.moveTo(timeline, '.pay-confirm', 8.4, 0.55)
+  phone.tap(timeline, '.pay-confirm', 9.0, '.pay-confirm')
+  timeline
+    .to(q('.pay-sheet'), { autoAlpha: 0, yPercent: 100, y: 0, duration: 0.45, ease: 'power3.in' }, 9.15)
+    .to(q('.pay-backdrop'), { autoAlpha: 0, duration: 0.35 }, 9.2)
+    .to(q('.goal-pct'), { innerText: 80, snap: { innerText: 1 }, duration: 0.9, ease: 'power2.out' }, 9.35)
+    .to(q('.goal-saved'), { innerText: 240, snap: { innerText: 1 }, duration: 0.9, ease: 'power2.out' }, 9.35)
+    .to(q('.goal-fill'), { scaleX: 0.80, duration: 0.9, ease: 'power3.out' }, 9.35)
+    .to(q('.contrib__a'), { autoAlpha: 0, duration: 0.2 }, 9.35)
+    .to(q('.contrib__b'), { autoAlpha: 1, duration: 0.2 }, 9.35)
+    .to(q('.goal__on'), { autoAlpha: 1, duration: 0.25 }, 9.35)
+    .set(phone.qa('.pay-ch'), { autoAlpha: 0 }, 9.5)
+    .set(q('.pay-ph'), { autoAlpha: 1 }, 9.5)
+
+  phone.hideCursor(timeline, 10.2)
+
+  // 3. Reset cleanly for next loop
+  goTo('.scr--goals', '.scr--home', '.tab--home', 12.2)
+  timeline
+    .set(phone.qa('.donut__seg'), { attr: { 'stroke-dasharray': '0 100' } }, 12.8)
+    .set(phone.qa('.bars__bar'), { scaleY: 0 }, 12.8)
+    .set([q('.tips-card'), phone.qa('.tip')], { autoAlpha: 0, y: 10 }, 12.8)
+    .set(q('.goal-pct'), { innerText: 60 }, 12.8)
+    .set(q('.goal-saved'), { innerText: 180 }, 12.8)
+    .set(q('.goal-fill'), { scaleX: 0.60 }, 12.8)
+    .set([q('.contrib__b'), q('.goal__on')], { autoAlpha: 0 }, 12.8)
+    .set(q('.contrib__a'), { autoAlpha: 1 }, 12.8)
+    .to({}, { duration: 0.2 }, 12.8)
+
   return timeline
 }
 
-// Scene 05: gentle ambient glow on the promotional Finly brand lockup.
+// Scene 04: gentle ambient glow on the promotional Finly brand lockup.
 function promoLoop(_phone, section) {
   const breathe = { repeat: -1, yoyo: true, ease: 'sine.inOut' }
   const timeline = gsap.timeline()
@@ -182,7 +204,6 @@ export function getSpeaker() {
   const params = new URLSearchParams(window.location.search)
   const raw = (params.get('s') || '').trim().toLowerCase()
   if (raw === 'd') return 'daniela'
-  if (raw === 'a') return 'anyelo'
   return 'anyelo'
 }
 
@@ -203,29 +224,31 @@ export const SPEAKERS = {
 
 const NOTES = {
   anyelo: {
-    clarity:
-      'Hello, Sharks. My name is Anyelo, and I’m the founder of Finly. Let me start with a question: do you know exactly how much money you have right now? In Venezuela, most people can’t answer that. They earn in dollars, they pay in bolívares, and the exchange rate changes every day. So they keep notes on paper, use complicated spreadsheets, or simply guess. Finly fixes that. It’s a personal finance app that makes your money clear in seconds.',
-    currency:
-      'Here is the first thing our users see: one balance, in dollars and in bolívares at the same time. When I tap the conversion, the app uses the exchange rate that I choose, so the numbers always make sense. Now imagine you are on the bus or in a café, and you don’t want people to see how much money you have. One tap on the eye, and every number is hidden. Tap again, and it comes back. And because Finly works local-first, your financial data stays on your own phone.',
+    problem:
+      'Hello, Sharks. My name is Anyelo, and I’m the founder of Finly. Let me start with a simple truth: people work hard to earn money, but most of us have no idea where it actually goes. Small daily coffees, forgotten subscriptions, transfer fees, and constant exchange-rate changes quietly eat away our balance. Especially in Latin America, where we juggle dollars and bolívares every single day, answering “How much real money do I have left?” feels impossible. That’s why we built Finly.',
     transactions:
-      'The biggest reason people stop tracking their money is that it takes too long. So we made it fast. I just bought a coffee for eighteen fifty. I tap the lime button, I type the amount, I choose “coffee shops”, and I save it. That’s it: three seconds. The new expense appears in my activity, and my balance updates immediately, in both currencies. If it’s this easy, people actually do it every day.',
+      'Finly makes tracking effortless. First, your BCV exchange rate syncs automatically whenever you open the app—here at 930 bolívares per dollar. Logging a coffee takes three seconds: tap the lime plus button, type eighteen fifty, pick Coffee shops, and save. Both your USD balance and your bolívares equivalent update live. And when you open Activity, every movement is grouped by day with its exact bolívares value, plus instant search and full filters by currency, period, account, and category.',
     growth:
-      'But Finly is not only about the past. It’s about the future. Meet Ana. Like millions of Venezuelans, she buys with Cashea installments and protects her emergency fund in USDT. With one tap, she logs her sixty-dollar Cashea quota and watches her balance drop to one installment left. Then, in Insights, she sees her spending breakdown, monthly income vs. expenses, and smart inflation-proof tips—like moving surplus bolívares into USDT Earn and cutting daily micro-expenses. When people understand their money, they make better decisions.',
+      'Finly also helps you grow your future. First, in Insights, you see your spending breakdown, monthly income vs. expenses, and smart strategies calibrated to your actual fixed costs and income—like your 3-month emergency cushion and the 50/30/20 surplus rule. Then, in Goals & Debts, users can track any savings target or installment plan they create. With one tap, they log a payment, enter the amount, and watch their debt shrink in real time.',
     promo:
-      'Sharks, millions of people work hard every day, but still feel stressed because they cannot see their money clearly. Finly changes that in seconds. Scan, open the app, and experience it yourselves today. Understand your money, improve your future. Thank you—I’m ready for your questions.',
+      'Sharks, millions of people work hard every day, yet still feel stressed because they cannot see their money clearly. Finly turns financial chaos into clarity in seconds. Scan, open the app, and experience it yourselves today. Understand your money, improve your future. Thank you—I’m ready for your questions.',
   },
   daniela: {
-    clarity:
-      'Hello, Sharks. My name is Daniela, and I’m co-founder of Finly. Imagine getting paid in dollars, paying for lunch in bolívares, and checking an exchange rate that moves every morning. When people ask, “How much money do I actually have left this week?”—most of us just guess. Paper notes get lost and spreadsheets take too much time. That’s why we created Finly: a calm, modern personal finance app that makes your dual-currency money clear in seconds.',
-    currency:
-      'Let me show you how it feels when you open Finly. Right at the top, you see your real balance in dollars and bolívares side by side, calculated automatically with your preferred rate. And because safety matters in everyday life, if you are in line at the store or riding public transport, one tap on the eye icon hides every single number on your screen. Best of all, Finly is local-first—your financial life stays private on your own phone.',
+    problem:
+      'Hello, sharks! Let me start with a question: Have you ever reached the end of the month and wondered where all your money went? This is a common problem. Many people struggle to organize their finances. They receive money, pay their expenses, but they don\'t really know how much they spend, where their money goes, or how much they can actually save. That\'s why I created Finly, a personal finance app designed to help people understand and improve their financial habits. But Finly is more than just an expense tracker. It doesn\'t only record your money movements; it uses that information to help you make better financial decisions.',
     transactions:
-      'People don’t quit finance apps because they don’t care—they quit because logging expenses feels like homework. In Finly, it takes three seconds. Say I just bought a coffee for eighteen fifty. I tap the lime plus button, type the amount, pick “Coffee shops”, and save. Instantly, the expense is in my history and both my dollar and bolívar totals update live. Simple enough to use every single day.',
+      'Here\'s how it works: you log your income and expenses, and organize everything into categories. That way, you get a clear view of your spending and your available balance.',
     growth:
-      'Finly also helps you plan ahead instead of just reacting. Here you can see my Cashea installments right alongside my USDT emergency fund. With one tap, I pay a sixty-dollar Cashea quota and watch my progress jump to eighty percent. Then, in Insights, Finly breaks down where my money goes each month and gives me practical, Venezuela-ready tips—like protecting extra bolívares in USDT and spotting small daily micro-expenses.',
+      'Plus, you can visualize all this data through charts to see where and when you spend the most, and easily compare across different categories or timeframes—like, months, quarters, etc. But one of our most important features is savings planning. You can set financial goals, decide how much you want to save, and track your progress. Finly also helps you identify spending habits, create a plan to cut back on expenses, and stay on top of paying off debt. In addition, financial education is built right into the app, with helpful tips and simple explanations to help you understand your financial situation.',
     promo:
-      'Sharks, we built Finly so anyone can go from financial stress to total clarity in seconds—without giving up their privacy. I invite you to open Finly, try it on your own phone, and see how effortless managing two currencies can be. Understand your money, improve your future. Thank you!',
+      'Now, you might be wondering: how much would it cost to bring this idea to life? We plan to start with an MVP—or Minimum Viable Product—which is the first functional version of the app with just the core features. This lets us launch quickly, test it with real users, and improve it based on their feedback. We estimate an initial investment of $6,000 to $8,000, with about three months of development. To monetize, we\'ll use a freemium business model: the basic version will be free, while a premium subscription at $2.99 a month will unlock deeper analytics, advanced insights, and extra planning tools. To put that into perspective, with just 500 premium subscribers, we\'d generate nearly $1,500 in monthly revenue. We believe Finly is worth investing in because it addresses a real everyday problem. People don\'t just need to know how much money they have; they need to understand how to manage it. Our goal is to make financial organization simple, accessible, and useful for everyone. Finly: Understand your money. Improve your future. Thank you and I’m ready for your questions!',
   },
+}
+
+const PROBLEM_ICONS = {
+  coffee: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#bef532" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>`,
+  card: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#bef532" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>`,
+  leaks: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#bef532" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`,
 }
 
 /* ---------------------------------- scenes ----------------------------------- */
@@ -236,82 +259,73 @@ export function getScenes(speaker = getSpeaker()) {
 
   return [
     {
-      id: 'clarity',
-      rail: '01 Clarity',
-      side: 'left',
-      phone: { x: 410, rotationY: -8, scale: 1 },
-      loop: heroLoop,
+      id: 'problem',
+      rail: '01 Problem',
+      phone: { hidden: true },
+      loop: problemLoop,
       markup: () => `
-        <div class="copy copy--left">
-          <p class="kicker kicker--pill">USD ⇄ VES · Money made clear</p>
-          <h1 class="hero-title">Your money,<br><em>clear in seconds.</em></h1>
-          <p class="lede">${
-            isDaniela
-              ? 'Built for everyday dual-currency life: instant USD &amp; Bs. clarity, one-tap privacy, and zero spreadsheets.'
-              : 'The personal finance app built for dual-currency reality. Instant conversion, offline privacy, and zero spreadsheets.'
-          }</p>
-          <div class="hero-chips">
-            ${[
-              ['💵', 'Two currencies, one app', 'Track dollars ($) and bolívares (Bs.) together'],
-              ['👁', 'Privacy mode', 'Hide sensitive balances with one quick tap'],
-              ['⚡', 'Local-first & fast', 'Your financial data never leaves your device'],
-            ].map(([emoji, title, sub]) => `<div class="value-card"><span>${emoji}</span><p><b>${title}</b><small>${sub}</small></p></div>`).join('')}
+        <div class="problem-slide">
+          <div class="copy copy--problem">
+            <p class="kicker kicker--pill">THE FINANCIAL REALITY</p>
+            <h1 class="problem-title">You earn money.<br><em>But where does it go?</em></h1>
+            <p class="lede">For most people, tracking money is a challenge, especially in Latin America, where we handle multiple currencies, accounts and constant exchange-rate changes.</p>
+            <div class="problem-cards">
+              <div class="problem-card">
+                <span class="problem-card__ico">${PROBLEM_ICONS.coffee}</span>
+                <p><b>Invisible expenses</b><small>Small purchases and subscriptions add up.</small></p>
+              </div>
+              <div class="problem-card">
+                <span class="problem-card__ico">${PROBLEM_ICONS.card}</span>
+                <p><b>Debt blindness</b><small>It’s hard to know how much we owe and when to pay.</small></p>
+              </div>
+              <div class="problem-card">
+                <span class="problem-card__ico">${PROBLEM_ICONS.leaks}</span>
+                <p><b>Money leaks</b><small>Fees and exchange rates quietly eat away our money.</small></p>
+              </div>
+            </div>
+          </div>
+          <div class="problem-visual">
+            <img src="./problems.png" alt="Multiple currencies and invisible expenses leading to unknown real balance" class="problem-img" />
           </div>
         </div>`,
-      notes: notes.clarity,
-    },
-    {
-      id: 'currency',
-      rail: '02 Dual currency',
-      side: 'left',
-      phone: { x: 410, rotationY: -10, scale: 1 },
-      loop: privacyLoop,
-      kicker: 'Step 01 · Total control',
-      title: 'Dual Currency &amp; Privacy',
-      lede: 'See your dollars and bolívares side by side, in real time, and hide every number with a single tap.',
-      checks: [
-        { label: 'Instant USD ⇄ VES conversion', at: 1.5 },
-        { label: 'Privacy mode for public places', at: 4.25 },
-        { label: 'Your data stays on your device', at: 6.55 },
-      ],
-      notes: notes.currency,
+      notes: notes.problem,
     },
     {
       id: 'transactions',
-      rail: '03 Transactions',
+      rail: '02 Transactions',
       side: 'right',
       phone: { x: -410, rotationY: 10, scale: 1 },
       loop: createLoop,
-      kicker: 'Step 02 · Saved in three seconds',
+      kicker: 'Step 01 · Effortless tracking',
       title: 'Create Your Transactions',
-      lede: 'Tap the lime button, type the amount, pick a category, and your balance updates instantly.',
+      lede: 'Log expenses in seconds with auto-synced Bs. equivalents, then search and filter every movement by day or category.',
       checks: [
-        { label: 'One tap from the + button', at: 1.45 },
-        { label: 'Smart categories with icons', at: 4.15 },
-        { label: 'Dual balance updated live', at: 6.05 },
+        { label: 'One tap from the + button', at: 1.25 },
+        { label: 'Live exchange rate updates', at: 5.15 },
+        { label: 'Search & filter activity by day or category', at: 7.1 },
       ],
       notes: notes.transactions,
     },
     {
       id: 'growth',
-      rail: '04 Growth',
+      rail: '03 Growth',
       side: 'left',
       phone: { x: 410, rotationY: -10, scale: 1 },
       loop: growLoop,
-      kicker: 'Step 03 · Goals &amp; insights',
+      kicker: 'Step 02 · Insights &amp; goals',
       title: 'Grow Your Future',
-      lede: 'Pay off Cashea quotas on time, protect your savings in USDT, and get smart tips tailored to your reality.',
+      lede: 'Understand where your money goes, get calibrated budgeting strategies, and track every savings goal or debt.',
       checks: [
-        { label: 'Track Cashea installments & USDT savings', at: 3.15 },
-        { label: 'Spending breakdown & monthly trend', at: 5.9 },
-        { label: 'Smart inflation-proof tips & alerts', at: 6.75 },
+        { label: 'Spending breakdown & monthly trend', at: 1.45 },
+        { label: 'Insights & tips to improve your financial health', at: 2.5 },
+        { label: 'Pay debts & fund your savings goals', at: 9.35 },
       ],
       outro: 'Understand your money. Improve your future.',
       notes: notes.growth,
     },
     {
       id: 'promo',
-      rail: '05 Finly',
+      rail: '04 Finly',
       phone: { hidden: true },
       loop: promoLoop,
       markup: () => `
