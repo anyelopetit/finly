@@ -1,0 +1,396 @@
+# Plan crítico directo — Finly V1
+
+> Documento de ejecución derivado de `GROK_CRITICO_DIRECTO.md`. No es una visión: es lo que se construye, lo que se corta y en qué orden. Si algo de aquí contradice un documento anterior de producto, gana este.
+
+---
+
+## 1. Tesis en una frase
+
+**Finly sirve para que el saldo de una persona en dólares, bolívares y USDT no mienta, y para registrar el gasto diario en menos de cinco segundos sin conexión y sin cuenta.**
+
+Todo lo que no empuje esa frase al uso semanal se corta de V1.
+
+Corolario: Finly no es "una app de finanzas personales". Es **el libro de cuentas honesto de alguien que cobra en dólares y paga en bolívares**. Ese es el usuario; el resto son variantes.
+
+---
+
+## 2. Reglas no negociables
+
+Estas son decisiones de producto, no preferencias de implementación. Se escriben una vez para no reabrirlas en cada sprint.
+
+| # | Regla | Por qué |
+|---|---|---|
+| R1 | **El libro vive en el dispositivo.** La nube es una copia cifrada opcional, nunca la fuente de verdad. | Alio, Platica y Suma venden "está en tu teléfono". Además, una app de dinero que depende de un free tier que se duerme amanece vacía y no vuelve. |
+| R2 | **La tasa se congela en el movimiento.** Cambiar la tasa de hoy no reescribe marzo. | Sin esto, el saldo consolidado es ficción. Ya existe `exchange_rate` / `exchange_rate_date` en `Transaction`; se mantiene y se hace obligatorio. |
+| R3 | **Nunca se suman monedas distintas sin convertir.** Un saldo "100 USD + 100 VES" es un bug, no un número. | El usuario confía en el total o no confía en nada. |
+| R4 | **Registrar es gratis e ilimitado.** Gasto, ingreso y transferencia no están detrás de un muro. | Sin hábito diario no hay negocio. El muro va en lo que se usa de vez en cuando, no en lo de todos los días. |
+| R5 | **Todo lo que son datos del usuario es gratis para siempre**: editar, borrar, ocultar montos, exportar CSV, dos cuentas. | Cobrar rescate por los datos es la forma más rápida de perder la confianza. |
+| R6 | **Cero anuncios, cero venta de datos, cero SDK de analítica de terceros.** | Una app al lado del salario no monetiza atención. Y la promesa de privacidad no admite "después". |
+| R7 | **El estado vacío es el defecto.** No hay "Ana" mezclada con dinero real: hay vacío y un movimiento de ejemplo que se borra. | El modo demo actual ya es un interruptor explícito; se mantiene así y nunca se siembra automáticamente. |
+| R8 | **La transferencia es atómica.** Sale de una cuenta, entra en otra, con comisión opcional, en una sola operación con un solo ID de grupo. Si falla, no queda nada. | Una transferencia que duplica dinero destruye el saldo en un toque. |
+| R9 | **La tasa nunca se scrapea desde el teléfono.** Se lee de un caché propio o de un proveedor pagado, y el usuario siempre puede escribir la tasa de esa operación. | Scrapear BCV desde el cliente se rompe, quema IPs y ya hay apps con más usuarios haciéndolo peor. |
+| R10 | **El dinero se guarda en enteros, no en flotantes.** Montos en unidades menores (céntimos) como `integer`, tasas como string decimal. | `0.1 + 0.2` no es 0.3. En un libro de cuentas eso es un bug visible. |
+| R11 | **No se pide registro para usar la app.** Cuenta opcional solo cuando el usuario quiera copia en la nube. | Fricción en el día uno mata la activación. |
+| R12 | **Cada función nueva responde a una métrica.** Si no mueve activación, retención D7 o conversión a Plus, no entra. | El roadmap de tres apps pegadas ya demostró qué pasa cuando no hay filtro. |
+
+---
+
+## 3. Contra quién competimos (y qué no copiar)
+
+### 3.1 Tabla competitiva
+
+| App | Fuerte | Débil | Monetización | Lectura para Finly |
+|---|---|---|---|---|
+| **BCV Tasa Diaria** (~150k instalaciones) | La tasa del día, simple, hábito diario | No es un libro de cuentas | Gratis + anuncios / ~4,90 USD quitar | No competimos por la tasa. Competimos por el saldo. Si Finly se posiciona como "app de la tasa", pierde. |
+| **Rial** (100k+, 3,6★) | Cuentas, multimoneda, analítica | Registro manual sin OCR; reviews lo llaman inútil por eso | Compras in-app | El OCR es la queja #1 del líder. Va en Plus, no en onboarding. |
+| **Alio** | USD/VES/EUR, tasa congelada por movimiento, transferencias, presupuestos, metas, CSV, offline | Casi sin tracción; el documento largo no se descarga | No clara todavía | Ya validó el modelo de datos que necesitamos. Nuestra ventaja es foco y velocidad, no features. |
+| **Platica** | USD/VES/USDT, patrimonio, transferencia con conversión, presupuesto vs real, ocultar saldos | App pesada, propuesta amplia | Local gratis; nube es Pro/Premium | Ya encontró el único muro que este mercado acepta: **sincronización**. Copiamos el muro, no la pantalla. |
+| **Suma** | BCV + mercado, OCR de pago móvil, voz, deudas, USDT | Poca distribución | Compras in-app | Confirma que OCR y USDT son mesa, no adorno. |
+| **YNAB** (109 USD/año) | Método, retención altísima | Precio y método para mercado con tarjeta | Suscripción | Copiar su precio aquí es no entender el país. Copiar su método tampoco: nuestro usuario no quiere presupuestar, quiere saber si le alcanza. |
+| **Spendee / Wallet** | Registro manual gratis, multimoneda | Banco/escáner detrás de pago | Suscripción | Confirma el patrón: manual gratis, automatización de pago. |
+
+### 3.2 Posicionamiento
+
+- **Categoría:** libro de cuentas multimoneda para Venezuela (USD / VES / USDT).
+- **Promesa:** "Sabes cuánto tienes de verdad, aunque cobres en dólares y pagues en bolívares."
+- **Enemigo:** la hoja de cálculo, el cuaderno y la calculadora a mano.
+- **No-enemigo:** BCV Tasa Diaria. Se puede recomendar. No se compite por el hábito de mirar la tasa.
+
+### 3.3 Foso defendible (honesto)
+
+No hay foso tecnológico. Hay tres cosas acumulables y una que no:
+
+1. **Precisión multimoneda con tasa histórica por movimiento** — difícil de copiar bien, fácil de romper.
+2. **Velocidad de registro** (< 5 s, teclado propio, sin scroll) — es craft, se siente y se copia mal.
+3. **Confianza local-first + copia cifrada** — se construye con hechos, no con copy.
+4. **Datos del usuario**: no son un foso. Se pueden exportar en un toque y deben poder hacerlo.
+
+Conclusión: el foso es **ejecución sostenida en un caso de uso estrecho**, no una feature.
+
+---
+
+## 4. El tamaño real (sin humo)
+
+- 10.000 descargas en Venezuela ≈ **cientos de usuarios semanales** y **decenas de pagos**.
+- A 24 USD/año y 6 % de conversión: 10.000 descargas → ~600 activos → ~36 pagos → **~864 USD/año**. No mantiene una empresa. Sí valida el producto.
+- El negocio solo existe si:
+  - la app se abre **2+ veces por semana**,
+  - el usuario registra **≥ 2 movimientos en la primera semana**,
+  - y **4–8 %** paga por no perder el libro y por no teclear el pago móvil.
+
+**Decisión derivada:** no se compra dominio, no se escribe la capa de animación, no se contrata a nadie hasta que existan 50 usuarios con 4 semanas de uso y al menos 3 pagos reales.
+
+---
+
+## 5. Alcance de V1 (MVP)
+
+### 5.1 Dentro
+
+| # | Capacidad | Criterio de aceptación |
+|---|---|---|
+| V1-1 | **Onboarding sin registro**: elegir moneda principal → crear primera cuenta (nombre, moneda, saldo inicial) → listo. | De abrir a dashboard en ≤ 60 s y ≤ 4 pantallas. Sin email, sin teléfono, sin permisos. |
+| V1-2 | **Gasto / ingreso en < 5 s** | Teclado propio abre enfocado, monto → categoría → guardar. Sin scroll obligatorio. Medido en dispositivo real, no en desktop. |
+| V1-3 | **Tres monedas**: USD, VES, USDT. | `Currency` incluye `USDT`; cuentas y movimientos aceptan las tres; totales convierten con la tasa guardada. EUR y COP quedan fuera. |
+| V1-4 | **Tasa por movimiento, editable** | Cada movimiento guarda `exchange_rate`, `exchange_rate_source`, `exchange_rate_date`. El usuario puede sobrescribir la tasa solo para ese movimiento; no toca la oficial ni los demás. |
+| V1-5 | **Tasa del día desde backend propio** (caché), fallback manual | Nunca se llama a `bcv.org.ve` desde el cliente. Si la fuente falla, se usa la última cacheada y se marca `is_stale`. |
+| V1-6 | **Transferencia atómica entre cuentas** | Un `transfer` con dos patas enlazadas por `transfer_group_id`, comisión opcional, una sola confirmación. Los saldos de ambas cuentas cuadran; borrar la transferencia borra ambas patas. |
+| V1-7 | **Saldo consolidado que nunca miente** | El total se calcula convirtiendo cada cuenta con la tasa del movimiento (o la tasa del día para saldos iniciales) y se muestra en la moneda principal. Nunca se suman unidades crudas. |
+| V1-8 | **Historial con filtros** (moneda, cuenta, categoría, periodo, tipo) y búsqueda | Ya existe `TransactionFilterSheet` + `useTransactions`; se le agrega `transfer` como tipo y USDT como moneda. |
+| V1-9 | **Ocultar montos** (botón de ojo persistente) | Un toque oculta todos los montos de la app; se recuerda. Gratis. |
+| V1-10 | **Exportar CSV** | Exporta movimientos, cuentas y saldos con tasa y fecha. Gratis, sin límite, sin cuenta. |
+| V1-11 | **Local-first + copia cifrada opcional** | Sin sesión, todo en `localStorage`/SQLite del dispositivo. Con sesión, copia cifrada E2E a la nube. Restaurar en segundo dispositivo es Plus. |
+| V1-12 | **Estado vacío real** | Sin datos: dashboard `—`, checklist 0/3, un movimiento de ejemplo borrable. El modo demo es un interruptor en Ajustes, nunca automático. |
+| V1-13 | **Muro de pago Plus** | Free vs Plus implementado como entitlement local + verificación de recibo. Sin Plus, las funciones pagas se muestran bloqueadas con vista previa, nunca rotas. |
+
+### 5.2 Fuera de V1 (explícito)
+
+- OCR de pago móvil / factura → **V1.1**, en Plus con cupo.
+- Presupuestos → **V1.2**, en Plus.
+- Metas y deudas → **V1.2**, en Plus (el código actual las tiene; se ocultan tras el muro, no se borran).
+- Insights de IA / recomendaciones → **V2**, y solo marcadas como tales en Ajustes.
+- Multiusuario / casa compartida → **V2+**.
+- EUR, COP, cripto distinta de USDT → **no**.
+- Widgets, watch app, web app → **no**.
+- Animaciones compartidas, orbe, onboarding cinematográfico → **no** hasta que guardar un gasto tarde < 5 s de forma medida.
+- Scraping de BCV en cliente, integraciones bancarias, agregadores → **no**.
+
+### 5.3 Regla de corte
+
+Si una tarea no está en la tabla 5.1, no entra a V1. Si entra, sale otra. No hay "mientras estamos aquí".
+
+---
+
+## 6. Cambios técnicos concretos sobre el repo actual
+
+El repo ya tiene la mayor parte del esqueleto. Lo que falta es específico y acotado.
+
+### 6.1 Tipos (`src/types/index.ts`)
+
+| Cambio | Detalle |
+|---|---|
+| `Currency` | `'USD' \| 'VES' \| 'USDT'`. Revisar todos los `switch`/mapas de símbolos y decimales: USDT usa 2 decimales en pantalla, pero se guarda en enteros de 6 para no perder centavos en conversiones. |
+| `TransactionType` | Añadir `'transfer'`. Alternativa preferida: mantener `TransactionType` en `income \| expense` y crear `Transfer` como entidad propia con dos asientos. **Decisión: entidad `Transfer` + dos `Transaction` de tipo `transfer_out` / `transfer_in`**, porque el historial, los filtros y los totales ya hablan `Transaction`. |
+| `Transaction` | Añadir `transfer_group_id?: string` y `transfer_peer_id?: string`. Añadir `fee_amount?: number` y `fee_currency?: Currency` para la comisión. |
+| `Transfer` | `{ id, from_account_id, to_account_id, amount_out, currency_out, amount_in, currency_in, rate, rate_source, rate_date, fee_amount?, fee_currency?, note?, date, created_at }`. |
+| `Account` | `currency: Currency` ya existe; se amplía a USDT. Se añade `is_primary?: boolean` para el saldo consolidado. |
+| Montos | Documentar y migrar a **enteros en unidades menores** (`minor units`). Añadir helpers en `src/lib/money.ts` (`toMinor`, `fromMinor`, `formatMoney`) y usarlos en todos lados. |
+
+### 6.2 Estado (`src/store/dataStore.ts`)
+
+- `transfers: Transfer[]` y acciones `addTransfer`, `deleteTransfer`.
+- `addTransfer` debe ser **una transacción lógica**: crea `Transfer` + dos `Transaction` + ajusta nada más (los saldos son derivados). Si algo falla, no persiste nada. Implementar con una función pura `buildTransfer(accounts, input)` que devuelve el objeto completo antes de tocar el estado.
+- `deleteTransaction` debe detectar `transfer_group_id` y borrar ambas patas + el `Transfer`.
+- Migración a **v4**: añadir `transfers: []`, normalizar montos a enteros, y marcar `exchange_rate_date` obligatorio en movimientos existentes (usar `date` como fallback).
+- `setDemoMode` se mantiene tal cual: backup a `finly-real-data-backup`, restore al apagar. Es exactamente la R7.
+
+### 6.3 Cálculos (`src/lib/calculations.ts`, `src/lib/accounts.ts`)
+
+- Un único punto de conversión: `convert(amount, from, to, rate)`.
+- El saldo de una cuenta es siempre en su moneda nativa; el consolidado convierte **pata por pata** con la tasa del movimiento, no con la tasa de hoy.
+- Test obligatorio: 100 USD + 100 VES + 100 USDT con tasas distintas da un total en USD correcto y reproducible con los mismos datos.
+- Test obligatorio: transferencia USD → VES con comisión no altera el patrimonio total más que la comisión.
+
+### 6.4 Tasa (`src/features/rates`, `src/lib/exchangeRates.ts`)
+
+- Fuente remota: **endpoint propio** (`/api/rates`) que cachea BCV + mercado. Proveedor pagado (Cotizave) solo cuando el volumen lo justifique.
+- El cliente nunca llama a `bcv.org.ve`.
+- Guardar `is_stale` y mostrar "tasa del {fecha}" cuando no sea de hoy.
+- El campo de tasa manual vive en el formulario de movimiento y en Ajustes → Monedas.
+
+### 6.5 UI
+
+| Archivo | Cambio |
+|---|---|
+| `src/features/transactions/components/new-transaction/*` | Añadir pestaña "Transferir" junto a Gasto/Ingreso, con cuenta origen, cuenta destino, monto, comisión y tasa. Mismo teclado. |
+| `src/features/transactions/hooks/useTransactions.ts` | Filtro por `transfer`, y exclusión correcta de las dos patas del mismo grupo en totales de ingreso/gasto. |
+| `src/features/dashboard/*` | El hero muestra consolidado + desglose por moneda. Nunca un total sin desglose. |
+| `src/features/profile/pages/ProfilePage.tsx` | Añadir sección "Plus" con estado, qué incluye y cómo pagar. Exportar CSV y ocultar montos viven en Ajustes, gratis. |
+| `src/features/onboarding/pages/OnboardingPage.tsx` | Reducir a 3 pasos: moneda principal → primera cuenta → listo. El orbe y el asistente largo se eliminan de V1. |
+| `src/components/layout/TopBar.tsx` | Mantener ocultos selector USD/VES y notificaciones hasta que exista una razón funcional. |
+
+### 6.6 Entitlements (Plus)
+
+- `src/store/entitlements.ts`: `{ plan: 'free' | 'plus', expires_at, receipt }` persistido.
+- Un solo guard `can(feature)` usado por la UI y por la lógica. La UI bloqueada muestra vista previa + CTA, nunca un error.
+- Validación de recibo del lado del servidor cuando exista backend; en V1 puede ser un código de activación verificado una vez y cacheado.
+- **Nunca** bloquear lectura o exportación de datos existentes.
+
+### 6.7 Migración de datos
+
+- Versión de persistencia `v4` con migración explícita y test.
+- Si la migración falla, no se borra nada: se muestra un estado de recuperación con exportación del JSON crudo. El peor escenario aceptable es "no puedo leerlo ahora", nunca "perdí tus datos".
+
+---
+
+## 7. Flujos críticos (se diseñan una vez, se prueban siempre)
+
+### 7.1 Registrar un gasto (objetivo: < 5 s)
+
+1. Botón central → teclado abierto, monto enfocado.
+2. Escribir monto → categoría sugerida (última usada del mismo tipo) → guardar.
+3. La cuenta se elige sola si hay una; si hay varias, la última usada.
+4. La tasa se toma del caché del día; el usuario puede cambiarla con un toque.
+5. Se guarda con `exchange_rate` y `exchange_rate_date`.
+
+**Falla si:** hay que hacer scroll, hay que elegir cuenta cada vez, hay un paso de confirmación intermedio, o el guardado tarda más de 300 ms percibidos.
+
+### 7.2 Transferencia atómica
+
+1. Pestaña Transferir → origen, destino, monto.
+2. Si las monedas difieren, se muestra la tasa y el monto convertido; editable.
+3. Comisión opcional, en la moneda de origen o destino (una, no ambas).
+4. Confirmar → una sola operación, dos asientos, un `transfer_group_id`.
+
+**Falla si:** quedan dos movimientos sueltos que se pueden borrar por separado, si el total del patrimonio cambia más que la comisión, o si el historial muestra dos filas sin relación visual.
+
+### 7.3 Onboarding
+
+1. "¿En qué moneda piensas?" (USD por defecto).
+2. "¿Dónde está tu dinero hoy?" → nombre + moneda + saldo inicial. Se puede saltar y crear después.
+3. Dashboard con checklist 3 pasos: cuenta creada, primer movimiento, primer mes cerrado.
+
+**Falla si:** se pide email, se pide teléfono, se piden permisos, o se siembran datos de demo sin permiso.
+
+### 7.4 Copia en la nube (Plus)
+
+1. Ajustes → Copia de seguridad → "Crear copia cifrada".
+2. Se deriva una clave de la contraseña del usuario (Argon2id en cliente), se cifra el blob y se sube.
+3. Restaurar en otro dispositivo requiere la misma contraseña. Sin ella, nadie lee nada, ni nosotros.
+
+**Falla si:** la copia no se puede descifrar sin conexión, si el servidor guarda algo legible, o si borrar la cuenta en la nube borra la copia local.
+
+---
+
+## 8. Monetización
+
+### 8.1 Muro
+
+| Gratis para siempre | Plus |
+|---|---|
+| Gastos e ingresos ilimitados | Copia cifrada y segundo dispositivo |
+| Dos cuentas | Cuentas ilimitadas |
+| USD y VES con tasa oficial del día | USDT y tasa de mercado junto a la oficial |
+| Una tasa editable por movimiento | Transferencia con comisión en una operación |
+| Historial, filtros, ocultar montos, CSV | Presupuestos y metas |
+| | Escáner de pago móvil/factura: 5 al mes gratis, resto en Plus |
+
+### 8.2 Precio y canales
+
+- **Precio:** 18–24 USD/año por defecto; ~3 USD/mes como opción. **El default es anual.**
+- **Moneda de cobro:** USD o USDT. No bolívares.
+- **Canales:** Binance Pay / USDT (TRC-20) y Zelle como principales; Stripe solo como secundario. Una pasarela que rechaza tarjetas venezolanas no puede ser el único camino.
+- **Qué no se hace:** anuncios, venta de datos, planes "de por vida", descuentos permanentes, prueba gratuita que exige tarjeta.
+
+### 8.3 Señal de precio
+
+El usuario no compara con YNAB (109 USD). Compara con "gratis" y con el costo de equivocarse en el saldo. 20 USD al año es menos que una recarga de teléfono. Ese es el anclaje que se usa en la copy de pago, no el de una app americana.
+
+---
+
+## 9. Estrategia de lanzamiento
+
+### 9.1 Antes de lanzar (0–6 semanas)
+
+- Cerrar V1-1 a V1-13.
+- 20 personas reales usando la app durante 14 días, con observación directa del registro de un gasto. No encuestas: pantalla compartida.
+- Medir el tiempo de registro con cronómetro. Si no baja de 5 s, no se lanza.
+
+### 9.2 Canales (en orden)
+
+1. **Comunidades venezolanas de finanzas personales** (Telegram, WhatsApp, Reddit r/vzla, Discord de freelancers). Aportar, no spamear.
+2. **Freelancers y estudiantes** que cobran en USD y pagan en VES: el caso de uso exacto.
+3. **TikTok/Reels de 20 s** mostrando "así no se te descuadra el saldo cuando cambia la tasa". Producto en pantalla, sin voz de marketing.
+4. **Referidos**: un mes de Plus por cada referido que registre 5 movimientos. Coste real bajo, señal de calidad alta.
+5. **ASO**: "control de gastos Venezuela", "app finanzas bolívares dólares", "cuentas USDT". La ficha debe decir "funciona sin internet" y "tus datos se quedan en tu teléfono".
+
+### 9.3 Lo que no se hace al lanzar
+
+- No se compra dominio ni se monta landing de marca.
+- No se hace campaña pagada antes de tener retención D7 medida.
+- No se anuncia OCR, presupuestos ni IA como si existieran.
+- No se lanza en iOS y Android a la vez si eso retrasa el registro < 5 s.
+
+---
+
+## 10. Métricas
+
+| Métrica | Definición | Objetivo V1 |
+|---|---|---|
+| **North star** | Usuarios que registran ≥ 2 movimientos en 7 días | 35 % de instalados |
+| Activación | Crear cuenta + primer movimiento en la primera sesión | ≥ 55 % |
+| Velocidad de registro | Mediana de tiempo monto→guardado | ≤ 5 s |
+| Retención D7 | Abren la app al día 7 | ≥ 30 % |
+| Retención D30 | Abren la app al día 30 | ≥ 18 % |
+| Movimientos por semana | Mediana por usuario activo | ≥ 3 |
+| Free → Plus | Pagos / activos D30 | 4–8 % |
+| Error de saldo | Reportes de saldo incorrecto | 0 |
+| Pérdida de datos | Casos confirmados | 0 |
+
+Todo se mide **en el dispositivo** y se envía agregado y anónimo solo si el usuario lo acepta explícitamente. Sin SDK de terceros.
+
+---
+
+## 11. Roadmap
+
+### Fase 0 — Recorte (semana 1)
+- Congelar features fuera de 5.1.
+- Eliminar el orbe y el asistente largo del onboarding.
+- Migrar montos a enteros (v4) con tests.
+- Documentar `Currency` con USDT.
+
+### Fase 1 — Núcleo (semanas 2–4)
+- `Transfer` atómica + dos asientos + borrado en grupo.
+- USDT en cuentas, movimientos y totales.
+- Tasa por movimiento editable + endpoint de tasas con caché.
+- Consolidado por moneda con tasa histórica.
+- Exportación CSV.
+
+### Fase 2 — Confianza (semana 5)
+- Ocultar montos global.
+- Estados vacíos definitivos y borrado del movimiento de ejemplo.
+- Recuperación ante migración fallida.
+- 20 usuarios en observación; medición de los 5 s.
+
+### Fase 3 — Dinero (semana 6)
+- Entitlements Free/Plus.
+- Pago por USDT/Zelle con activación por código.
+- Bloqueo suave de funciones pagas con vista previa.
+
+### Fase 4 — Lo que se cobra (post-lanzamiento)
+- V1.1: OCR de pago móvil con cupo (5/mes gratis).
+- V1.2: presupuestos y metas en Plus.
+- V1.3: copia cifrada E2E y restauración en segundo dispositivo.
+- V2: PDF mensual, casa compartida, benchmark anónimo opcional.
+
+**Regla de secuencia:** ninguna fase empieza antes de que la anterior esté medida. Si la Fase 1 no baja el tiempo de registro o no elimina los errores de saldo, la Fase 2 no existe.
+
+---
+
+## 12. Riesgos
+
+| Riesgo | Probabilidad | Impacto | Mitigación |
+|---|---|---|---|
+| El saldo se descuadra por conversiones | Media | Fatal | Un solo punto de conversión, tasa por movimiento, tests con datos mezclados, alerta de invariante. |
+| La migración de datos rompe un dispositivo | Media | Fatal | Backup automático del blob antes de migrar, recuperación con exportación cruda, nunca borrar en fallo. |
+| El pago no llega (pasarela) | Alta | Alto | USDT/Zelle primero; Stripe como extra; activación manual verificable. |
+| Copiar features en vez de foco | Alta | Alto | Regla R12 y tabla 5.2. Cada feature nueva requiere métrica y sacrificio. |
+| Dependencia de una fuente de tasa | Media | Medio | Caché propio, fallback manual, `is_stale` visible. |
+| Reviews "sin OCR es inútil" | Alta | Medio | Responder con el plan; V1.1 con cupo en Plus. No prometerlo antes. |
+| Competidor grande copia el modelo | Baja-media | Medio | Velocidad y confianza local-first; el foso es ejecución, no feature. |
+| El usuario no entiende multimoneda | Media | Medio | Onboarding de una moneda principal + desglose siempre visible; nunca un total sin contexto. |
+
+---
+
+## 13. Anti-roadmap (lo que se dice que no)
+
+- No a un cuarto modelo de negocio.
+- No a anuncios.
+- No a "gratis para siempre" con límite de movimientos.
+- No a pedir tarjeta para probar.
+- No a sincronización obligatoria.
+- No a IA que opine sobre el dinero del usuario en la pantalla principal.
+- No a métricas de vanidad (descargas) como objetivo.
+- No a más pantallas para parecer más producto.
+- No a rediseñar la paleta antes de que el registro tarde < 5 s.
+
+---
+
+## 14. Checklist de aceptación de V1
+
+- [ ] Un usuario nuevo puede registrarse sin email ni teléfono.
+- [ ] Registrar un gasto tarda < 5 s medidos en un teléfono de gama media.
+- [ ] USD, VES y USDT conviven en cuentas, movimientos y totales.
+- [ ] Cada movimiento guarda su tasa y su fecha; cambiar la tasa de hoy no altera el pasado.
+- [ ] Una transferencia entre monedas distintas no altera el patrimonio más que la comisión.
+- [ ] Borrar una transferencia borra ambas patas.
+- [ ] El consolidado nunca suma unidades de monedas distintas.
+- [ ] Los montos se guardan en enteros y se muestran con el formato correcto.
+- [ ] Ocultar montos funciona en toda la app y se recuerda.
+- [ ] Exportar CSV incluye movimientos, cuentas, tasas y fechas.
+- [ ] El estado vacío es el defecto; el modo demo es un interruptor.
+- [ ] Migración v3 → v4 probada con datos reales, sin pérdida.
+- [ ] Plus se puede comprar en USD/USDT y activa sin Stripe.
+- [ ] Sin Plus, las funciones pagas muestran vista previa, no errores.
+- [ ] Cero anuncios, cero SDK de terceros, cero llamadas a BCV desde el cliente.
+- [ ] `npm run build` pasa y la app funciona offline tras la primera carga.
+
+---
+
+## 15. Decisiones abiertas (a cerrar en la semana 1)
+
+1. **USDT:** ¿se trata como moneda con tasa propia (mercado) o como cuenta en USD con etiqueta? *Recomendación: moneda propia con tasa de mercado separada de la oficial.*
+2. **Comisión de transferencia:** ¿una sola moneda o permitir comisión en origen y destino? *Recomendación: una sola, en la moneda de origen.*
+3. **Saldo inicial:** ¿se guarda como movimiento de apertura o como campo de la cuenta? *Recomendación: movimiento de apertura, para que el historial explique el saldo.*
+4. **Plus:** ¿código de activación manual o validación de recibo automatizada? *Recomendación: manual en V1, automatizada cuando haya volumen.*
+5. **Plataforma de lanzamiento:** ¿Android primero? *Recomendación: sí, por distribución y por el público objetivo.*
+6. **Idioma:** ¿solo español? *Recomendación: solo español en V1; inglés en V2 si hay demanda medible.*
+
+---
+
+## 16. Resumen de una página
+
+- El producto es **un libro de cuentas honesto en USD/VES/USDT**, local-first, rápido de usar.
+- La V1 son **13 capacidades** y **nada más**: cuentas, gasto, ingreso, transferencia atómica, tasa por movimiento, consolidado correcto, CSV, ocultar montos, estado vacío, Plus.
+- El dinero se gana en **Plus a 18–24 USD/año**, cobrado en USD/USDT, con el registro manual siempre gratis.
+- El riesgo real no es la competencia: es **descuadrar el saldo** o **perder los datos**. Todo lo demás es secundario.
+- El orbe, las transiciones y las metas pueden esperar. **El pago móvil de 12.000 VES que sale de una cuenta en bolívares sin inflar el sueldo en dólares no puede esperar.**
