@@ -1,0 +1,13 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finly · Interactive demo</title>
+<script>
+// Give this embedded, disposable app its own storage before Zustand initializes.
+const previewValues = new Map();
+Object.defineProperty(window, 'localStorage', {value: {
+  get length(){return previewValues.size},
+  key(i){return [...previewValues.keys()][i] ?? null},
+  getItem(k){return previewValues.get(String(k)) ?? null},
+  setItem(k,v){previewValues.set(String(k),String(v))},
+  removeItem(k){previewValues.delete(String(k))},
+  clear(){previewValues.clear()}
+}});
+</script></head><body><div id="root"></div><script type="module" src="/src/presentation-preview.tsx"></script></body></html>

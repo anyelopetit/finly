@@ -1,6 +1,10 @@
 import { useState } from 'react'
+import { Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { ManageAccountsModal } from '@/features/accounts/components/ManageAccountsModal'
+import { useDataStore } from '@/store/dataStore'
+import { formatCurrency } from '@/lib/calculations'
 import type { Profile } from '@/types'
 
 interface ProfileFormProps {
@@ -10,18 +14,23 @@ interface ProfileFormProps {
 }
 
 export function ProfileForm({ profile, exchangeRate, onSave }: ProfileFormProps) {
+  const { accounts } = useDataStore()
   const [name, setName] = useState(profile.display_name)
-  const [initUsd, setInitUsd] = useState(profile.initial_balance_usd.toString())
-  const [initVes, setInitVes] = useState(profile.initial_balance_ves.toString())
   const [rateInput, setRateInput] = useState(exchangeRate.toString())
+  const [isAccountsOpen, setIsAccountsOpen] = useState(false)
+
+  const usdTotal = accounts
+    .filter((account) => account.currency === 'USD')
+    .reduce((total, account) => total + (account.initial_balance || 0), 0)
+  const vesTotal = accounts
+    .filter((account) => account.currency === 'VES')
+    .reduce((total, account) => total + (account.initial_balance || 0), 0)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     onSave(
       {
         display_name: name,
-        initial_balance_usd: parseFloat(initUsd) || 0,
-        initial_balance_ves: parseFloat(initVes) || 0,
       },
       parseFloat(rateInput) || exchangeRate
     )
@@ -31,13 +40,15 @@ export function ProfileForm({ profile, exchangeRate, onSave }: ProfileFormProps)
     <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm space-y-4">
       <div className="flex items-center gap-4">
         <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-white text-2xl font-bold">
-          {profile.display_name.charAt(0).toUpperCase()}
+          {(profile.display_name || 'F').charAt(0).toUpperCase()}
         </div>
         <div>
           <h2 className="text-headline-sm font-bold text-on-surface">
-            {profile.display_name}
+            {profile.display_name || 'Tu perfil'}
           </h2>
-          <p className="text-body-sm text-on-surface-variant">{profile.email}</p>
+          <p className="text-body-sm text-on-surface-variant">
+            {profile.email || 'Datos guardados en este navegador'}
+          </p>
         </div>
       </div>
 
@@ -49,21 +60,54 @@ export function ProfileForm({ profile, exchangeRate, onSave }: ProfileFormProps)
           onChange={(e) => setName(e.target.value)}
         />
 
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            label="Saldo inicial USD"
-            type="number"
-            step="0.01"
-            value={initUsd}
-            onChange={(e) => setInitUsd(e.target.value)}
-          />
-          <Input
-            label="Saldo inicial VES"
-            type="number"
-            step="0.01"
-            value={initVes}
-            onChange={(e) => setInitVes(e.target.value)}
-          />
+        <div className="rounded-2xl border border-hairline/70 bg-surface-container-low/50 p-3.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <div className="grid h-8 w-8 place-items-center rounded-full bg-primary-fixed/40 text-primary">
+                <Wallet className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="text-label-md font-bold text-on-surface">Saldo inicial</p>
+                <p className="text-label-sm text-on-surface-variant">
+                  {accounts.length === 0
+                    ? 'Sin cuentas todavía'
+                    : `${accounts.length} ${accounts.length === 1 ? 'cuenta registrada' : 'cuentas registradas'}`}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsAccountsOpen(true)}
+              className="shrink-0 rounded-full bg-surface-container-high px-3 py-1.5 text-label-sm font-bold text-on-surface transition-colors hover:bg-surface-container-highest"
+            >
+              Gestionar
+            </button>
+          </div>
+
+          {accounts.length > 0 && (
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-surface-container-lowest px-2.5 py-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                  USD
+                </p>
+                <p className="text-label-md font-bold text-on-surface">
+                  {formatCurrency(usdTotal, 'USD')}
+                </p>
+              </div>
+              <div className="rounded-xl bg-surface-container-lowest px-2.5 py-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                  VES
+                </p>
+                <p className="text-label-md font-bold text-on-surface">
+                  {formatCurrency(vesTotal, 'VES')}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <p className="mt-2 text-[11px] leading-4 text-on-surface-variant/80">
+            El saldo inicial se define en cada cuenta, no aquí. Así Finly suma tu dinero real.
+          </p>
         </div>
 
         <Input
@@ -80,6 +124,11 @@ export function ProfileForm({ profile, exchangeRate, onSave }: ProfileFormProps)
           Guardar Configuración
         </Button>
       </form>
+
+      <ManageAccountsModal
+        isOpen={isAccountsOpen}
+        onClose={() => setIsAccountsOpen(false)}
+      />
     </div>
   )
 }

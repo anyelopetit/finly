@@ -20,6 +20,7 @@ build/
 # Video projects & media artifacts
 finly-promo/
 gemini-showcase-video/
+finly-pitch/tmp/
 *.mp4
 *.wav
 *.mp3

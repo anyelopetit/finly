@@ -5,6 +5,8 @@ import { bcvRateDevPlugin } from './server/bcv-rate-dev.js'
 
 export default defineConfig({
   plugins: [react(), bcvRateDevPlugin()],
+  base: process.env.VITE_BASE_PATH || '/',
+  build: { rollupOptions: { input: { app: 'index.html', presentationPreview: 'presentation-app.html' } } },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

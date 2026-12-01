@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { Delete } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { haptics } from '@/lib/haptics'
 import type { Operator } from '@/lib/money'
 
 interface KeypadProps {
@@ -21,11 +22,16 @@ interface KeyProps {
 }
 
 function Key({ children, label, onClick, tone = 'digit', className }: KeyProps) {
+  const handleClick = () => {
+    haptics.light()
+    onClick()
+  }
+
   return (
     <motion.button
       type="button"
       aria-label={label}
-      onClick={onClick}
+      onClick={handleClick}
       whileTap={{ scale: 0.955 }}
       transition={{ type: 'spring', stiffness: 650, damping: 40 }}
       className={cn(

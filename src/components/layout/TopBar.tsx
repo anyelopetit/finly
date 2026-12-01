@@ -56,7 +56,8 @@ export function TopBar({ showLogo = true }: TopBarProps) {
 
           {/* Right actions */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Currency selector */}
+            {/* OCULTO TEMPORALMENTE: selector de moneda USD/VES.
+                Descomentar este bloque para reactivarlo en el navbar.
             <motion.button
               whileTap={{ scale: 0.95 }}
               onClick={() =>
@@ -83,8 +84,10 @@ export function TopBar({ showLogo = true }: TopBarProps) {
                 VES
               </span>
             </motion.button>
+            */}
 
-            {/* Notifications */}
+            {/* OCULTO TEMPORALMENTE: botón de notificaciones.
+                Descomentar este bloque para reactivarlo en el navbar.
             <motion.button
               whileTap={{ scale: 0.9 }}
               aria-label="Notificaciones"
@@ -93,6 +96,7 @@ export function TopBar({ showLogo = true }: TopBarProps) {
               <Bell className="w-5 h-5" />
               <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-secondary-fixed ring-2 ring-surface" />
             </motion.button>
+            */}
 
             {/* Avatar / Profile */}
             <Link to="/perfil">

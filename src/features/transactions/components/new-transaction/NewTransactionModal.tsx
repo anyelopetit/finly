@@ -42,6 +42,7 @@ import { DatePanel, isDateToday, isDateYesterday } from './DatePanel'
 import { RateEditor } from './RateEditor'
 import { ManageAccountsModal } from '@/features/accounts/components/ManageAccountsModal'
 import { CreateCategoryModal } from '@/features/categories/components/CreateCategoryModal'
+import { haptics } from '@/lib/haptics'
 
 const EASE = [0.32, 0.72, 0, 1] as const
 
@@ -295,6 +296,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
 
   const changeType = (next: TransactionType) => {
     if (next === type) return
+    haptics.selection()
     setType(next)
     setCategoryError('')
     if (categoryId) {
@@ -350,6 +352,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
       return
     }
     if (!categoryId) {
+      haptics.warning()
       setEditing(false)
       setPanel(null)
       setDetailsOpen(true)
@@ -380,6 +383,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
       equivalent_amount: equivalentValue,
     })
 
+    haptics.success()
     setLastCreatedTransactionId(transaction.id)
     setTokens([])
     setEntry(toEntryValue(value))

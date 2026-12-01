@@ -9,12 +9,14 @@ interface FinancialSummaryPillsProps {
   currentFinancials: MonthlyFinancials
   prevFinancials: MonthlyFinancials
   currency: Currency
+  empty?: boolean
 }
 
 export function FinancialSummaryPills({
   currentFinancials,
   prevFinancials,
   currency,
+  empty = false,
 }: FinancialSummaryPillsProps) {
   const { isHidden } = usePrivacyStore()
   const now = new Date()
@@ -33,12 +35,22 @@ export function FinancialSummaryPills({
         </div>
         <div>
           <p className="text-headline-sm font-bold text-on-surface">
-            {isHidden ? '••••••' : `+${formatCurrency(currentFinancials.total_income, currency)}`}
+            {empty
+              ? '—'
+              : isHidden
+                ? '••••••'
+                : `+${formatCurrency(currentFinancials.total_income, currency)}`}
           </p>
-          {currentFinancials.total_income > 0 && (
-            <span className="text-label-sm text-secondary font-semibold mt-0.5 inline-block">
-              Plan activo
+          {empty ? (
+            <span className="text-label-sm text-on-surface-variant/70 mt-0.5 inline-block">
+              0 registros
             </span>
+          ) : (
+            currentFinancials.total_income > 0 && (
+              <span className="text-label-sm text-secondary font-semibold mt-0.5 inline-block">
+                Plan activo
+              </span>
+            )
           )}
         </div>
       </div>
@@ -55,20 +67,31 @@ export function FinancialSummaryPills({
         </div>
         <div>
           <p className="text-headline-sm font-bold text-on-surface">
-            {isHidden ? '••••••' : `-${formatCurrency(currentFinancials.total_expenses, currency)}`}
+            {empty
+              ? '—'
+              : isHidden
+                ? '••••••'
+                : `-${formatCurrency(currentFinancials.total_expenses, currency)}`}
           </p>
-          {prevFinancials.total_expenses > 0 && currentFinancials.total_expenses > 0 && (
-            <div className="inline-flex items-center gap-1 bg-secondary-container/30 px-1.5 py-0.5 rounded-full mt-0.5">
-              {currentFinancials.total_expenses < prevFinancials.total_expenses ? (
-                <TrendingDown className="w-3 h-3 text-secondary" />
-              ) : (
-                <TrendingUp className="w-3 h-3 text-secondary" />
-              )}
-              <span className="text-label-sm text-secondary font-bold">
-                {currentFinancials.total_expenses < prevFinancials.total_expenses ? '-' : '+'}
-                {Math.abs(Math.round(((currentFinancials.total_expenses - prevFinancials.total_expenses) / prevFinancials.total_expenses) * 100))}%
-              </span>
-            </div>
+          {empty ? (
+            <span className="text-label-sm text-on-surface-variant/70 mt-0.5 inline-block">
+              0 registros
+            </span>
+          ) : (
+            prevFinancials.total_expenses > 0 &&
+            currentFinancials.total_expenses > 0 && (
+              <div className="inline-flex items-center gap-1 bg-secondary-container/30 px-1.5 py-0.5 rounded-full mt-0.5">
+                {currentFinancials.total_expenses < prevFinancials.total_expenses ? (
+                  <TrendingDown className="w-3 h-3 text-secondary" />
+                ) : (
+                  <TrendingUp className="w-3 h-3 text-secondary" />
+                )}
+                <span className="text-label-sm text-secondary font-bold">
+                  {currentFinancials.total_expenses < prevFinancials.total_expenses ? '-' : '+'}
+                  {Math.abs(Math.round(((currentFinancials.total_expenses - prevFinancials.total_expenses) / prevFinancials.total_expenses) * 100))}%
+                </span>
+              </div>
+            )
           )}
         </div>
       </div>

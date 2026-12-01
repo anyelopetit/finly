@@ -9,6 +9,7 @@ import {
 
 export function useDashboard() {
   const profile = useDataStore((s) => s.profile)
+  const accounts = useDataStore((s) => s.accounts)
   const transactions = useDataStore((s) => s.transactions)
   const goals = useDataStore((s) => s.goals)
   const categories = useDataStore((s) => s.categories)
@@ -35,10 +36,14 @@ export function useDashboard() {
     [transactions, categories, activeCurrency]
   )
 
-  const initialBalance =
-    activeCurrency === 'USD'
-      ? profile?.initial_balance_usd ?? 0
-      : profile?.initial_balance_ves ?? 0
+  const initialBalance = useMemo(() => {
+    return accounts.reduce((total, account) => {
+      const balance = account.initial_balance || 0
+      if (account.currency === activeCurrency) return total + balance
+      if (!exchangeRate || exchangeRate <= 0) return total
+      return total + (activeCurrency === 'USD' ? balance / exchangeRate : balance * exchangeRate)
+    }, 0)
+  }, [accounts, activeCurrency, exchangeRate])
 
   const prevBalance = initialBalance + prevFinancials.total_income - prevFinancials.total_expenses
   const currentBalance =
@@ -71,6 +76,7 @@ export function useDashboard() {
 
   return {
     profile,
+    accounts,
     transactions,
     goals,
     categories,

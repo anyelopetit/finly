@@ -34,6 +34,8 @@ export default function SavingsPage() {
   const [contributeGoalId, setContributeGoalId] = useState<string | null>(null)
   const [payDebtId, setPayDebtId] = useState<string | null>(null)
 
+  const hasSavingsData = goals.length > 0 || debts.length > 0
+
   return (
     <div className="flex flex-col w-full pb-8 space-y-4 pt-1">
       {/* Header */}
@@ -56,46 +58,48 @@ export default function SavingsPage() {
         </Button>
       </div>
 
-      {/* Hero Overview Card */}
-      <div className="bg-gradient-to-br from-primary via-primary-container to-primary text-white rounded-3xl p-6 shadow-hero space-y-4">
-        <div className="flex justify-between items-start">
-          <div>
-            <span className="text-label-sm text-surface-container-high uppercase tracking-wider font-semibold">
-              {activeTab === 'goals' ? 'Ahorro Acumulado en Metas' : 'Deuda Total Pendiente'}
-            </span>
-            <h2 className="text-display font-black mt-1">
-              {isHidden
-                ? '••••••'
-                : activeTab === 'goals'
-                ? formatCurrency(totalGoalSaved, activeCurrency)
-                : formatCurrency(totalDebtRemaining, activeCurrency)}
-            </h2>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center">
-            {activeTab === 'goals' ? (
-              <PiggyBank className="w-7 h-7" />
-            ) : (
-              <CreditCard className="w-7 h-7" />
-            )}
-          </div>
-        </div>
-
-        {activeTab === 'goals' && totalGoalTarget > 0 && (
-          <div className="space-y-1.5 pt-2 border-t border-white/10">
-            <div className="flex justify-between text-body-sm text-surface-container-high">
-              <span>Meta total: {formatCurrency(totalGoalTarget, activeCurrency)}</span>
-              <span className="font-bold text-secondary-fixed">
-                {((totalGoalSaved / totalGoalTarget) * 100).toFixed(0)}%
+      {/* Hero Overview Card — only when there is real data to show */}
+      {hasSavingsData && (
+        <div className="bg-gradient-to-br from-primary via-primary-container to-primary text-white rounded-3xl p-6 shadow-hero space-y-4">
+          <div className="flex justify-between items-start">
+            <div>
+              <span className="text-label-sm text-surface-container-high uppercase tracking-wider font-semibold">
+                {activeTab === 'goals' ? 'Ahorro Acumulado en Metas' : 'Deuda Total Pendiente'}
               </span>
+              <h2 className="text-display font-black mt-1">
+                {isHidden
+                  ? '••••••'
+                  : activeTab === 'goals'
+                  ? formatCurrency(totalGoalSaved, activeCurrency)
+                  : formatCurrency(totalDebtRemaining, activeCurrency)}
+              </h2>
             </div>
-            <ProgressBar
-              value={(totalGoalSaved / totalGoalTarget) * 100}
-              barClassName="bg-secondary-fixed"
-              trackClassName="bg-white/20"
-            />
+            <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center">
+              {activeTab === 'goals' ? (
+                <PiggyBank className="w-7 h-7" />
+              ) : (
+                <CreditCard className="w-7 h-7" />
+              )}
+            </div>
           </div>
-        )}
-      </div>
+
+          {activeTab === 'goals' && totalGoalTarget > 0 && (
+            <div className="space-y-1.5 pt-2 border-t border-white/10">
+              <div className="flex justify-between text-body-sm text-surface-container-high">
+                <span>Meta total: {formatCurrency(totalGoalTarget, activeCurrency)}</span>
+                <span className="font-bold text-secondary-fixed">
+                  {((totalGoalSaved / totalGoalTarget) * 100).toFixed(0)}%
+                </span>
+              </div>
+              <ProgressBar
+                value={(totalGoalSaved / totalGoalTarget) * 100}
+                barClassName="bg-secondary-fixed"
+                trackClassName="bg-white/20"
+              />
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex p-1 bg-surface-container-low rounded-full">
@@ -124,13 +128,26 @@ export default function SavingsPage() {
       {/* Content List */}
       {activeTab === 'goals' ? (
         goals.length === 0 ? (
-          <EmptyState
-            icon="piggy"
-            title="Aún no tienes metas"
-            description="Crea tu primer objetivo de ahorro para comprar algo que deseas o crear un fondo de emergencia."
-            actionLabel="Crear mi primera meta"
-            onAction={() => setIsNewGoalOpen(true)}
-          />
+          <div className="space-y-3">
+            <EmptyState
+              icon="piggy"
+              title="Ahorrar sin destino es difícil"
+              description="Una meta es un monto y una fecha. Aportar no es un gasto: es mover tu dinero hacia algo que quieres."
+              actionLabel="Crear mi primera meta"
+              onAction={() => setIsNewGoalOpen(true)}
+            />
+            <div className="flex flex-wrap items-center justify-center gap-2 pb-2">
+              <span className="text-label-sm text-on-surface-variant">Ideas para empezar:</span>
+              {['Fondo de emergencia', 'Vacaciones', 'Mi próximo equipo'].map((idea) => (
+                <span
+                  key={idea}
+                  className="rounded-full bg-surface-container-low px-2.5 py-1 text-label-sm font-semibold text-on-surface-variant"
+                >
+                  {idea}
+                </span>
+              ))}
+            </div>
+          </div>
         ) : (
           <div className="space-y-3">
             {goals.map((goal, idx) => (
@@ -151,9 +168,9 @@ export default function SavingsPage() {
       ) : debts.length === 0 ? (
         <EmptyState
           icon="credit_card"
-          title="¡Sin deudas pendientes!"
-          description="Llevar un registro ordenado de tus compromisos te ayuda a liquidarlos más rápido."
-          actionLabel="Registrar deuda"
+          title="Sin deudas registradas"
+          description="Si tienes un compromiso pendiente, regístralo para ver cuánto falta. Si no tienes ninguno, no hagas nada: es una buena noticia."
+          actionLabel="Registrar una deuda"
           onAction={() => setIsNewDebtOpen(true)}
         />
       ) : (

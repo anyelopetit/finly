@@ -8,6 +8,9 @@ interface HeroBalanceCardProps {
   changePercent: number
   currency: string
   exchangeRate: number
+  unconfigured?: boolean
+  hasMovements?: boolean
+  onConfigure?: () => void
 }
 
 export function HeroBalanceCard({
@@ -15,6 +18,9 @@ export function HeroBalanceCard({
   changePercent,
   currency,
   exchangeRate,
+  unconfigured = false,
+  hasMovements = true,
+  onConfigure,
 }: HeroBalanceCardProps) {
   const { isHidden, toggle } = usePrivacyStore()
   const isPositive = changePercent >= 0
@@ -48,13 +54,23 @@ export function HeroBalanceCard({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span
-            className={`text-label-sm bg-surface-container-highest/20 font-bold px-2.5 py-1 rounded-full backdrop-blur-md ${
-              isPositive ? 'text-secondary-fixed' : 'text-error-container'
-            }`}
-          >
-            {isPositive ? '+' : ''}{changePercent.toFixed(1)}% este mes
-          </span>
+          {unconfigured ? (
+            <span className="text-label-sm bg-secondary-fixed/20 text-secondary-fixed font-bold px-2.5 py-1 rounded-full backdrop-blur-md">
+              Paso 1 pendiente
+            </span>
+          ) : !hasMovements ? (
+            <span className="text-label-sm bg-surface-container-highest/20 font-bold px-2.5 py-1 rounded-full text-surface-container-high backdrop-blur-md">
+              Sin movimientos aún
+            </span>
+          ) : (
+            <span
+              className={`text-label-sm bg-surface-container-highest/20 font-bold px-2.5 py-1 rounded-full backdrop-blur-md ${
+                isPositive ? 'text-secondary-fixed' : 'text-error-container'
+              }`}
+            >
+              {isPositive ? '+' : ''}{changePercent.toFixed(1)}% este mes
+            </span>
+          )}
           {/* Privacy toggle */}
           <motion.button
             whileTap={{ scale: 0.9 }}
@@ -73,29 +89,51 @@ export function HeroBalanceCard({
             layout
             className="text-display tracking-tight text-white font-bold"
           >
-            {isHidden
-              ? '••••••'
-              : formatCurrency(balance, currency as 'USD' | 'VES')}
+            {unconfigured
+              ? '—'
+              : isHidden
+                ? '••••••'
+                : formatCurrency(balance, currency as 'USD' | 'VES')}
           </motion.span>
           <span className="text-label-md text-surface-variant font-semibold">{currency}</span>
         </div>
-        {currency === 'USD' && (
+        {unconfigured ? (
+          <p className="mt-1 text-label-sm text-surface-container-high">
+            Configura tu saldo inicial para activar tu balance real.
+          </p>
+        ) : currency === 'USD' ? (
           <div className="flex items-center gap-1.5 mt-1 text-surface-container-high">
             <span className="text-label-sm">
               {isHidden ? '••••••' : `≈ ${vesBalance.toLocaleString('es-VE', { minimumFractionDigits: 2 })} VES`}
             </span>
             <ArrowLeftRight className="w-3.5 h-3.5 text-surface-variant" />
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Footer */}
-      <div className="relative z-10 flex items-center justify-between pt-1">
-        <div className="flex items-center gap-1.5 text-surface-container-lowest/80 text-label-sm">
-          <ShieldCheck className="w-4 h-4 text-secondary-fixed" />
-          <span>Cuenta Principal</span>
+      {unconfigured ? (
+        <div className="relative z-10 flex items-center justify-between gap-2 pt-1">
+          <div className="flex items-center gap-1.5 text-surface-container-lowest/80 text-label-sm">
+            <ShieldCheck className="w-4 h-4 text-secondary-fixed" />
+            <span>Sin cuentas todavía</span>
+          </div>
+          <button
+            type="button"
+            onClick={onConfigure}
+            className="rounded-full bg-secondary-fixed px-3.5 py-2 text-label-sm font-bold text-on-secondary-fixed shadow-fab transition-transform active:scale-95"
+          >
+            Configurar cuenta
+          </button>
         </div>
-      </div>
+      ) : (
+        <div className="relative z-10 flex items-center justify-between pt-1">
+          <div className="flex items-center gap-1.5 text-surface-container-lowest/80 text-label-sm">
+            <ShieldCheck className="w-4 h-4 text-secondary-fixed" />
+            <span>Cuenta Principal</span>
+          </div>
+        </div>
+      )}
     </motion.div>
   )
 }

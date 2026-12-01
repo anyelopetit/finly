@@ -8,8 +8,8 @@ import {
 } from '@/lib/calculations'
 
 export function useAnalytics() {
-  const { transactions, categories, profile } = useDataStore()
-  const { activeCurrency } = useCurrencyStore()
+  const { transactions, categories, profile, accounts } = useDataStore()
+  const { activeCurrency, exchangeRate } = useCurrencyStore()
   const { isHidden } = usePrivacyStore()
 
   const [timeframe, setTimeframe] = useState<'month' | 'all'>('month')
@@ -61,10 +61,14 @@ export function useAnalytics() {
 
   // Current global balance
   const currentBalance = useMemo(() => {
-    const initialBalance =
-      activeCurrency === 'USD' ? profile.initial_balance_usd : profile.initial_balance_ves
+    const initialBalance = accounts.reduce((total, account) => {
+      const balance = account.initial_balance || 0
+      if (account.currency === activeCurrency) return total + balance
+      if (!exchangeRate || exchangeRate <= 0) return total
+      return total + (activeCurrency === 'USD' ? balance / exchangeRate : balance * exchangeRate)
+    }, 0)
     return calculateAvailableBalance(initialBalance, transactions, activeCurrency)
-  }, [profile, transactions, activeCurrency])
+  }, [accounts, exchangeRate, transactions, activeCurrency])
 
   // Rule 50/30/20 breakdown
   const budget503020 = useMemo(() => {
@@ -187,5 +191,6 @@ export function useAnalytics() {
     microExpenses,
     surplusAdvice,
     profile,
+    hasTransactions: transactions.length > 0,
   }
 }

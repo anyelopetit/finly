@@ -1,45 +1,190 @@
 import { useState, useMemo } from 'react'
+import { format, startOfMonth, endOfMonth, subDays, subMonths } from 'date-fns'
+import { useCurrencyStore } from '@/store'
 import { useDataStore } from '@/store/dataStore'
-import type { Transaction, TransactionType, CreateTransactionInput } from '@/types'
+import type {
+  Currency,
+  Transaction,
+  TransactionType,
+} from '@/types'
+
+export type TransactionPeriod =
+  | 'all'
+  | 'this_month'
+  | 'last_7_days'
+  | 'last_month'
+  | 'custom'
+
+export type TransactionSort = 'date_desc' | 'amount_desc' | 'amount_asc'
+
+export interface TransactionFilters {
+  currency: Currency | 'all'
+  accountId: string | 'all'
+  categoryIds: string[]
+  period: TransactionPeriod
+  customFrom: string
+  customTo: string
+  sort: TransactionSort
+}
+
+export const DEFAULT_TRANSACTION_FILTERS: TransactionFilters = {
+  currency: 'all',
+  accountId: 'all',
+  categoryIds: [],
+  period: 'all',
+  customFrom: '',
+  customTo: '',
+  sort: 'date_desc',
+}
+
+const toDateKey = (date: Date) => format(date, 'yyyy-MM-dd')
 
 export function useTransactions() {
-  const { transactions, categories, addTransaction, deleteTransaction, updateTransaction } =
-    useDataStore()
+  const {
+    transactions,
+    categories,
+    accounts,
+    addTransaction,
+    deleteTransaction,
+    updateTransaction,
+  } = useDataStore()
+  const { activeCurrency, exchangeRate } = useCurrencyStore()
 
   const [filterType, setFilterType] = useState<TransactionType | 'all'>('all')
   const [search, setSearch] = useState('')
+  const [filters, setFiltersState] = useState<TransactionFilters>(
+    DEFAULT_TRANSACTION_FILTERS
+  )
+
+  const setFilters = (updates: Partial<TransactionFilters>) => {
+    setFiltersState((prev) => ({ ...prev, ...updates }))
+  }
+
+  const resetFilters = () => setFiltersState(DEFAULT_TRANSACTION_FILTERS)
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0
+    if (filters.currency !== 'all') count += 1
+    if (filters.accountId !== 'all') count += 1
+    if (filters.categoryIds.length > 0) count += 1
+    if (filters.period !== 'all') count += 1
+    if (filters.sort !== 'date_desc') count += 1
+    return count
+  }, [filters])
+
+  const hasActiveFilters = activeFilterCount > 0
+
+  const periodRange = useMemo(() => {
+    const now = new Date()
+    switch (filters.period) {
+      case 'this_month':
+        return {
+          from: toDateKey(startOfMonth(now)),
+          to: toDateKey(endOfMonth(now)),
+        }
+      case 'last_7_days':
+        return { from: toDateKey(subDays(now, 6)), to: toDateKey(now) }
+      case 'last_month': {
+        const previous = subMonths(now, 1)
+        return {
+          from: toDateKey(startOfMonth(previous)),
+          to: toDateKey(endOfMonth(previous)),
+        }
+      }
+      case 'custom':
+        return {
+          from: filters.customFrom || null,
+          to: filters.customTo || null,
+        }
+      default:
+        return { from: null, to: null }
+    }
+  }, [filters.period, filters.customFrom, filters.customTo])
 
   const filteredTransactions = useMemo(() => {
-    return transactions.filter((t) => {
-      if (filterType !== 'all' && t.type !== filterType) return false
-      if (search.trim()) {
-        const q = search.toLowerCase()
-        const descMatch = t.description?.toLowerCase().includes(q)
-        const catMatch = t.category?.name.toLowerCase().includes(q)
-        return descMatch || catMatch
+    const query = search.trim().toLowerCase()
+
+    return transactions.filter((transaction) => {
+      if (filterType !== 'all' && transaction.type !== filterType) return false
+      if (filters.currency !== 'all' && transaction.currency !== filters.currency) {
+        return false
+      }
+      if (
+        filters.accountId !== 'all' &&
+        transaction.account_id !== filters.accountId
+      ) {
+        return false
+      }
+      if (
+        filters.categoryIds.length > 0 &&
+        !filters.categoryIds.includes(transaction.category_id)
+      ) {
+        return false
+      }
+      if (periodRange.from && transaction.date < periodRange.from) return false
+      if (periodRange.to && transaction.date > periodRange.to) return false
+      if (query) {
+        const descriptionMatch = transaction.description?.toLowerCase().includes(query)
+        const categoryMatch = transaction.category?.name.toLowerCase().includes(query)
+        if (!descriptionMatch && !categoryMatch) return false
       }
       return true
     })
-  }, [transactions, filterType, search])
+  }, [transactions, filterType, filters, periodRange, search])
+
+  const sortedTransactions = useMemo(() => {
+    const list = [...filteredTransactions]
+    if (filters.sort === 'date_desc') {
+      return list.sort((a, b) => {
+        const byDate = b.date.localeCompare(a.date)
+        if (byDate !== 0) return byDate
+        return b.created_at.localeCompare(a.created_at)
+      })
+    }
+
+    const toActiveAmount = (transaction: Transaction) => {
+      if (transaction.currency === activeCurrency) return transaction.amount
+      const rate =
+        transaction.exchange_rate && transaction.exchange_rate > 0
+          ? transaction.exchange_rate
+          : exchangeRate
+      if (!rate || rate <= 0) return transaction.amount
+      return activeCurrency === 'USD'
+        ? transaction.amount / rate
+        : transaction.amount * rate
+    }
+
+    return list.sort((a, b) => {
+      const difference = toActiveAmount(a) - toActiveAmount(b)
+      return filters.sort === 'amount_desc' ? -difference : difference
+    })
+  }, [filteredTransactions, filters.sort, activeCurrency, exchangeRate])
 
   const groupedByDate = useMemo(() => {
     const groups: Record<string, Transaction[]> = {}
-    filteredTransactions.forEach((t) => {
-      const dateKey = t.date
+    sortedTransactions.forEach((transaction) => {
+      const dateKey = transaction.date
       if (!groups[dateKey]) groups[dateKey] = []
-      groups[dateKey].push(t)
+      groups[dateKey].push(transaction)
     })
     return Object.entries(groups).sort((a, b) => b[0].localeCompare(a[0]))
-  }, [filteredTransactions])
+  }, [sortedTransactions])
 
   return {
     transactions,
     categories,
+    accounts,
     filterType,
     setFilterType,
     search,
     setSearch,
+    filters,
+    setFilters,
+    resetFilters,
+    activeFilterCount,
+    hasActiveFilters,
     filteredTransactions,
+    sortedTransactions,
     groupedByDate,
     addTransaction,
     deleteTransaction,

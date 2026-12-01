@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   CreditCard,
   Target,
+  Info,
 } from 'lucide-react'
 
 interface FinancialStrategiesProps {
@@ -210,6 +211,14 @@ export function FinancialStrategiesCard({
             </p>
           </div>
         </div>
+      </div>
+
+      {/* Educational & Non-advisory Disclaimer */}
+      <div className="pt-2 border-t border-outline-variant/20 flex items-start gap-2 text-[10.5px] text-on-surface-variant/80 leading-normal">
+        <Info className="w-3.5 h-3.5 text-on-surface-variant shrink-0 mt-0.5" />
+        <p>
+          <strong>Aviso informativo:</strong> Estas proyecciones y sugerencias se basan en estimaciones matemáticas con fines de organización personal y educación presupuestaria. Finly no presta servicios de inversión ni asesoría financiera profesional regulada.
+        </p>
       </div>
     </div>
   )

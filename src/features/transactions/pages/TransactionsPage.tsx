@@ -1,16 +1,89 @@
+import { useState } from 'react'
 import { useTransactions } from '../hooks/useTransactions'
 import { TransactionItem } from '../components/TransactionItem'
+import { TransactionFilterSheet } from '../components/TransactionFilterSheet'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { useUIStore } from '@/store'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { Plus } from 'lucide-react'
+import { Plus, SlidersHorizontal } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 export default function TransactionsPage() {
   const { openAddTransaction } = useUIStore()
-  const { filterType, setFilterType, search, setSearch, groupedByDate } = useTransactions()
+  const {
+    transactions,
+    categories,
+    accounts,
+    filterType,
+    setFilterType,
+    search,
+    setSearch,
+    filters,
+    setFilters,
+    resetFilters,
+    activeFilterCount,
+    hasActiveFilters,
+    filteredTransactions,
+    sortedTransactions,
+    groupedByDate,
+  } = useTransactions()
+
+  const [isFilterOpen, setIsFilterOpen] = useState(false)
+
+  const renderEmptyState = () => {
+    if (search.trim()) {
+      return (
+        <EmptyState
+          icon="search_x"
+          title={`Sin resultados para “${search.trim()}”`}
+          description="Prueba con otra palabra o revisa todos tus movimientos."
+          actionLabel="Limpiar búsqueda"
+          onAction={() => setSearch('')}
+        />
+      )
+    }
+
+    if (transactions.length === 0) {
+      return (
+        <EmptyState
+          icon="receipt"
+          title="Tu historial empieza hoy"
+          description="Registra un café, el mercado o tu sueldo. Cada movimiento alimenta tu balance y tus análisis."
+          actionLabel="Registrar mi primer movimiento"
+          onAction={openAddTransaction}
+        />
+      )
+    }
+
+    if (hasActiveFilters) {
+      return (
+        <EmptyState
+          icon="search_x"
+          title="Ningún movimiento coincide"
+          description="Prueba con otro periodo, cuenta o categoría. Tus datos siguen intactos."
+          actionLabel="Limpiar filtros"
+          onAction={resetFilters}
+        />
+      )
+    }
+
+    return (
+      <EmptyState
+        icon="search_x"
+        title={filterType === 'expense' ? 'No hay gastos este mes' : 'No hay ingresos este mes'}
+        description={
+          filterType === 'expense'
+            ? 'Cuando registres un gasto aparecerá aquí, con su categoría y su tasa del día.'
+            : 'Cuando registres un ingreso aparecerá aquí y actualizará tu balance.'
+        }
+        actionLabel={filterType === 'expense' ? 'Registrar gasto' : 'Registrar ingreso'}
+        onAction={openAddTransaction}
+      />
+    )
+  }
 
   return (
     <div className="flex flex-col w-full pb-8 space-y-4 pt-1">
@@ -30,14 +103,55 @@ export default function TransactionsPage() {
         </Button>
       </div>
 
-      {/* Search Input */}
-      <Input
-        placeholder="Buscar movimientos..."
-        leftIcon="search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="bg-surface-container-lowest"
-      />
+      {/* Search + filters */}
+      <div className="flex items-stretch gap-2.5">
+        <div className="flex-1">
+          <Input
+            placeholder="Buscar movimientos..."
+            leftIcon="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="bg-surface-container-lowest"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsFilterOpen(true)}
+          aria-label="Filtrar movimientos"
+          aria-expanded={isFilterOpen}
+          aria-haspopup="dialog"
+          title="Filtrar movimientos"
+          className={cn(
+            'relative flex w-[50px] shrink-0 items-center justify-center rounded-DEFAULT transition-all cursor-pointer',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2',
+            hasActiveFilters || isFilterOpen
+              ? 'bg-primary text-on-primary shadow-sm'
+              : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low'
+          )}
+        >
+          <SlidersHorizontal className="w-5 h-5" strokeWidth={2.2} />
+          {hasActiveFilters && (
+            <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-secondary-fixed ring-2 ring-surface" />
+          )}
+        </button>
+      </div>
+
+      {/* Active filter summary */}
+      {hasActiveFilters && (
+        <div className="-mt-1 flex items-center justify-between gap-2 px-1">
+          <p className="text-label-sm font-medium text-on-surface-variant">
+            {activeFilterCount} {activeFilterCount === 1 ? 'filtro activo' : 'filtros activos'}
+          </p>
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="text-label-sm font-bold text-primary hover:underline"
+          >
+            Limpiar filtros
+          </button>
+        </div>
+      )}
 
       {/* Filter Tabs */}
       <div className="flex p-1 bg-surface-container-low rounded-full">
@@ -61,19 +175,9 @@ export default function TransactionsPage() {
       </div>
 
       {/* Transactions List */}
-      {groupedByDate.length === 0 ? (
-        <EmptyState
-          icon="search_x"
-          title="No hay movimientos"
-          description={
-            search
-              ? 'No encontramos movimientos que coincidan con tu búsqueda.'
-              : 'Aún no tienes movimientos registrados en este filtro.'
-          }
-          actionLabel="Registrar movimiento"
-          onAction={openAddTransaction}
-        />
-      ) : (
+      {filteredTransactions.length === 0 ? (
+        renderEmptyState()
+      ) : filters.sort === 'date_desc' ? (
         <div className="space-y-4">
           {groupedByDate.map(([dateKey, items], groupIdx) => {
             const dateObj = parseISO(dateKey)
@@ -99,7 +203,22 @@ export default function TransactionsPage() {
             )
           })}
         </div>
+      ) : (
+        <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-sm space-y-1">
+          {sortedTransactions.map((t, idx) => (
+            <TransactionItem key={t.id} transaction={t} index={idx} />
+          ))}
+        </div>
       )}
+
+      <TransactionFilterSheet
+        isOpen={isFilterOpen}
+        onClose={() => setIsFilterOpen(false)}
+        filters={filters}
+        onApply={setFilters}
+        accounts={accounts}
+        categories={categories}
+      />
     </div>
   )
 }

@@ -23,7 +23,15 @@ import {
   DEMO_PROFILE,
   DEMO_TRANSACTIONS,
 } from '@/lib/demoData'
-import { DEFAULT_ACCOUNTS } from '@/lib/accounts'
+import {
+  createEmptyProfile,
+  createEmptyWorkspace,
+  createSystemCategories,
+  type WorkspaceData,
+} from '@/lib/emptyData'
+
+const REAL_DATA_BACKUP_KEY = 'finly-real-data-backup'
+const LAST_ACCOUNT_KEY = 'finly-last-account'
 
 interface DataState {
   profile: Profile
@@ -32,6 +40,7 @@ interface DataState {
   transactions: Transaction[]
   goals: Goal[]
   debts: Debt[]
+  isDemoMode: boolean
 
   // Account Actions
   addAccount: (input: CreateAccountInput) => Account
@@ -58,8 +67,55 @@ interface DataState {
 
   // Profile & Reset Actions
   updateProfile: (updates: Partial<Profile>) => void
+  setDemoMode: (enabled: boolean) => void
   resetToDemoData: () => void
   clearAllData: () => void
+}
+
+const demoWorkspace = (): WorkspaceData => ({
+  profile: DEMO_PROFILE,
+  accounts: DEMO_ACCOUNTS,
+  categories: DEMO_CATEGORIES,
+  transactions: DEMO_TRANSACTIONS,
+  goals: DEMO_GOALS,
+  debts: DEMO_DEBTS,
+})
+
+const snapshotWorkspace = (state: DataState): WorkspaceData => ({
+  profile: state.profile,
+  accounts: state.accounts,
+  categories: state.categories,
+  transactions: state.transactions,
+  goals: state.goals,
+  debts: state.debts,
+})
+
+const readWorkspaceBackup = (): WorkspaceData | null => {
+  if (typeof window === 'undefined') return null
+  const raw = window.localStorage.getItem(REAL_DATA_BACKUP_KEY)
+  if (!raw) return null
+
+  try {
+    const parsed = JSON.parse(raw) as Partial<WorkspaceData>
+    return {
+      profile: parsed.profile ?? createEmptyProfile(),
+      accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
+      categories:
+        Array.isArray(parsed.categories) && parsed.categories.length > 0
+          ? parsed.categories
+          : createSystemCategories(),
+      transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+      goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+      debts: Array.isArray(parsed.debts) ? parsed.debts : [],
+    }
+  } catch {
+    return null
+  }
+}
+
+const clearWorkspaceStorageKeys = () => {
+  if (typeof window === 'undefined') return
+  window.localStorage.removeItem(LAST_ACCOUNT_KEY)
 }
 
 export const useDataStore = create<DataState>()(
@@ -71,6 +127,7 @@ export const useDataStore = create<DataState>()(
       transactions: DEMO_TRANSACTIONS,
       goals: DEMO_GOALS,
       debts: DEMO_DEBTS,
+      isDemoMode: true,
 
       addAccount: (input) => {
         const nowIso = new Date().toISOString()
@@ -321,38 +378,83 @@ export const useDataStore = create<DataState>()(
         }))
       },
 
+      setDemoMode: (enabled) => {
+        const state = get()
+        if (enabled === state.isDemoMode) return
+
+        if (enabled) {
+          if (typeof window !== 'undefined') {
+            try {
+              window.localStorage.setItem(
+                REAL_DATA_BACKUP_KEY,
+                JSON.stringify(snapshotWorkspace(state))
+              )
+            } catch {
+              // Si el backup falla, seguimos: la sesión demo no debe bloquearse.
+            }
+          }
+          clearWorkspaceStorageKeys()
+          set({ ...demoWorkspace(), isDemoMode: true })
+          return
+        }
+
+        const backup = readWorkspaceBackup()
+        if (typeof window !== 'undefined') {
+          window.localStorage.removeItem(REAL_DATA_BACKUP_KEY)
+        }
+        clearWorkspaceStorageKeys()
+        set({ ...(backup ?? createEmptyWorkspace()), isDemoMode: false })
+      },
+
       resetToDemoData: () => {
-        set({
-          profile: DEMO_PROFILE,
-          accounts: DEMO_ACCOUNTS,
-          categories: DEMO_CATEGORIES,
-          transactions: DEMO_TRANSACTIONS,
-          goals: DEMO_GOALS,
-          debts: DEMO_DEBTS,
-        })
+        if (get().isDemoMode) {
+          set({ ...demoWorkspace(), isDemoMode: true })
+          return
+        }
+        get().setDemoMode(true)
       },
 
       clearAllData: () => {
-        set({
-          accounts: DEFAULT_ACCOUNTS,
-          transactions: [],
-          goals: [],
-          debts: [],
-          profile: {
-            ...get().profile,
-            initial_balance_usd: 0,
-            initial_balance_ves: 0,
-          },
-        })
+        if (typeof window !== 'undefined') {
+          window.localStorage.removeItem(REAL_DATA_BACKUP_KEY)
+        }
+        clearWorkspaceStorageKeys()
+        set({ ...createEmptyWorkspace(), isDemoMode: false })
       },
     }),
     {
       name: 'finly-local-storage-data',
-      version: 2,
+      version: 3,
       migrate: (persistedState: any) => {
-        if (!persistedState?.accounts || !Array.isArray(persistedState.accounts) || persistedState.accounts.length === 0) {
-          persistedState.accounts = DEMO_ACCOUNTS
+        if (!persistedState) return persistedState
+
+        if (typeof persistedState.isDemoMode !== 'boolean') {
+          // Compatibilidad: los datos locales anteriores a este interruptor
+          // eran el set de demostración de Ana.
+          persistedState.isDemoMode =
+            persistedState.profile?.id === 'user-demo-1' &&
+            Array.isArray(persistedState.transactions) &&
+            persistedState.transactions.length > 0
         }
+
+        if (
+          !Array.isArray(persistedState.categories) ||
+          persistedState.categories.length === 0
+        ) {
+          persistedState.categories = createSystemCategories()
+        }
+
+        if (persistedState.isDemoMode) {
+          if (
+            !Array.isArray(persistedState.accounts) ||
+            persistedState.accounts.length === 0
+          ) {
+            persistedState.accounts = DEMO_ACCOUNTS
+          }
+        } else if (!Array.isArray(persistedState.accounts)) {
+          persistedState.accounts = []
+        }
+
         return persistedState
       },
     }

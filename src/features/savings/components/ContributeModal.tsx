@@ -4,13 +4,14 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 
 interface ContributeModalProps {
+  initialAmount?: string
   goalId: string | null
   onClose: () => void
   onContribute: (goalId: string, amount: number, note?: string) => void
 }
 
-export function ContributeModal({ goalId, onClose, onContribute }: ContributeModalProps) {
-  const [actionAmount, setActionAmount] = useState('')
+export function ContributeModal({ goalId, initialAmount = '', onClose, onContribute }: ContributeModalProps) {
+  const [actionAmount, setActionAmount] = useState(initialAmount)
   const [actionNote, setActionNote] = useState('')
 
   const handleSubmit = (e: React.FormEvent) => {

@@ -12,7 +12,7 @@ import { ArrowRight, Rocket } from 'lucide-react'
 
 export default function OnboardingPage() {
   const navigate = useNavigate()
-  const { profile, updateProfile } = useDataStore()
+  const { profile, updateProfile, accounts, addAccount } = useDataStore()
   const { activeCurrency, setActiveCurrency } = useCurrencyStore()
 
   const [step, setStep] = useState<1 | 2 | 3>(1)
@@ -36,9 +36,18 @@ export default function OnboardingPage() {
     updateProfile({
       display_name: userName.trim() || 'Ana',
       primary_currency: selectedCurrency,
-      initial_balance_usd: selectedCurrency === 'USD' ? balanceNum : 0,
-      initial_balance_ves: selectedCurrency === 'VES' ? balanceNum : 0,
     })
+    if (accounts.length === 0) {
+      addAccount({
+        name: 'Cuenta principal',
+        provider: 'Efectivo',
+        type: 'cash',
+        currency: selectedCurrency,
+        initial_balance: balanceNum,
+        color: '#4D6700',
+        icon: 'Wallet',
+      })
+    }
     setActiveCurrency(selectedCurrency)
     localStorage.setItem('finly_onboarding_completed', 'true')
     navigate('/')
