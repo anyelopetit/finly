@@ -1560,11 +1560,13 @@ h1 {
   bottom: 0;
   left: 0;
   right: 0;
+  max-height: 48vh;
+  overflow-y: auto;
   background: rgba(15, 10, 36, 0.97);
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
   border-top: 1.5px solid rgba(190, 245, 50, 0.4);
-  padding: 32px 56px 42px;
+  padding: 28px 56px 36px;
   z-index: 150;
   transform: translateY(100%);
   transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
@@ -1587,10 +1589,11 @@ body.show-notes .notes-panel {
 }
 
 .notes-panel p {
-  font-size: 22px;
-  line-height: 1.65;
+  font-size: 20px;
+  line-height: 1.6;
   color: #ede8ff;
   max-width: 1450px;
+  white-space: pre-line;
 }
 
 /* ------------------------------- Promo Finale ----------------------------- */
