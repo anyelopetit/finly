@@ -1,12 +1,15 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { format, startOfMonth, endOfMonth, subDays, subMonths } from 'date-fns'
 import { useCurrencyStore } from '@/store'
 import { useDataStore } from '@/store/dataStore'
 import type {
   Currency,
   Transaction,
-  TransactionType,
 } from '@/types'
+import { convertMinor, fxForTransaction } from '@/lib/fx'
+
+export type TransactionKindFilter = 'all' | 'expense' | 'income' | 'transfer'
 
 export type TransactionPeriod =
   | 'all'
@@ -48,13 +51,31 @@ export function useTransactions() {
     deleteTransaction,
     updateTransaction,
   } = useDataStore()
-  const { activeCurrency, exchangeRate } = useCurrencyStore()
+  const { activeCurrency, exchangeRate, usdtRate } = useCurrencyStore()
+  const [searchParams] = useSearchParams()
 
-  const [filterType, setFilterType] = useState<TransactionType | 'all'>('all')
+  const initialAccount = searchParams.get('accountId') || 'all'
+  const rawType = searchParams.get('type')
+  const initialType: TransactionKindFilter =
+    rawType === 'expense' || rawType === 'income' || rawType === 'transfer' ? rawType : 'all'
+
+  const [filterType, setFilterType] = useState<TransactionKindFilter>(initialType)
   const [search, setSearch] = useState('')
-  const [filters, setFiltersState] = useState<TransactionFilters>(
-    DEFAULT_TRANSACTION_FILTERS
-  )
+  const [filters, setFiltersState] = useState<TransactionFilters>({
+    ...DEFAULT_TRANSACTION_FILTERS,
+    accountId: initialAccount,
+  })
+
+  useEffect(() => {
+    const paramAccount = searchParams.get('accountId')
+    const paramType = searchParams.get('type')
+    if (paramAccount) {
+      setFiltersState((prev) => ({ ...prev, accountId: paramAccount }))
+    }
+    if (paramType === 'expense' || paramType === 'income' || paramType === 'transfer' || paramType === 'all') {
+      setFilterType(paramType)
+    }
+  }, [searchParams])
 
   const setFilters = (updates: Partial<TransactionFilters>) => {
     setFiltersState((prev) => ({ ...prev, ...updates }))
@@ -105,7 +126,17 @@ export function useTransactions() {
     const query = search.trim().toLowerCase()
 
     return transactions.filter((transaction) => {
-      if (filterType !== 'all' && transaction.type !== filterType) return false
+      const isTransfer = Boolean(transaction.transfer_id)
+      // Each transfer renders once, from its outgoing leg.
+      if (transaction.transfer_direction === 'in') return false
+      if (filterType === 'transfer') {
+        if (!isTransfer) return false
+      } else if (filterType === 'all') {
+        // Everything, including transfers.
+      } else {
+        if (isTransfer) return false
+        if (transaction.type !== filterType) return false
+      }
       if (filters.currency !== 'all' && transaction.currency !== filters.currency) {
         return false
       }
@@ -143,22 +174,15 @@ export function useTransactions() {
     }
 
     const toActiveAmount = (transaction: Transaction) => {
-      if (transaction.currency === activeCurrency) return transaction.amount
-      const rate =
-        transaction.exchange_rate && transaction.exchange_rate > 0
-          ? transaction.exchange_rate
-          : exchangeRate
-      if (!rate || rate <= 0) return transaction.amount
-      return activeCurrency === 'USD'
-        ? transaction.amount / rate
-        : transaction.amount * rate
+      const fx = fxForTransaction(transaction, { usd: exchangeRate, usdt: usdtRate })
+      return convertMinor(transaction.amount, transaction.currency, activeCurrency, fx)
     }
 
     return list.sort((a, b) => {
       const difference = toActiveAmount(a) - toActiveAmount(b)
       return filters.sort === 'amount_desc' ? -difference : difference
     })
-  }, [filteredTransactions, filters.sort, activeCurrency, exchangeRate])
+  }, [filteredTransactions, filters.sort, activeCurrency, exchangeRate, usdtRate])
 
   const groupedByDate = useMemo(() => {
     const groups: Record<string, Transaction[]> = {}

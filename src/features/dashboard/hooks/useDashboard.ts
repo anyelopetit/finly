@@ -6,14 +6,18 @@ import {
   getCategoryBreakdown,
   generateInsights,
 } from '@/lib/calculations'
+import { calculateAccountBalances } from '@/lib/accounts'
+import { convertMinor } from '@/lib/fx'
+import type { Currency } from '@/types'
 
 export function useDashboard() {
   const profile = useDataStore((s) => s.profile)
   const accounts = useDataStore((s) => s.accounts)
   const transactions = useDataStore((s) => s.transactions)
+  const transfers = useDataStore((s) => s.transfers)
   const goals = useDataStore((s) => s.goals)
   const categories = useDataStore((s) => s.categories)
-  const { activeCurrency, exchangeRate } = useCurrencyStore()
+  const { activeCurrency, exchangeRate, eurRate, usdtRate } = useCurrencyStore()
 
   const now = new Date()
   const year = now.getFullYear()
@@ -36,20 +40,39 @@ export function useDashboard() {
     [transactions, categories, activeCurrency]
   )
 
-  const initialBalance = useMemo(() => {
-    return accounts.reduce((total, account) => {
-      const balance = account.initial_balance || 0
-      if (account.currency === activeCurrency) return total + balance
-      if (!exchangeRate || exchangeRate <= 0) return total
-      return total + (activeCurrency === 'USD' ? balance / exchangeRate : balance * exchangeRate)
-    }, 0)
-  }, [accounts, activeCurrency, exchangeRate])
+  // Balances are computed per account in its own currency (minor units) and
+  // only converted when they are added into the consolidated total.
+  const accountBalances = useMemo(
+    () => calculateAccountBalances(accounts, transactions),
+    [accounts, transactions]
+  )
 
-  const prevBalance = initialBalance + prevFinancials.total_income - prevFinancials.total_expenses
-  const currentBalance =
-    initialBalance + currentFinancials.total_income - currentFinancials.total_expenses
-  const changePercent =
-    prevBalance > 0 ? ((currentBalance - prevBalance) / prevBalance) * 100 : 0
+  const nativeTotals = useMemo(() => {
+    const totals: Record<Currency, number> = { USD: 0, VES: 0, USDT: 0, EUR: 0 }
+    accounts.forEach((account) => {
+      totals[account.currency] += accountBalances[account.id] ?? 0
+    })
+    return totals
+  }, [accounts, accountBalances])
+
+  const fxSnapshot = useMemo(
+    () => ({ usd: exchangeRate, usdt: usdtRate, eur: eurRate }),
+    [exchangeRate, usdtRate, eurRate]
+  )
+
+  const currentBalance = useMemo(
+    () =>
+      accounts.reduce(
+        (total, account) =>
+          total + convertMinor(accountBalances[account.id] ?? 0, account.currency, activeCurrency, fxSnapshot),
+        0
+      ),
+    [accounts, accountBalances, activeCurrency, fxSnapshot]
+  )
+
+  const netFlow = currentFinancials.total_income - currentFinancials.total_expenses
+  const previousBalance = currentBalance - netFlow
+  const changePercent = previousBalance > 0 ? (netFlow / previousBalance) * 100 : 0
 
   // 6-month spending rhythm
   const spendingData = useMemo(() => {
@@ -78,13 +101,19 @@ export function useDashboard() {
     profile,
     accounts,
     transactions,
+    transfers,
     goals,
     categories,
     activeCurrency,
     exchangeRate,
+    eurRate,
+    usdtRate,
+    fx: fxSnapshot,
     currentFinancials,
     prevFinancials,
     currentBalance,
+    nativeTotals,
+    accountBalances,
     changePercent,
     spendingData,
     insights,

@@ -14,6 +14,8 @@ interface RateHistoryModalProps {
 export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
   const {
     exchangeRate,
+    eurRate,
+    usdtRate,
     effectiveDate,
     source,
     isStale,
@@ -27,6 +29,16 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
   const [isEditingManual, setIsEditingManual] = useState(false)
   const [manualInput, setManualInput] = useState('')
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null)
+  const [calcCurrency, setCalcCurrency] = useState<'USD' | 'EUR' | 'USDT'>('USD')
+  const [calcForeign, setCalcForeign] = useState('1')
+
+  const activeCalcRate =
+    calcCurrency === 'EUR' ? eurRate : calcCurrency === 'USDT' ? usdtRate : exchangeRate
+  const calcForeignNum = parseFloat(calcForeign.replace(',', '.'))
+  const calcVesValue =
+    Number.isFinite(calcForeignNum) && calcForeignNum > 0
+      ? (calcForeignNum * activeCalcRate).toFixed(2)
+      : ''
 
   const handleSync = async () => {
     setSyncFeedback(null)
@@ -151,6 +163,67 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                   Última sincronización: {format(parseISO(lastSyncAt), 'HH:mm:ss')}
                 </div>
               )}
+
+              {/* Reference grid: EUR BCV, USD BCV, USDT */}
+              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-outline-variant/20">
+                <div className="rounded-2xl bg-surface-container-lowest p-2.5 text-center border border-outline-variant/20">
+                  <span className="block text-[10px] font-bold uppercase text-on-surface-variant">
+                    € EUR BCV
+                  </span>
+                  <span className="mt-0.5 block text-xs font-extrabold text-on-surface tabular-nums">
+                    {eurRate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.
+                  </span>
+                </div>
+                <div className="rounded-2xl bg-surface-container-lowest p-2.5 text-center border border-outline-variant/20">
+                  <span className="block text-[10px] font-bold uppercase text-on-surface-variant">
+                    $ USD BCV
+                  </span>
+                  <span className="mt-0.5 block text-xs font-extrabold text-on-surface tabular-nums">
+                    {exchangeRate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.
+                  </span>
+                </div>
+                <div className="rounded-2xl bg-surface-container-lowest p-2.5 text-center border border-outline-variant/20">
+                  <span className="block text-[10px] font-bold uppercase text-on-surface-variant">
+                    ₮ USDT
+                  </span>
+                  <span className="mt-0.5 block text-xs font-extrabold text-primary tabular-nums">
+                    {usdtRate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Converter Calculator */}
+            <div className="bg-surface-container-low rounded-3xl p-4 border border-outline-variant/30 space-y-2.5">
+              <span className="text-label-sm uppercase font-extrabold tracking-wider text-on-surface-variant block">
+                Calculadora rápida
+              </span>
+              <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={calcForeign}
+                  onChange={(e) => setCalcForeign(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full px-3 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/40 text-sm font-bold text-on-surface tabular-nums focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+                <select
+                  value={calcCurrency}
+                  onChange={(e) => setCalcCurrency(e.target.value as 'USD' | 'EUR' | 'USDT')}
+                  className="px-3 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/40 text-xs font-bold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                >
+                  <option value="USD">USD</option>
+                  <option value="EUR">EUR</option>
+                  <option value="USDT">USDT</option>
+                </select>
+              </div>
+              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/20">
+                <span className="text-xs font-semibold text-on-surface-variant">Equivalente en Bs.</span>
+                <span className="text-sm font-extrabold text-on-surface tabular-nums">
+                  {calcVesValue ? `Bs. ${Number(calcVesValue).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
+                </span>
+              </div>
             </div>
 
             {/* Quick manual rate override */}

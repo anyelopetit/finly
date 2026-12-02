@@ -1,93 +1,52 @@
-# Finly — Understand your money. Improve your future.
+# Finly — Libro de Cuentas Multimoneda (USD · VES · USDT)
 
-MVP moderno, minimalista y fluido de gestión de finanzas personales diseñado inicialmente para el mercado de Venezuela (USD y VES), construido con una arquitectura modular orientada a funcionalidades (**Feature-Based Architecture**).
+Aplicación web y móvil **local-first** de finanzas personales diseñada para la realidad económica de Venezuela: registro de gastos e ingresos en segundos, manejo de múltiples cuentas en **USD, VES y USDT**, transferencias atómicas y tasa histórica congelada por movimiento.
+
+> **Documentación de producto y estrategia:**
+> - Crítica externa sin filtros: [`GROK_CRITICO_DIRECTO.md`](./GROK_CRITICO_DIRECTO.md)
+> - Plan maestro, FODA, brechas reales y checklist de salida al mercado: [`PLAN_CRITICO_DIRECTO.md`](./PLAN_CRITICO_DIRECTO.md)
+> - Notas de cumplimiento para App Store y Google Play: [`templates/APP_STORE_REVIEW_NOTES.md`](./templates/APP_STORE_REVIEW_NOTES.md)
 
 ---
 
 ## 🏛️ Arquitectura del Proyecto (Feature-Based)
 
-El proyecto está organizado verticalmente por dominios de negocio dentro de `src/features/`. Cada funcionalidad es un módulo autónomo con su propia estructura interna:
+El proyecto está organizado verticalmente por dominios de negocio dentro de `src/features/`:
 
 ```
 src/
-├── components/           # Componentes transversales compartidos
-│   ├── common/           # EmptyState, InsightCard, etc.
-│   ├── layout/           # AppShell, BottomNav, TopBar
-│   └── ui/               # Primitivas de diseño (Button, Card, Input, ProgressBar)
-│
-├── features/             # Módulos de funcionalidad (Vertical Slices)
-│   ├── dashboard/
-│   │   ├── components/   # HeroBalanceCard, SpendingBars, FinancialSummaryPills
-│   │   ├── hooks/        # useDashboard
-│   │   ├── pages/        # DashboardPage
-│   │   └── index.ts      # Public API del módulo
-│   │
-│   ├── transactions/
-│   │   ├── components/   # AddTransactionModal, TransactionItem, ReceiptCard
-│   │   ├── hooks/        # useTransactions
-│   │   ├── pages/        # TransactionsPage, TransactionDetailPage
-│   │   └── index.ts      # Public API del módulo
-│   │
-│   ├── savings/
-│   │   ├── components/   # GoalCard, DebtCard, NewGoalModal, NewDebtModal, ContributeModal, PayDebtModal
-│   │   ├── hooks/        # useSavings
-│   │   ├── pages/        # SavingsPage, GoalDetailPage
-│   │   └── index.ts      # Public API del módulo
-│   │
-│   ├── analytics/
-│   │   ├── components/   # CategoryPieChart, MonthlyComparisonBarChart, AnalyticsSummaryCards
-│   │   ├── hooks/        # useAnalytics
-│   │   ├── pages/        # AnalyticsPage
-│   │   └── index.ts      # Public API del módulo
-│   │
-│   ├── onboarding/
-│   │   ├── components/   # OnboardingStep1, OnboardingStep2, OnboardingStep3
-│   │   ├── pages/        # OnboardingPage
-│   │   └── index.ts      # Public API del módulo
-│   │
-│   └── profile/
-│       ├── components/   # ProfileForm, PreferencesSection, DemoDataSection
-│       ├── pages/        # ProfilePage
-│       └── index.ts      # Public API del módulo
-│
-├── lib/                  # Motor de cálculos financieros, utilidades y configuración
-├── store/                # Estados globales Zustand y persistencia LocalStorage
-└── types/                # Definiciones y modelos TypeScript de dominio
+├── components/           # Componentes transversales (AppShell, BottomNav, TopBar, UI)
+├── features/             # Módulos autónomos (Vertical Slices)
+│   ├── accounts/         # Gestión de cuentas multimoneda (banca VE, Zelle, Binance, etc.)
+│   ├── analytics/        # Análisis, regla 50/30/20, fondo de emergencia y estrategias
+│   ├── categories/       # Categorías personalizadas y subcategorías
+│   ├── dashboard/        # Balance consolidado, resumen y checklist inicial
+│   ├── onboarding/       # Flujo inicial sin registro obligatorio
+│   ├── plus/             # Vista previa y activación de Finly Plus
+│   ├── profile/          # Ajustes, exportación CSV/JSON, Modo Demo y Legal/Privacidad
+│   ├── savings/          # Metas y deudas
+│   └── transactions/     # Teclado rápido, transferencias atómicas, historial y filtros
+├── lib/                  # Motor FX (fx.ts), dinero en enteros (money.ts), csv.ts, haptics.ts
+├── store/                # Zustand con persistencia v4 (dataStore.ts, entitlementsStore.ts)
+└── types/                # Modelos TypeScript de dominio (USD | VES | USDT, Transfer)
 ```
-
-### Ventajas de esta estructura
-- **Alta Cohesión**: Todo lo que necesita una funcionalidad (pantallas, modales, hooks de lógica, sub-componentes) vive junto en su propia carpeta.
-- **Bajo Acoplamiento**: Los demás módulos y el enrutador solo importan la API pública expuesta a través de cada `index.ts`.
-- **Escalabilidad y Mantenimiento**: Añadir una nueva funcionalidad o modificar una existente no afecta al resto del sistema.
 
 ---
 
-## ✨ Características Principales
+## ✨ Capacidades Actuales
 
-1. **Interfaz Minimalista y Fluida**:
-   - Paleta de diseño basada en tonos Lavanda (`#7653C8`, `#5D39AE`), Acento Limón Neón (`#BEF532`) y superficies limpias (`#F8F9FF`).
-   - **Shared Element Transitions**: Animaciones suaves con `framer-motion` donde los elementos fluyen continuamente entre pantallas (ej. el botón flotante Limón se expande directamente al formulario de registro, y las tarjetas de movimientos se abren en recibos detallados).
-
-2. **Doble Moneda Nativa (USD y VES)**:
-   - Registro en Dólares ($) o Bolívares (Bs.).
-   - Conversión de referencia instantánea en el balance principal con tasa editable.
-
-3. **Modo Local-First con Datos Demo**:
-   - Incluye datos demo pre-cargados de ejemplo ("Ana") con movimientos, metas de ahorro y deudas.
-   - Persistencia completa con `localStorage` para pruebas sin depender de conexión a servidores.
-   - Opción para reiniciar los datos demo o limpiar todo desde la pantalla de Perfil.
-
-4. **Metas y Deudas**:
-   - Creación de metas con emojis y cálculo de ahorro mensual sugerido.
-   - Seguimiento visual de amortización y pagos a deudas.
-
-5. **Análisis y Estadísticas**:
-   - Gráfico de dona de gastos por categoría interactivo con porcentajes.
-   - Ritmo de ingresos vs gastos en barras mensuales.
-   - Tasa de ahorro mensual calculada automáticamente.
-
-6. **Modo Privacidad**:
-   - Botón de ojo para enmascarar cifras en lugares públicos (`••••••`).
+1. **Local-First y Estado Vacío Real**:
+   - Funciona sin registro obligatorio ni conexión a servidores; los datos viven en el dispositivo.
+   - Modo Demo opcional desde **Ajustes y Perfil** (con respaldo automático del estado real).
+2. **Multimoneda Honesta (`USD`, `VES`, `USDT`)**:
+   - Montos almacenados en enteros (`minor units` en `src/lib/money.ts`) para evitar errores de punto flotante.
+   - Conversión centralizada en `src/lib/fx.ts` y tasa congelada en cada movimiento (`exchange_rate`, `exchange_rate_date`).
+3. **Transferencias Atómicas**:
+   - Transferencias entre cuentas (incluso entre monedas distintas y con comisión) vinculadas en una sola operación.
+4. **Control y Transparencia del Usuario (Gratis para siempre)**:
+   - Registro manual ilimitado, modo privacidad para ocultar montos y exportación completa en **CSV / JSON** (`src/lib/csv.ts`).
+5. **Preparación Nativa y Tiendas**:
+   - Integración con **Capacitor** (`capacitor.config.ts`, `@capacitor/haptics`, `@capacitor/status-bar`), aviso no custodial in-app (`LegalPrivacyModal.tsx`) y plantilla `PrivacyInfo.xcprivacy`.
 
 ---
 

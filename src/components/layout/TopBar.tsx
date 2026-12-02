@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { useCurrencyStore } from '@/store'
 import { Bell, User, TrendingUp } from 'lucide-react'
 import { RateHistoryModal } from '@/features/rates/components/RateHistoryModal'
+import { FinlyLogo } from '@/components/common/FinlyLogo'
 
 interface TopBarProps {
   showLogo?: boolean
@@ -24,12 +25,7 @@ export function TopBar({ showLogo = true }: TopBarProps) {
             className="flex items-center gap-2 shrink-0 cursor-pointer group select-none"
           >
             {showLogo && (
-              <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 active:scale-95">
-                <span className="font-extrabold text-headline-sm leading-none flex items-baseline tracking-tight">
-                  <span className="text-on-primary">F</span>
-                  <span className="text-secondary-fixed text-xl leading-none -ml-0.5 font-black">.</span>
-                </span>
-              </div>
+              <FinlyLogo className="w-8 h-8 shadow-xs transition-transform group-hover:scale-105 active:scale-95" />
             )}
             <span className="text-headline-sm font-bold text-on-surface tracking-tight group-hover:text-primary transition-colors">
               Finly

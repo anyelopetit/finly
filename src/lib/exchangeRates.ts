@@ -59,6 +59,7 @@ export const INITIAL_RATES_HISTORY: ExchangeRateRecord[] = [
 ]
 
 export const DEFAULT_USD_RATE = 919.8227
+export const DEFAULT_EUR_RATE = 1001.35
 export const DEFAULT_EFFECTIVE_DATE = '2026-11-24'
 
 /**
@@ -87,18 +88,20 @@ export function parseRateValue(value: unknown): number | null {
 }
 
 /**
- * Calculates converted amount between USD and VES using the movement's exchange rate.
+ * Converts a minor-unit amount between VES and a USD-pegged currency using the
+ * movement's frozen rate. All supported currencies use 2 decimals, so the scale
+ * cancels out and only the rate applies.
  */
 export function calculateEquivalent(
-  amount: number,
+  amountMinor: number,
   currency: Currency,
   exchangeRate: number
 ): number {
-  if (!amount || isNaN(amount) || !exchangeRate || exchangeRate <= 0) return 0
-  if (currency === 'USD') {
-    return Math.round(amount * exchangeRate * 100) / 100
+  if (!amountMinor || isNaN(amountMinor) || !exchangeRate || exchangeRate <= 0) return 0
+  if (currency === 'VES') {
+    return Math.round(amountMinor / exchangeRate)
   }
-  return Math.round((amount / exchangeRate) * 100) / 100
+  return Math.round(amountMinor * exchangeRate)
 }
 
 /**

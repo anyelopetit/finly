@@ -1,7 +1,7 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import type { Currency } from '@/types'
 import { cn } from '@/lib/utils'
-import { formatMoney, splitAmount } from '@/lib/money'
+import { formatMoney, fromMinor, splitAmount } from '@/lib/money'
 
 const CURRENCIES: Currency[] = ['USD', 'VES']
 
@@ -16,6 +16,7 @@ interface AmountDisplayProps {
   onActivate: () => void
   onCurrencyChange: (currency: Currency) => void
   amountRef: React.RefObject<HTMLButtonElement>
+  hideCurrency?: boolean
 }
 
 const prettyToken = (token: string, index: number) => {
@@ -37,6 +38,7 @@ export function AmountDisplay({
   onActivate,
   onCurrencyChange,
   amountRef,
+  hideCurrency = false,
 }: AmountDisplayProps) {
   const parts = splitAmount(entry)
   const empty = entry === ''
@@ -51,8 +53,9 @@ export function AmountDisplay({
   return (
     <div className="pt-3.5">
       {/* Currency — a single tap switches it */}
+      {!hideCurrency && (
       <div
-        className="relative mx-auto grid w-[112px] grid-cols-2 rounded-full bg-surface-container-low p-1"
+        className="relative mx-auto grid w-[168px] grid-cols-3 rounded-full bg-surface-container-low p-1"
         role="group"
         aria-label="Moneda del movimiento"
       >
@@ -85,6 +88,7 @@ export function AmountDisplay({
           )
         })}
       </div>
+      )}
 
       {/* Live expression (kept in flow to avoid jumps) */}
       <div className="mt-1.5 flex h-4 items-center justify-center overflow-hidden">
@@ -162,7 +166,7 @@ export function AmountDisplay({
               {other}
             </span>
             <span className={cn('tracking-[-0.01em]', equivalent <= 0 && 'opacity-45')}>
-              {formatMoney(equivalent)}
+              {formatMoney(fromMinor(equivalent))}
             </span>
           </motion.p>
         </AnimatePresence>

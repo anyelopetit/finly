@@ -82,7 +82,47 @@ Conclusión: el foso es **ejecución sostenida en un caso de uso estrecho**, no 
 
 ---
 
-## 5. Alcance de V1 (MVP)
+## 4.1 Síntesis de lo que tenemos en contra (Diagnóstico realista)
+
+Antes de salir a tiendas o invertir en adquisición, estos son los **5 frentes reales en contra** que hoy enfrenta Finly:
+
+1. **Mercado saturado en la superficie y pequeño en ingresos:**
+   - Las descargas gratuitas en Venezuela no equivalen a capacidad de pago: 10.000 descargas generan apenas cientos de activos semanales y decenas de suscriptores (~$864/año al 6%).
+   - Competidores ya instalados cubren partes del problema: **BCV Tasa Diaria** (~150k descargas) captura el hábito diario de mirar la tasa; **Rial** (+100k descargas) lidera en marca; **Alio** y **Platica** ya tienen multimoneda + offline + sincronización paga; **Suma** ya ofrece OCR de Pago Móvil.
+   - El **competidor invisible #1** sigue siendo Excel / Google Sheets + un chat de WhatsApp consigo mismo, porque es gratis y flexible.
+
+2. **Fricción del registro manual y abandono temprano:**
+   - El 70–80% abandona el registro manual entre el día 7 y el 21. Sin entrada ultrarrápida (< 5 s) ni OCR de Pago Móvil (en Plus), los usuarios terminan dejando la app igual que pasa en las reseñas de Rial.
+   - Si Finly no resuelve un hábito diario frecuente (como consulta rápida de tasa BCV/USDT o registro en 1 toque), corre el riesgo de abrirse 1 vez por semana y olvidarse.
+
+3. **Brechas técnicas de infraestructura y offline real:**
+   - Aunque el código ya tiene `Currency` (`USD | VES | USDT`), `Transfer` atómica, `fx.ts`, `csv.ts`, `money.ts` en enteros, `entitlementsStore` y migración `v4`, **todavía falta infraestructura crítica de producción**:
+     - No existe el endpoint backend `/api/bcv-rate` (el cliente cae a `bcv.today` como tercero y `DEFAULT_USDT_RATE` parte igualado al BCV si no se edita).
+     - No hay **Service Worker / PWA (`sw.js`, `manifest.webmanifest`)** ni builds nativos generados (`android/` e `ios/` aún no están creados con `npx cap add`).
+     - No hay **tests automatizados** (`vitest` / `playwright`) protegiendo las invariantes de saldo, conversión y migración.
+     - No hay **respaldo cifrado E2E en la nube** ni sincronización multi-dispositivo real (si se borra la caché o se pierde el teléfono sin exportar CSV/JSON, se pierden los datos).
+
+4. **Cuello de botella de cobro y reglas estrictas de tiendas (Apple / Google):**
+   - La activación `Plus` actual (`entitlementsStore.ts`) valida un código local sin servidor ni pasarela real (cualquiera puede inspeccionar el código cliente).
+   - Cobrar solo por Stripe/tarjeta rechaza a gran parte de Venezuela (donde domina Binance Pay / Zelle / Pago Móvil); pero **Apple Guideline 3.1.1 prohíbe enlazar pagos externos dentro de la app iOS** (en iOS debe usarse In-App Purchase o compra previa en la web sin links dentro del binario).
+   - Cuando se agregue login/sync (Supabase), **Apple 5.1.1(v)** exige botón in-app de borrado total de cuenta y datos, y actualizar *Privacy Nutrition Labels*.
+
+5. **Riesgo de dispersión de foco ("tres apps pegadas"):**
+   - El repo conserva pantallas de Metas, Deudas y Análisis estratégico que compiten por atención con el flujo diario. Si el producto no mantiene disciplina de corte, se vuelve pesado de mantener y confuso para el usuario nuevo.
+
+---
+
+## 4.2 Matriz FODA (Finly)
+
+| **Fortalezas (Internas)** | **Oportunidades (Externas)** |
+| :--- | :--- |
+| • **Núcleo contable sólido ya en código:** enteros (`money.ts`), conversión única (`fx.ts`), tasa congelada por movimiento, `Transfer` atómica con dos patas y `USDT` tipado.<br>• **Sin paywall abusivo en lo esencial:** registro manual ilimitado, edición, ocultamiento de montos y exportación CSV/JSON gratis (superando el límite de 1–5 cuentas de Valora/Outlayr/Rial).<br>• **Privacidad local-first sin registro obligatorio:** cero fricción al abrir y sin depender de free tiers que se duermen.<br>• **Base lista para tiendas:** Capacitor + `@capacitor/haptics`, `LegalPrivacyModal.tsx` (no custodial) y `PrivacyInfo.xcprivacy`.<br>• **Catálogo venezolano nativo:** cuentas en USD/VES/USDT (Binance, Zelle, Zinli, Ubii, banca nacional). | • **Queja #1 contra el líder (Rial):** usuarios frustrados por falta de OCR de Pago Móvil y paywalls tempranos.<br>• **Precios más accesibles que Outlayr ($49.99/año) y Rial ($4.99/mes):** un Plus anual de **$18–$24/año** (o ~$2.50–$3/mes) con cobro web en USDT/Zelle + IAP en tiendas.<br>• **Integración futura de cuotas BNPL (Cashea / Krece)** y **calculadora rápida BCV vs USDT** como gancho diario de retención.<br>• **B2B / Alianzas contextuales (sin banners):** afiliados financieros transparentes en Ajustes o Análisis una vez haya tracción. |
+| **Debilidades (Internas)** | **Amenazas (Externas)** |
+| • **Sin proyectos nativos compilados (`android/`, `ios/`)** ni pruebas reales en teléfonos físicos.<br>• **Sin PWA/Service Worker** para offline real en web ni backend `/api/bcv-rate` propio en producción.<br>• **Sin respaldo cifrado en la nube** ni recuperación entre dispositivos.<br>• **Activación Plus solo local/offline** sin verificación de servidor ni pasarela real.<br>• **Sin suite de tests automatizados** para invariantes financieras ni tiempo medido < 5 s en gama media.<br>• **Documentación previa desalineada** (`README.md` desactualizado frente al plan crítico). | • **Rechazo en App Store / Play Store** por clasificación financiera/cripto (Apple 5.1.1(ix) / 4.2) o por cobros externos (Apple 3.1.1).<br>• **Caída o bloqueo de fuentes de tasa** (`bcv.today` / `bcv.org.ve`) o brechas cambiarias abruptas.<br>• **Hábito dominante de Excel/Sheets + apps de tasa BCV** que ya resuelven gratis el día a día.<br>• **Abandono masivo post-semana 1** si no se integra pronto captura rápida por OCR/voz.<br>• **Competidor con mayor distribución** (Rial, Cashea o un banco) copiando la experiencia rápida. |
+
+---
+
+## 5. Alcance de V1 (MVP) y Estado Real del Código
 
 ### 5.1 Dentro
 
@@ -292,37 +332,38 @@ Todo se mide **en el dispositivo** y se envía agregado y anónimo solo si el us
 
 ## 11. Roadmap
 
-### Fase 0 — Recorte (semana 1)
-- Congelar features fuera de 5.1.
-- Eliminar el orbe y el asistente largo del onboarding.
-- Migrar montos a enteros (v4) con tests.
-- Documentar `Currency` con USDT.
+### Fase 0 — Recorte (COMPLETADA en código base)
+- [x] Congelar features fuera de 5.1 en el flujo principal.
+- [x] Migrar montos a enteros (`minor units` en `src/lib/money.ts`) y persistencia `v4` (`src/store/dataStore.ts`).
+- [x] Documentar e implementar `Currency = 'USD' | 'VES' | 'USDT'` (`src/types/index.ts`, `src/lib/fx.ts`).
 
-### Fase 1 — Núcleo (semanas 2–4)
-- `Transfer` atómica + dos asientos + borrado en grupo.
-- USDT en cuentas, movimientos y totales.
-- Tasa por movimiento editable + endpoint de tasas con caché.
-- Consolidado por moneda con tasa histórica.
-- Exportación CSV.
+### Fase 1 — Núcleo (COMPLETADA en lógica cliente; PENDIENTE infraestructura)
+- [x] `Transfer` atómica + dos asientos + borrado en grupo (`src/store/dataStore.ts`).
+- [x] USDT en cuentas, movimientos y totales (`src/lib/fx.ts`, `src/lib/currency.ts`).
+- [x] Tasa por movimiento editable y consolidado por moneda con tasa histórica.
+- [x] Exportación CSV y respaldo JSON (`src/lib/csv.ts`).
+- [ ] **Endpoint propio `/api/bcv-rate`** (con tasa oficial BCV + tasa de mercado USDT cacheadas, eliminando la caída directa a `bcv.today` desde el cliente).
+- [ ] **Suite de tests automatizados** (`vitest`) cubriendo: consolidado 3 monedas, transferencia con comisión y migración `v3 → v4`.
 
-### Fase 2 — Confianza (semana 5)
-- Ocultar montos global.
-- Estados vacíos definitivos y borrado del movimiento de ejemplo.
-- Recuperación ante migración fallida.
-- 20 usuarios en observación; medición de los 5 s.
+### Fase 2 — Confianza y Offline Real (PENDIENTE para salir a producción)
+- [x] Ocultar montos global, estados vacíos reales y recuperación de respaldo ante migración fallida.
+- [x] Base de cumplimiento en tiendas: `capacitor.config.ts`, `haptics.ts`, `LegalPrivacyModal.tsx` y `templates/ios/PrivacyInfo.xcprivacy`.
+- [ ] **PWA / Service Worker (`sw.js`, `manifest.webmanifest`)** para funcionamiento 100% offline tras la primera carga en web.
+- [ ] **Proyectos nativos (`npx cap add android` e `ios`)**, íconos adaptativos, splash screen y pruebas en teléfonos de gama media midiendo registro < 5 s con cronómetro.
+- [ ] **20 usuarios reales** durante 14 días en observación directa.
 
-### Fase 3 — Dinero (semana 6)
-- Entitlements Free/Plus.
-- Pago por USDT/Zelle con activación por código.
-- Bloqueo suave de funciones pagas con vista previa.
+### Fase 3 — Dinero y Tiendas (PENDIENTE validación real)
+- [x] `entitlementsStore.ts` + `PlusSheet.tsx` con bloqueo suave y vista previa.
+- [ ] **Activación verificada en servidor** (reemplazar código local extraíble del bundle) + pasarela web USD/USDT (Binance Pay / Zelle) y **IAP nativo** en App Store / Play Store para cumplir Apple Guideline 3.1.1.
+- [ ] **Botón obligatorio de borrado de cuenta** (Apple 5.1.1(v)) en cuanto se habilite autenticación en la nube.
 
-### Fase 4 — Lo que se cobra (post-lanzamiento)
-- V1.1: OCR de pago móvil con cupo (5/mes gratis).
-- V1.2: presupuestos y metas en Plus.
-- V1.3: copia cifrada E2E y restauración en segundo dispositivo.
-- V2: PDF mensual, casa compartida, benchmark anónimo opcional.
+### Fase 4 — Lo que se cobra y retención (Post-lanzamiento)
+- V1.1: **OCR de Pago Móvil / factura y dictado por voz** (5/mes gratis, resto en Plus) + **calculadora rápida BCV/USDT** como gancho de apertura diaria.
+- V1.2: Presupuestos, metas y **seguimiento de cuotas BNPL (Cashea / Krece)** en Plus.
+- V1.3: **Copia cifrada E2E** (Argon2id + blob en Supabase) y restauración en segundo dispositivo.
+- V2: PDF mensual para independientes, casa compartida, alianzas contextuales transparentes (cero banners) y benchmark anónimo opcional.
 
-**Regla de secuencia:** ninguna fase empieza antes de que la anterior esté medida. Si la Fase 1 no baja el tiempo de registro o no elimina los errores de saldo, la Fase 2 no existe.
+**Regla de secuencia:** ninguna fase empieza antes de que la anterior esté medida. No se invierte en pauta ni en features V2 hasta cerrar los puntos pendientes de Fase 1, Fase 2 y Fase 3.
 
 ---
 
@@ -355,24 +396,24 @@ Todo se mide **en el dispositivo** y se envía agregado y anónimo solo si el us
 
 ---
 
-## 14. Checklist de aceptación de V1
+## 14. Checklist de aceptación de V1 (Estado verificado)
 
-- [ ] Un usuario nuevo puede registrarse sin email ni teléfono.
-- [ ] Registrar un gasto tarda < 5 s medidos en un teléfono de gama media.
-- [ ] USD, VES y USDT conviven en cuentas, movimientos y totales.
-- [ ] Cada movimiento guarda su tasa y su fecha; cambiar la tasa de hoy no altera el pasado.
-- [ ] Una transferencia entre monedas distintas no altera el patrimonio más que la comisión.
-- [ ] Borrar una transferencia borra ambas patas.
-- [ ] El consolidado nunca suma unidades de monedas distintas.
-- [ ] Los montos se guardan en enteros y se muestran con el formato correcto.
-- [ ] Ocultar montos funciona en toda la app y se recuerda.
-- [ ] Exportar CSV incluye movimientos, cuentas, tasas y fechas.
-- [ ] El estado vacío es el defecto; el modo demo es un interruptor.
-- [ ] Migración v3 → v4 probada con datos reales, sin pérdida.
-- [ ] Plus se puede comprar en USD/USDT y activa sin Stripe.
-- [ ] Sin Plus, las funciones pagas muestran vista previa, no errores.
-- [ ] Cero anuncios, cero SDK de terceros, cero llamadas a BCV desde el cliente.
-- [ ] `npm run build` pasa y la app funciona offline tras la primera carga.
+- [x] Un usuario nuevo puede usar la app sin email ni teléfono (`OnboardingPage`).
+- [ ] Registrar un gasto tarda < 5 s medidos en un teléfono físico de gama media (pendiente medición en dispositivo).
+- [x] USD, VES y USDT conviven en cuentas, movimientos y totales (`src/types/index.ts`, `src/lib/fx.ts`).
+- [x] Cada movimiento guarda su tasa y su fecha; cambiar la tasa de hoy no altera el pasado.
+- [x] Una transferencia entre monedas distintas es atómica y contempla comisión (`Transfer` + `transfer_id`).
+- [x] Borrar una transferencia borra ambas patas (`dataStore.ts`).
+- [x] El consolidado convierte moneda por moneda vía `fx.ts` sin sumar unidades crudas.
+- [x] Los montos se guardan en enteros (`minor units` en `src/lib/money.ts`).
+- [x] Ocultar montos funciona en toda la app y se recuerda.
+- [x] Exportar CSV/JSON incluye movimientos, cuentas, tasas y fechas (`src/lib/csv.ts`).
+- [x] El estado vacío es el defecto; el modo demo es un interruptor (`emptyData.ts` + `setDemoMode`).
+- [ ] Migración v3 → v4 probada con suite de tests automatizados (`vitest`) sin pérdida.
+- [ ] Plus se puede comprar con verificación en servidor (USD/USDT en web + IAP en App Store / Play Store).
+- [x] Sin Plus, las funciones pagas muestran vista previa (`PlusSheet`), no errores.
+- [ ] Cero anuncios, cero SDK de terceros, **endpoint propio `/api/bcv-rate`** activo en producción (sin fallback a `bcv.today` en cliente).
+- [ ] `npm run build` pasa, **Service Worker offline** activo y builds nativos (`android/`, `ios/`) compilados y verificados en tiendas.
 
 ---
 

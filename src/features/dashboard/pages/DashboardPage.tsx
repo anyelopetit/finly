@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { usePrivacyStore, useUIStore } from '@/store'
@@ -6,17 +6,30 @@ import { useDataStore } from '@/store/dataStore'
 import { useDashboard } from '../hooks/useDashboard'
 import { HeroBalanceCard } from '../components/HeroBalanceCard'
 import { SetupChecklist } from '../components/SetupChecklist'
-import { AccountsCarouselCard } from '@/features/accounts/components/AccountsCarouselCard'
 import { ManageAccountsModal } from '@/features/accounts/components/ManageAccountsModal'
 import { FinancialSummaryPills } from '../components/FinancialSummaryPills'
 import { TransactionItem } from '@/features/transactions'
+import type { TransactionKindFilter } from '@/features/transactions/hooks/useTransactions'
 import { GoalCard } from '@/features/savings'
 import { InsightCard, InsightPlaceholder } from '@/components/common/InsightCard'
 import { Button } from '@/components/ui/Button'
 import { formatPercent } from '@/lib/calculations'
+import { convertMinor } from '@/lib/fx'
+import { getAccountIconComponent } from '@/lib/accounts'
+import type { Currency } from '@/types'
+import { cn } from '@/lib/utils'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { PiggyBank, PlusCircle, Receipt } from 'lucide-react'
+import { PiggyBank, PlusCircle, Receipt, Layers, ChevronRight } from 'lucide-react'
+
+type AccountContext = 'overview' | string
+
+const TYPE_FILTERS: { id: TransactionKindFilter; label: string }[] = [
+  { id: 'all', label: 'Todos' },
+  { id: 'expense', label: 'Gastos' },
+  { id: 'income', label: 'Ingresos' },
+  { id: 'transfer', label: 'Transferencias' },
+]
 
 export default function DashboardPage() {
   const { isHidden } = usePrivacyStore()
@@ -25,25 +38,102 @@ export default function DashboardPage() {
   const navigate = useNavigate()
   const [isAccountsOpen, setIsAccountsOpen] = useState(false)
 
-  const now = new Date()
-  const greeting = now.getHours() < 12 ? 'Buenos días' : now.getHours() < 18 ? 'Buenas tardes' : 'Buenas noches'
-  const dateLabel = format(now, "EEEE, d 'de' MMMM", { locale: es })
-
   const {
     profile,
     accounts,
     transactions,
     activeCurrency,
-    exchangeRate,
+    fx,
     currentFinancials,
     prevFinancials,
     currentBalance,
+    accountBalances,
     changePercent,
     insights,
-    recentTransactions,
     topGoals,
     hasTransactions,
   } = useDashboard()
+
+  // Single source of truth for Dashboard context
+  const [accountContext, setAccountContext] = useState<AccountContext>('overview')
+  const [typeFilter, setTypeFilter] = useState<TransactionKindFilter>('all')
+  const [displayCurrencies, setDisplayCurrencies] = useState<Record<string, Currency>>({})
+
+  // If the selected account is deleted, fall back to Resumen
+  const activeAccount = useMemo(
+    () => (accountContext === 'overview' ? null : accounts.find((a) => a.id === accountContext) ?? null),
+    [accountContext, accounts]
+  )
+
+  useEffect(() => {
+    if (accountContext !== 'overview' && !activeAccount) {
+      setAccountContext('overview')
+    }
+  }, [accountContext, activeAccount])
+
+  // Display currency per context (remembers user choice in session)
+  const displayCurrency: Currency =
+    displayCurrencies[accountContext] ?? (activeAccount ? activeAccount.currency : activeCurrency)
+
+  const handleSelectCurrency = (nextCurrency: Currency) => {
+    setDisplayCurrencies((prev) => ({
+      ...prev,
+      [accountContext]: nextCurrency,
+    }))
+  }
+
+  // Contextual balance converted to displayCurrency
+  const heroBalance = useMemo(() => {
+    if (activeAccount) {
+      const native = accountBalances[activeAccount.id] ?? 0
+      return convertMinor(native, activeAccount.currency, displayCurrency, fx)
+    }
+    return convertMinor(currentBalance, activeCurrency, displayCurrency, fx)
+  }, [activeAccount, accountBalances, displayCurrency, fx, currentBalance, activeCurrency])
+
+  // Contextual filtered transactions (max 10)
+  const contextualMovements = useMemo(() => {
+    const sorted = [...transactions].sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+    )
+
+    const seenTransfers = new Set<string>()
+    const filtered = sorted.filter((t) => {
+      // Account scope
+      if (activeAccount && t.account_id !== activeAccount.id) {
+        return false
+      }
+
+      // Type filter
+      const isTransfer = Boolean(t.transfer_id)
+      if (typeFilter === 'transfer' && !isTransfer) return false
+      if (typeFilter === 'expense' && (isTransfer || t.type !== 'expense')) return false
+      if (typeFilter === 'income' && (isTransfer || t.type !== 'income')) return false
+
+      // In Resumen, show each internal transfer only once
+      if (!activeAccount && isTransfer && t.transfer_id) {
+        if (seenTransfers.has(t.transfer_id)) return false
+        seenTransfers.add(t.transfer_id)
+      }
+
+      return true
+    })
+
+    return filtered.slice(0, 10)
+  }, [transactions, activeAccount, typeFilter])
+
+  // Build /movimientos link preserving active filters
+  const viewAllHref = useMemo(() => {
+    const params = new URLSearchParams()
+    if (activeAccount) params.set('accountId', activeAccount.id)
+    if (typeFilter !== 'all') params.set('type', typeFilter)
+    const qs = params.toString()
+    return qs ? `/movimientos?${qs}` : '/movimientos'
+  }, [activeAccount, typeFilter])
+
+  const now = new Date()
+  const greeting = now.getHours() < 12 ? 'Buenos días' : now.getHours() < 18 ? 'Buenas tardes' : 'Buenas noches'
+  const dateLabel = format(now, "EEEE, d 'de' MMMM", { locale: es })
 
   const setupSteps = [
     {
@@ -102,45 +192,113 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* 3. Hero Balance Card */}
+      {/* 3. Contextual Account Tabs + "Mis cuentas" link */}
+      {accounts.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1 min-w-0">
+            <button
+              type="button"
+              onClick={() => setAccountContext('overview')}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-full px-2.5 py-[5px] text-[11.5px] leading-4 font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer',
+                accountContext === 'overview'
+                  ? 'bg-secondary-fixed text-on-secondary-fixed shadow-xs'
+                  : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
+              )}
+            >
+              <Layers className="w-3 h-3" />
+              <span>Resumen</span>
+            </button>
+
+            {accounts.map((acc) => {
+              const IconComp = getAccountIconComponent(acc.icon)
+              const active = accountContext === acc.id
+              return (
+                <button
+                  key={acc.id}
+                  type="button"
+                  onClick={() => setAccountContext(acc.id)}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full px-2.5 py-[5px] text-[11.5px] leading-4 font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer',
+                    active
+                      ? 'bg-secondary-fixed text-on-secondary-fixed shadow-xs'
+                      : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
+                  )}
+                >
+                  <IconComp className="w-3 h-3" />
+                  <span>{acc.name}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsAccountsOpen(true)}
+            className="shrink-0 inline-flex items-center gap-0.5 text-label-sm font-bold text-primary hover:underline cursor-pointer pl-1"
+          >
+            <span>Mis cuentas</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* 4. Hero Balance Card */}
       <HeroBalanceCard
-        balance={currentBalance}
+        title={activeAccount ? activeAccount.name : 'Balance general'}
+        balance={heroBalance}
         changePercent={changePercent}
-        currency={activeCurrency}
-        exchangeRate={exchangeRate}
+        currency={displayCurrency}
+        fx={fx}
+        accounts={accounts}
+        accountBalances={accountBalances}
+        activeAccount={activeAccount}
         unconfigured={accounts.length === 0}
         hasMovements={hasTransactions}
+        onChangeCurrency={handleSelectCurrency}
         onConfigure={() => setIsAccountsOpen(true)}
       />
 
-      {/* 3. Guided setup while the workspace is still empty */}
+      {/* 5. Guided setup while the workspace is still empty */}
       <SetupChecklist steps={setupSteps} />
 
-      {/* 4. Monthly Income / Expense pills */}
+      {/* 6. Monthly Income / Expense pills */}
       <FinancialSummaryPills
         currentFinancials={currentFinancials}
         prevFinancials={prevFinancials}
-        currency={activeCurrency}
+        currency={displayCurrency}
         empty={!hasTransactions}
       />
 
-      {/* 4. Recent transactions — positioned directly after balance and monthly financials */}
+      {/* 7. Contextual "Mis movimientos" */}
       <div className="bg-surface-container-lowest rounded-3xl p-space-lg shadow-sm space-y-3">
-        <div className="flex items-center justify-between mb-1">
-          <div className="flex items-center gap-2">
-            <h2 className="text-headline-sm font-bold text-on-surface">Movimientos Recientes</h2>
-            {hasTransactions && (
-              <span className="text-label-sm font-semibold bg-surface-container-low text-primary px-2 py-0.5 rounded-full">
-                Últimos {recentTransactions.length}
-              </span>
-            )}
-          </div>
-          {hasTransactions && (
-            <Link to="/movimientos" className="text-label-sm text-primary font-bold hover:underline">
-              Ver historial
-            </Link>
-          )}
+        <div className="flex items-center justify-between">
+          <h2 className="text-headline-sm font-bold text-on-surface">Mis movimientos</h2>
+          <Link to={viewAllHref} className="text-label-sm text-primary font-bold hover:underline">
+            Ver todos →
+          </Link>
         </div>
+
+        {/* Filter pills */}
+        {hasTransactions && (
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {TYPE_FILTERS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTypeFilter(item.id)}
+                className={cn(
+                  'rounded-full px-2.5 py-[5px] text-[11.5px] leading-4 font-bold whitespace-nowrap transition-colors cursor-pointer',
+                  typeFilter === item.id
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {!hasTransactions ? (
           <div className="rounded-2xl bg-surface-container-low/50 p-4 text-center">
@@ -153,12 +311,6 @@ export default function DashboardPage() {
             <p className="mt-0.5 text-label-sm text-on-surface-variant">
               Un gasto como un café o un ingreso como tu sueldo.
             </p>
-            <div className="mt-3 flex items-center justify-center gap-2 text-[11px] font-semibold">
-              <span className="rounded-full bg-error-container/40 px-2 py-1 text-error">Gasto · café</span>
-              <span className="rounded-full bg-secondary-container/30 px-2 py-1 text-secondary">
-                Ingreso · sueldo
-              </span>
-            </div>
             <Button
               variant="secondary"
               size="sm"
@@ -169,10 +321,19 @@ export default function DashboardPage() {
               Registrar mi primer movimiento
             </Button>
           </div>
+        ) : contextualMovements.length === 0 ? (
+          <div className="rounded-2xl bg-surface-container-low/40 p-5 text-center space-y-1">
+            <p className="text-body-sm font-semibold text-on-surface">
+              Aún no hay movimientos aquí
+            </p>
+            <p className="text-label-sm text-on-surface-variant">
+              Prueba cambiar el filtro o selecciona otra cuenta arriba.
+            </p>
+          </div>
         ) : (
           <motion.div layout className="space-y-1">
             <AnimatePresence initial={false}>
-              {recentTransactions.map((t, i) => (
+              {contextualMovements.map((t, i) => (
                 <TransactionItem key={t.id} transaction={t} index={i} />
               ))}
             </AnimatePresence>
@@ -180,17 +341,14 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* 5. Accounts overview */}
-      <AccountsCarouselCard />
-
-      {/* 6. Smart insight */}
+      {/* 8. Smart insight */}
       {insights.length > 0 ? (
         <InsightCard insight={insights[0]} />
       ) : (
         <InsightPlaceholder />
       )}
 
-      {/* 7. Goals summary */}
+      {/* 9. Goals summary */}
       {topGoals.length > 0 && (
         <div className="bg-surface-container-lowest rounded-3xl p-space-lg shadow-sm space-y-4">
           <div className="flex items-center justify-between">
@@ -215,21 +373,14 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* 8. Full-width CTA button */}
-      <Button
-        variant="secondary"
-        fullWidth
-        size="lg"
-        onClick={openAddTransaction}
-        className="shadow-fab"
-      >
-        <PlusCircle className="w-5 h-5 mr-1" />
-        Registrar Nuevo Movimiento
-      </Button>
-
+      {/* Accounts Manager Modal -> clicking any account opens /movimientos?accountId=... */}
       <ManageAccountsModal
         isOpen={isAccountsOpen}
         onClose={() => setIsAccountsOpen(false)}
+        onSelectAccount={(account) => {
+          setIsAccountsOpen(false)
+          navigate(`/movimientos?accountId=${encodeURIComponent(account.id)}`)
+        }}
       />
     </div>
   )

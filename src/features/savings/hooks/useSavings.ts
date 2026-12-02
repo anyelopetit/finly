@@ -21,18 +21,27 @@ export function useSavings() {
   const [activeTab, setActiveTab] = useState<'goals' | 'debts'>('goals')
 
   const totalGoalTarget = useMemo(
-    () => goals.reduce((acc, g) => acc + g.target_amount, 0),
-    [goals]
+    () =>
+      goals
+        .filter((goal) => goal.currency === activeCurrency)
+        .reduce((acc, g) => acc + g.target_amount, 0),
+    [goals, activeCurrency]
   )
 
   const totalGoalSaved = useMemo(
-    () => goals.reduce((acc, g) => acc + getGoalAccumulated(g.contributions || []), 0),
-    [goals]
+    () =>
+      goals
+        .filter((goal) => goal.currency === activeCurrency)
+        .reduce((acc, g) => acc + getGoalAccumulated(g.contributions || []), 0),
+    [goals, activeCurrency]
   )
 
   const totalDebtRemaining = useMemo(
-    () => debts.reduce((acc, d) => acc + getDebtRemaining(d), 0),
-    [debts]
+    () =>
+      debts
+        .filter((debt) => debt.currency === activeCurrency)
+        .reduce((acc, d) => acc + getDebtRemaining(d), 0),
+    [debts, activeCurrency]
   )
 
   return {

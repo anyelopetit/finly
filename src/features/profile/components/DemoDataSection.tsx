@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/Button'
-import { Database, Trash2 } from 'lucide-react'
+import { Database, RotateCcw, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { hasMigrationBackup, restoreMigrationBackup } from '@/store/dataStore'
 
 interface DemoDataSectionProps {
   isDemoMode: boolean
@@ -83,6 +84,26 @@ export function DemoDataSection({
         Al desactivar los datos de prueba vuelves a tu espacio real. Al activarlos, tu espacio real se
         respalda en este navegador (localStorage) y se restaura al apagarlos.
       </p>
+
+      {hasMigrationBackup() && (
+        <Button
+          variant="outline"
+          fullWidth
+          onClick={() => {
+            if (
+              window.confirm(
+                'Restaurar la copia anterior a la última actualización. Se reemplazarán los datos actuales.'
+              ) &&
+              restoreMigrationBackup()
+            ) {
+              window.location.reload()
+            }
+          }}
+        >
+          <RotateCcw className="w-4.5 h-4.5 mr-1" />
+          Restaurar copia previa a la actualización
+        </Button>
+      )}
 
       <Button
         variant="outline"

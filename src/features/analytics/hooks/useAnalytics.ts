@@ -4,12 +4,14 @@ import { useCurrencyStore, usePrivacyStore } from '@/store'
 import {
   getCategoryBreakdown,
   getMonthlyFinancials,
-  calculateAvailableBalance,
 } from '@/lib/calculations'
+import { calculateAccountBalances } from '@/lib/accounts'
+import { convertMinor } from '@/lib/fx'
+import { toMinor } from '@/lib/money'
 
 export function useAnalytics() {
   const { transactions, categories, profile, accounts } = useDataStore()
-  const { activeCurrency, exchangeRate } = useCurrencyStore()
+  const { activeCurrency, exchangeRate, usdtRate } = useCurrencyStore()
   const { isHidden } = usePrivacyStore()
 
   const [timeframe, setTimeframe] = useState<'month' | 'all'>('month')
@@ -59,16 +61,19 @@ export function useAnalytics() {
     return getMonthlyFinancials(transactions, currentYear, currentMonth, activeCurrency)
   }, [transactions, currentYear, currentMonth, activeCurrency])
 
-  // Current global balance
+  // Current global balance, converted account by account.
   const currentBalance = useMemo(() => {
-    const initialBalance = accounts.reduce((total, account) => {
-      const balance = account.initial_balance || 0
-      if (account.currency === activeCurrency) return total + balance
-      if (!exchangeRate || exchangeRate <= 0) return total
-      return total + (activeCurrency === 'USD' ? balance / exchangeRate : balance * exchangeRate)
-    }, 0)
-    return calculateAvailableBalance(initialBalance, transactions, activeCurrency)
-  }, [accounts, exchangeRate, transactions, activeCurrency])
+    const balances = calculateAccountBalances(accounts, transactions)
+    return accounts.reduce(
+      (total, account) =>
+        total +
+        convertMinor(balances[account.id] || 0, account.currency, activeCurrency, {
+          usd: exchangeRate,
+          usdt: usdtRate,
+        }),
+      0
+    )
+  }, [accounts, exchangeRate, usdtRate, transactions, activeCurrency])
 
   // Rule 50/30/20 breakdown
   const budget503020 = useMemo(() => {
@@ -96,7 +101,7 @@ export function useAnalytics() {
     const income =
       financials.total_income > 0
         ? financials.total_income
-        : (profile.monthly_estimated_income || (needs + wants))
+        : toMinor(profile.monthly_estimated_income || 0) || needs + wants
     const savings = Math.max(0, income - (needs + wants))
 
     const needsPct = income > 0 ? Math.round((needs / income) * 100) : 0
@@ -124,7 +129,7 @@ export function useAnalytics() {
     // Use calibrated fixed expenses if set by user, otherwise calculate from history
     const avgExpense =
       profile.monthly_fixed_expenses && profile.monthly_fixed_expenses > 0
-        ? profile.monthly_fixed_expenses
+        ? toMinor(profile.monthly_fixed_expenses)
         : nonZeroExpenses.length > 0
         ? nonZeroExpenses.reduce((a, b) => a + b, 0) / nonZeroExpenses.length
         : financials.total_expenses || 1

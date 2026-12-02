@@ -7,9 +7,11 @@ import {
   Check,
   Search,
   Sparkles,
+  Lock,
 } from 'lucide-react'
 import { useDataStore } from '@/store'
-import { useCurrencyStore } from '@/store'
+import { useCurrencyStore, useUIStore, useIsPlus, FREE_ACCOUNT_LIMIT } from '@/store'
+import { ACCOUNT_CURRENCIES } from '@/lib/currency'
 import {
   calculateAccountBalances,
   getAccountIconComponent,
@@ -30,6 +32,8 @@ interface ManageAccountsModalProps {
 export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: ManageAccountsModalProps) {
   const { accounts, transactions, addAccount, deleteAccount } = useDataStore()
   const { exchangeRate } = useCurrencyStore()
+  const openPlusSheet = useUIStore((state) => state.openPlusSheet)
+  const isPlus = useIsPlus()
 
   const [isCreating, setIsCreating] = useState(false)
   const [currency, setCurrency] = useState<Currency>('USD')
@@ -74,6 +78,11 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
   }
 
   const handleSwitchCurrency = (nextCurrency: Currency) => {
+    // USDT is a Plus currency; show the value instead of blocking with an error.
+    if (nextCurrency === 'USDT' && !isPlus) {
+      openPlusSheet('usdt')
+      return
+    }
     setCurrency(nextCurrency)
     setSelectedPresetId(null)
     setSearchQuery('')
@@ -85,6 +94,10 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
   }
 
   const handleStartCreating = () => {
+    if (!isPlus && accounts.length >= FREE_ACCOUNT_LIMIT) {
+      openPlusSheet('accounts')
+      return
+    }
     setIsCreating(true)
     handleSwitchCurrency(currency)
   }
@@ -106,6 +119,11 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
+
+    if (!isPlus && accounts.length >= FREE_ACCOUNT_LIMIT) {
+      openPlusSheet('accounts')
+      return
+    }
 
     const newAcc = addAccount({
       name,
@@ -285,33 +303,45 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                       1. Moneda de la cuenta
                     </label>
                     <div className="flex rounded-2xl bg-surface-container-lowest border border-hairline p-1 shadow-xs">
-                      <button
-                        type="button"
-                        onClick={() => handleSwitchCurrency('USD')}
-                        className={cn(
-                          'flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-label-md font-bold transition-all',
-                          currency === 'USD'
-                            ? 'bg-secondary-fixed text-on-secondary-fixed shadow-sm'
-                            : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
-                        )}
-                      >
-                        <span className="text-base">💵</span>
-                        <span>Dólares (USD)</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleSwitchCurrency('VES')}
-                        className={cn(
-                          'flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-label-md font-bold transition-all',
-                          currency === 'VES'
-                            ? 'bg-primary text-white shadow-sm'
-                            : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
-                        )}
-                      >
-                        <span className="text-base">🇻🇪</span>
-                        <span>Bolívares (VES)</span>
-                      </button>
+                      {ACCOUNT_CURRENCIES.map((code) => {
+                        const locked = code === 'USDT' && !isPlus
+                        const isActive = currency === code
+                        return (
+                          <button
+                            key={code}
+                            type="button"
+                            onClick={() => handleSwitchCurrency(code)}
+                            className={cn(
+                              'flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-label-md font-bold transition-all',
+                              isActive
+                                ? code === 'USD'
+                                  ? 'bg-secondary-fixed text-on-secondary-fixed shadow-sm'
+                                  : 'bg-primary text-white shadow-sm'
+                                : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+                            )}
+                          >
+                            <span className="text-base">
+                              {code === 'USD' ? '💵' : code === 'VES' ? '🇻🇪' : '🪙'}
+                            </span>
+                            <span>{code}</span>
+                            {locked && <Lock className="h-3 w-3 opacity-60" />}
+                          </button>
+                        )
+                      })}
                     </div>
+                    {!isPlus && (
+                      <p className="mt-1.5 text-[11px] text-on-surface-variant/80">
+                        USDT y las cuentas ilimitadas son parte de{' '}
+                        <button
+                          type="button"
+                          onClick={() => openPlusSheet('usdt')}
+                          className="font-bold text-primary underline-offset-2 hover:underline"
+                        >
+                          Finly Plus
+                        </button>
+                        .
+                      </p>
+                    )}
                   </div>
 
                   {/* 2. Alphabetical Payment Methods / Accounts list (Cash always first) */}

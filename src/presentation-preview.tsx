@@ -31,9 +31,9 @@ function Preview() {
       if (reset) useDataStore.setState(initialData)
       const goal = useDataStore.getState().goals.find(g => g.id === goalId)
       const alreadySaved = goal?.contributions?.reduce((sum, c) => sum + c.amount, 0) ?? 0
-      if (Number.isFinite(contribution) && contribution >= 0 && Math.abs(alreadySaved - (180 + contribution)) > 0.00001) {
+      if (Number.isFinite(contribution) && contribution >= 0 && Math.abs(alreadySaved - Math.round((180 + contribution) * 100)) > 1) {
         useDataStore.setState({ goals: structuredClone(DEMO_GOALS) })
-        if (contribution) useDataStore.getState().addGoalContribution(goalId, contribution, 'Margarita')
+        if (contribution) useDataStore.getState().addGoalContribution(goalId, Math.round(contribution * 100), 'Margarita')
       }
       setDraft(Number.isFinite(event.data.draft) ? event.data.draft : null)
       setRevision(v => v + 1)

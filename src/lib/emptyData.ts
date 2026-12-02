@@ -6,6 +6,7 @@ import {
   type Goal,
   type Profile,
   type Transaction,
+  type Transfer,
 } from '@/types'
 
 const SEED_TIMESTAMP = '2026-01-01T00:00:00.000Z'
@@ -43,8 +44,10 @@ export interface WorkspaceData {
   accounts: Account[]
   categories: Category[]
   transactions: Transaction[]
+  transfers: Transfer[]
   goals: Goal[]
   debts: Debt[]
+  moneyUnit?: 'minor'
 }
 
 /**
@@ -56,6 +59,8 @@ export const createEmptyWorkspace = (): WorkspaceData => ({
   accounts: [],
   categories: createSystemCategories(),
   transactions: [],
+  transfers: [],
   goals: [],
   debts: [],
+  moneyUnit: 'minor',
 })

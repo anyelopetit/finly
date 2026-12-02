@@ -332,7 +332,7 @@ export function getScenes(speaker = getSpeaker()) {
         <div class="promo">
           <div class="promo__glow" aria-hidden="true"></div>
           <div class="promo__lockup">
-            <img src="./finly-icon.png" alt="Finly logo" class="promo__icon" />
+            <img src="./finly-logo.svg" alt="Finly logo" class="promo__icon" />
             <span class="promo__brand">Finly<em>.</em></span>
           </div>
           <p class="kicker kicker--pill">USD ⇄ VES · LOCAL-FIRST PERSONAL FINANCE</p>

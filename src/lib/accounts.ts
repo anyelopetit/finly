@@ -572,6 +572,59 @@ export const ACCOUNT_PRESETS: AccountPreset[] = [
     iconName: 'Smartphone',
     description: 'Billetera electrónica de pagos en bolívares',
   },
+  // ==========================================
+  // USDT (Plus)
+  // ==========================================
+  {
+    id: 'preset-usdt-binance',
+    name: 'Binance USDT',
+    provider: 'Binance',
+    type: 'p2p_crypto',
+    currency: 'USDT',
+    color: '#F0B90B',
+    iconName: 'Coins',
+    description: 'Spot, P2P y Binance Pay en USDT',
+  },
+  {
+    id: 'preset-usdt-binance-pay',
+    name: 'Binance Pay',
+    provider: 'Binance Pay',
+    type: 'digital_wallet',
+    currency: 'USDT',
+    color: '#F0B90B',
+    iconName: 'Smartphone',
+    description: 'Pagos y transferencias instantáneas en USDT',
+  },
+  {
+    id: 'preset-usdt-bybit',
+    name: 'Bybit USDT',
+    provider: 'Bybit',
+    type: 'p2p_crypto',
+    currency: 'USDT',
+    color: '#F7A600',
+    iconName: 'Coins',
+    description: 'Billetera y P2P en USDT',
+  },
+  {
+    id: 'preset-usdt-trc20',
+    name: 'USDT TRC-20',
+    provider: 'TRON',
+    type: 'digital_wallet',
+    currency: 'USDT',
+    color: '#EB0029',
+    iconName: 'Coins',
+    description: 'Dirección TRC-20 en tu propia wallet',
+  },
+  {
+    id: 'preset-usdt-cash',
+    name: 'Efectivo USDT',
+    provider: 'Efectivo',
+    type: 'cash',
+    currency: 'USDT',
+    color: '#26A17B',
+    iconName: 'Banknote',
+    description: 'Saldo USDT en custodia propia',
+  },
 ]
 
 export const DEFAULT_ACCOUNTS: Account[] = [
@@ -582,7 +635,7 @@ export const DEFAULT_ACCOUNTS: Account[] = [
     provider: 'Efectivo',
     type: 'cash',
     currency: 'USD',
-    initial_balance: 850.0,
+    initial_balance: 85000,
     color: '#5D39AE',
     icon: 'Wallet',
     created_at: '2026-01-01T00:00:00Z',
@@ -594,8 +647,8 @@ export const DEFAULT_ACCOUNTS: Account[] = [
     name: 'Binance USDT',
     provider: 'Binance',
     type: 'p2p_crypto',
-    currency: 'USD',
-    initial_balance: 350.0,
+    currency: 'USDT',
+    initial_balance: 35000,
     color: '#F0B90B',
     icon: 'Coins',
     created_at: '2026-01-01T00:00:00Z',
@@ -608,7 +661,7 @@ export const DEFAULT_ACCOUNTS: Account[] = [
     provider: 'BDV',
     type: 'bank_ve',
     currency: 'VES',
-    initial_balance: 28500.0,
+    initial_balance: 2850000,
     color: '#E31B23',
     icon: 'Landmark',
     created_at: '2026-01-01T00:00:00Z',
@@ -621,7 +674,7 @@ export const DEFAULT_ACCOUNTS: Account[] = [
     provider: 'Banesco',
     type: 'bank_ve',
     currency: 'VES',
-    initial_balance: 16500.0,
+    initial_balance: 1650000,
     color: '#007A33',
     icon: 'Landmark',
     created_at: '2026-01-01T00:00:00Z',
@@ -700,7 +753,7 @@ export function getAccountTypeLabel(type: AccountType): string {
 export function calculateAccountBalances(
   accounts: Account[],
   transactions: Transaction[],
-  _exchangeRate: number
+  _exchangeRate?: number
 ): Record<string, number> {
   const balances: Record<string, number> = {}
 
@@ -708,14 +761,30 @@ export function calculateAccountBalances(
     balances[acc.id] = acc.initial_balance || 0
   })
 
+  const fallbackAccountId = accounts[0]?.id ?? ''
+
   transactions.forEach((tx) => {
-    const accId = tx.account_id || (accounts[0] ? accounts[0].id : '')
-    if (accId && balances[accId] !== undefined) {
-      if (tx.type === 'income') {
-        balances[accId] += tx.amount
-      } else {
-        balances[accId] -= tx.amount
-      }
+    // Legacy movements without an account fall back to the first account in the
+    // same currency, so a VES movement never lands in a USD account.
+    const accId =
+      tx.account_id ||
+      accounts.find((account) => account.currency === tx.currency)?.id ||
+      fallbackAccountId
+    if (!accId || balances[accId] === undefined) return
+
+    if (tx.transfer_direction === 'out') {
+      balances[accId] -= tx.amount
+      return
+    }
+    if (tx.transfer_direction === 'in') {
+      balances[accId] += tx.amount
+      return
+    }
+
+    if (tx.type === 'income') {
+      balances[accId] += tx.amount
+    } else {
+      balances[accId] -= tx.amount
     }
   })
 

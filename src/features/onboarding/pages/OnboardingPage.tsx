@@ -2,50 +2,50 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useDataStore } from '@/store/dataStore'
-import { useCurrencyStore } from '@/store'
+import { useCurrencyStore, useEntitlementsStore, useUIStore } from '@/store'
 import { Button } from '@/components/ui/Button'
-import { OnboardingStep1 } from '../components/OnboardingStep1'
-import { OnboardingStep2 } from '../components/OnboardingStep2'
+import { FinlyLogo } from '@/components/common/FinlyLogo'
 import { OnboardingStep3 } from '../components/OnboardingStep3'
+import { ACCOUNT_CURRENCIES, currencyMeta } from '@/lib/currency'
 import type { Currency } from '@/types'
-import { ArrowRight, Rocket } from 'lucide-react'
+import { ArrowRight, Check, Lock, Wallet } from 'lucide-react'
 
 export default function OnboardingPage() {
   const navigate = useNavigate()
   const { profile, updateProfile, accounts, addAccount } = useDataStore()
   const { activeCurrency, setActiveCurrency } = useCurrencyStore()
+  const plan = useEntitlementsStore((state) => state.plan)
+  const openPlusSheet = useUIStore((state) => state.openPlusSheet)
+  const isPlus = plan === 'plus'
 
   const [step, setStep] = useState<1 | 2 | 3>(1)
-  const [userName, setUserName] = useState(profile.display_name || 'Ana')
-  const [initialBalance, setInitialBalance] = useState('')
   const [selectedCurrency, setSelectedCurrency] = useState<Currency>(activeCurrency)
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([
-    'Alimentación',
-    'Transporte',
-    'Servicios',
-  ])
+  const [accountName, setAccountName] = useState('')
+  const [initialBalance, setInitialBalance] = useState('')
 
-  const toggleCategory = (cat: string) => {
-    setSelectedCategories((prev) =>
-      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
-    )
+  const chooseCurrency = (currency: Currency) => {
+    if (currency === 'USDT' && !isPlus) {
+      openPlusSheet('usdt')
+      return
+    }
+    setSelectedCurrency(currency)
   }
 
   const handleFinish = () => {
-    const balanceNum = parseFloat(initialBalance) || 0
-    updateProfile({
-      display_name: userName.trim() || 'Ana',
-      primary_currency: selectedCurrency,
-    })
+    const balanceNum = parseFloat(initialBalance.replace(',', '.')) || 0
+    updateProfile({ primary_currency: selectedCurrency })
     if (accounts.length === 0) {
+      const meta = currencyMeta(selectedCurrency)
       addAccount({
-        name: 'Cuenta principal',
+        name:
+          accountName.trim() ||
+          (selectedCurrency === 'VES' ? 'Cuenta principal Bs.' : 'Cuenta principal'),
         provider: 'Efectivo',
         type: 'cash',
         currency: selectedCurrency,
         initial_balance: balanceNum,
-        color: '#4D6700',
-        icon: 'Wallet',
+        color: selectedCurrency === 'VES' ? '#E31B23' : '#4D6700',
+        icon: selectedCurrency === 'USDT' ? 'Coins' : 'Wallet',
       })
     }
     setActiveCurrency(selectedCurrency)
@@ -54,49 +54,132 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-surface flex flex-col justify-between p-6 max-w-md mx-auto overflow-hidden">
-      {/* Top Brand & Skip */}
-      <div className="flex items-center justify-between z-10 pt-4">
+    <div className="relative mx-auto flex min-h-screen max-w-md flex-col justify-between overflow-hidden bg-surface p-6">
+      {/* Brand */}
+      <div className="z-10 flex items-center justify-between pt-4">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-white font-bold">
-            F
-          </div>
+          <FinlyLogo className="h-8 w-8 shadow-xs" />
           <span className="text-headline-sm font-bold text-on-surface">Finly</span>
         </div>
-        {step < 3 && (
+        {step > 1 && (
           <button
-            onClick={() => setStep(3)}
-            className="text-label-md text-on-surface-variant hover:text-on-surface font-semibold cursor-pointer"
+            onClick={() => setStep((current) => (current - 1) as 1 | 2)}
+            className="cursor-pointer text-label-md font-semibold text-on-surface-variant hover:text-on-surface"
           >
-            Saltar
+            Atrás
           </button>
         )}
       </div>
 
-      {/* Center Interactive Content with Shared Morphing Elements */}
-      <div className="my-auto py-8 flex flex-col items-center text-center">
+      <div className="my-auto flex flex-col items-center py-8 text-center">
         <AnimatePresence mode="wait">
-          {step === 1 && <OnboardingStep1 key="step-1" />}
-          {step === 2 && <OnboardingStep2 key="step-2" />}
+          {step === 1 && (
+            <motion.div
+              key="step-1"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-5 text-center"
+            >
+              <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-secondary-fixed/40 text-primary">
+                <Wallet className="h-8 w-8" strokeWidth={2} />
+              </div>
+              <h1 className="text-headline-lg font-extrabold leading-tight tracking-tight text-on-surface">
+                Tu dinero, claro. <br />
+                <span className="text-primary">En dos minutos.</span>
+              </h1>
+              <p className="mx-auto max-w-xs text-body-md leading-relaxed text-on-surface-variant">
+                Registra lo que entra y sale, en dólares o bolívares, sin cuentas ni contraseñas.
+                Todo queda en tu teléfono.
+              </p>
+              <ul className="mx-auto max-w-xs space-y-2 text-left">
+                {[
+                  'Gratis y sin registro',
+                  'Tasa del día guardada en cada movimiento',
+                  'Tus datos se pueden exportar cuando quieras',
+                ].map((item) => (
+                  <li key={item} className="flex items-start gap-2 text-body-sm text-on-surface-variant">
+                    <Check className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" strokeWidth={3} />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </motion.div>
+          )}
+
+          {step === 2 && (
+            <motion.div
+              key="step-2"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.28 }}
+              className="w-full space-y-5"
+            >
+              <div className="space-y-1 text-center">
+                <h1 className="text-headline-md font-bold text-on-surface">¿En qué moneda vives?</h1>
+                <p className="text-body-sm text-on-surface-variant">
+                  Puedes cambiarla o tener cuentas en las dos.
+                </p>
+              </div>
+              <div className="space-y-2">
+                {ACCOUNT_CURRENCIES.map((currency) => {
+                  const meta = currencyMeta(currency)
+                  const locked = currency === 'USDT' && !isPlus
+                  const active = selectedCurrency === currency
+                  return (
+                    <button
+                      key={currency}
+                      type="button"
+                      onClick={() => chooseCurrency(currency)}
+                      className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-all ${
+                        active
+                          ? 'border-primary bg-primary-fixed/30 shadow-sm'
+                          : 'border-hairline bg-surface-container-low hover:bg-surface-container'
+                      }`}
+                    >
+                      <span className="text-2xl">{meta.emoji}</span>
+                      <span className="flex-1">
+                        <span className="block text-label-lg font-bold text-on-surface">
+                          {meta.label}
+                        </span>
+                        <span className="block text-body-sm text-on-surface-variant">
+                          {currency === 'USD'
+                            ? 'Dólares en efectivo, Zelle o billeteras'
+                            : currency === 'VES'
+                              ? 'Bolívares en bancos y pago móvil'
+                              : 'Stablecoin con tasa de mercado'}
+                        </span>
+                      </span>
+                      {locked ? (
+                        <Lock className="h-4 w-4 text-on-surface-variant/60" />
+                      ) : active ? (
+                        <Check className="h-5 w-5 text-primary" strokeWidth={3} />
+                      ) : null}
+                    </button>
+                  )
+                })}
+              </div>
+            </motion.div>
+          )}
+
           {step === 3 && (
             <OnboardingStep3
               key="step-3"
-              userName={userName}
-              setUserName={setUserName}
               selectedCurrency={selectedCurrency}
-              setSelectedCurrency={setSelectedCurrency}
+              accountName={accountName}
+              setAccountName={setAccountName}
               initialBalance={initialBalance}
               setInitialBalance={setInitialBalance}
-              selectedCategories={selectedCategories}
-              toggleCategory={toggleCategory}
+              isPlus={isPlus}
+              onRequestPlus={() => openPlusSheet('usdt')}
             />
           )}
         </AnimatePresence>
       </div>
 
-      {/* Bottom Action Button & Step Dots */}
-      <div className="space-y-4 z-10 pb-4">
-        {/* Step Indicator Dots */}
+      <div className="z-10 space-y-4 pb-4">
         <div className="flex justify-center gap-2">
           {[1, 2, 3].map((s) => (
             <div
@@ -108,7 +191,6 @@ export default function OnboardingPage() {
           ))}
         </div>
 
-        {/* Action Button */}
         {step < 3 ? (
           <Button
             variant="secondary"
@@ -117,21 +199,29 @@ export default function OnboardingPage() {
             onClick={() => setStep((s) => (s + 1) as 2 | 3)}
           >
             Continuar
-            <ArrowRight className="w-5 h-5 ml-1" />
+            <ArrowRight className="ml-1 h-5 w-5" />
           </Button>
         ) : (
-          <motion.div layoutId="cta-button">
-            <Button
-              variant="secondary"
-              fullWidth
-              size="lg"
-              onClick={handleFinish}
-              className="shadow-fab glow-lime"
-            >
-              Comenzar con Finly
-              <Rocket className="w-5 h-5 ml-1" />
-            </Button>
-          </motion.div>
+          <Button
+            variant="secondary"
+            fullWidth
+            size="lg"
+            onClick={handleFinish}
+            className="glow-lime shadow-fab"
+          >
+            Empezar
+            <Check className="ml-1 h-5 w-5" strokeWidth={3} />
+          </Button>
+        )}
+
+        {step === 3 && (
+          <button
+            type="button"
+            onClick={handleFinish}
+            className="mx-auto block text-[12px] font-medium text-on-surface-variant hover:text-on-surface"
+          >
+            Ahora no, quiero explorar primero
+          </button>
         )}
       </div>
     </div>

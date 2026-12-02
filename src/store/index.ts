@@ -3,10 +3,12 @@ import { persist } from 'zustand/middleware'
 import type { Currency, ExchangeRateRecord } from '@/types'
 import {
   DEFAULT_EFFECTIVE_DATE,
+  DEFAULT_EUR_RATE,
   DEFAULT_USD_RATE,
   INITIAL_RATES_HISTORY,
   fetchLatestBcvRates,
 } from '@/lib/exchangeRates'
+import { setAmountsHidden } from '@/lib/currency'
 
 // ---- Privacy Store: hides/shows sensitive amounts ----
 interface PrivacyState {
@@ -28,10 +30,17 @@ export const usePrivacyStore = create<PrivacyState>()(
   )
 )
 
+// Keep the plain formatter in sync so amounts are masked app-wide, even in
+// components that do not read the privacy store directly.
+setAmountsHidden(usePrivacyStore.getState().isHidden)
+usePrivacyStore.subscribe((state) => setAmountsHidden(state.isHidden))
+
 // ---- Currency Store: active display currency & BCV exchange rates ----
 interface CurrencyState {
   activeCurrency: Currency
   exchangeRate: number // 1 USD = X VES
+  eurRate: number // 1 EUR = X VES (BCV)
+  usdtRate: number // 1 USDT = X VES (market / P2P)
   effectiveDate: string
   source: 'BCV' | 'MANUAL' | 'BINANCE_P2P'
   isStale: boolean
@@ -41,6 +50,7 @@ interface CurrencyState {
   setActiveCurrency: (c: Currency) => void
   setExchangeRate: (rate: number) => void
   setManualRate: (rate: number) => void
+  setUsdtRate: (rate: number) => void
   syncRates: (force?: boolean) => Promise<void>
 }
 
@@ -49,6 +59,8 @@ export const useCurrencyStore = create<CurrencyState>()(
     (set, get) => ({
       activeCurrency: 'USD',
       exchangeRate: DEFAULT_USD_RATE,
+      eurRate: DEFAULT_EUR_RATE,
+      usdtRate: DEFAULT_USD_RATE,
       effectiveDate: DEFAULT_EFFECTIVE_DATE,
       source: 'BCV',
       isStale: false,
@@ -59,6 +71,25 @@ export const useCurrencyStore = create<CurrencyState>()(
       setActiveCurrency: (activeCurrency) => set({ activeCurrency }),
 
       setExchangeRate: (exchangeRate) => set({ exchangeRate }),
+
+      setUsdtRate: (rate) => {
+        const parsed = Number(rate)
+        if (!Number.isFinite(parsed) || parsed <= 0) return
+        const nowIso = new Date().toISOString()
+        const record: ExchangeRateRecord = {
+          id: `rate-market-${Date.now()}`,
+          source: 'BINANCE_P2P',
+          currency: 'USDT',
+          price: parsed,
+          effective_date: nowIso.split('T')[0],
+          fetched_at: nowIso,
+          is_stale: false,
+        }
+        set((state) => ({
+          usdtRate: parsed,
+          ratesHistory: [record, ...state.ratesHistory],
+        }))
+      },
 
       setManualRate: (rate) => {
         const nowIso = new Date().toISOString()
@@ -129,6 +160,7 @@ export const useCurrencyStore = create<CurrencyState>()(
 
           set({
             exchangeRate: usdRecord.price,
+            eurRate: eurRecord?.price ?? get().eurRate,
             effectiveDate: usdRecord.effective_date,
             source: 'BCV',
             isStale: false,
@@ -155,6 +187,10 @@ interface UIState {
   isAddTransactionOpen: boolean
   openAddTransaction: () => void
   closeAddTransaction: () => void
+  isPlusSheetOpen: boolean
+  plusSheetContext: string | null
+  openPlusSheet: (context?: string) => void
+  closePlusSheet: () => void
   activeBottomTab: string
   setActiveBottomTab: (tab: string) => void
   lastCreatedTransactionId: string | null
@@ -165,10 +201,16 @@ export const useUIStore = create<UIState>()((set) => ({
   isAddTransactionOpen: false,
   openAddTransaction: () => set({ isAddTransactionOpen: true }),
   closeAddTransaction: () => set({ isAddTransactionOpen: false }),
+  isPlusSheetOpen: false,
+  plusSheetContext: null,
+  openPlusSheet: (plusSheetContext) => set({ isPlusSheetOpen: true, plusSheetContext: plusSheetContext ?? null }),
+  closePlusSheet: () => set({ isPlusSheetOpen: false, plusSheetContext: null }),
   activeBottomTab: 'inicio',
   setActiveBottomTab: (activeBottomTab) => set({ activeBottomTab }),
   lastCreatedTransactionId: null,
   setLastCreatedTransactionId: (lastCreatedTransactionId) => set({ lastCreatedTransactionId }),
 }))
+
+export { useEntitlementsStore, useIsPlus, buildActivationCode, FREE_ACCOUNT_LIMIT } from './entitlementsStore'
 
 export { useDataStore } from './dataStore'

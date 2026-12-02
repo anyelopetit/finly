@@ -9,8 +9,8 @@ export const DEMO_PROFILE: Profile = {
   display_name: 'Ana',
   email: 'ana@finly.app',
   primary_currency: 'USD',
-  initial_balance_usd: 1250.0,
-  initial_balance_ves: 45000.0,
+  initial_balance_usd: 125000,
+  initial_balance_ves: 4500000,
   tracking_start_date: '2026-01-01',
   monthly_estimated_income: 850.0,
   monthly_fixed_expenses: 320.0,
@@ -39,7 +39,7 @@ const prevMonthNum = now.getMonth() === 0 ? 12 : now.getMonth()
 const prevYearNum = now.getMonth() === 0 ? currentYear - 1 : currentYear
 const prevMonth = String(prevMonthNum).padStart(2, '0')
 
-export const DEMO_TRANSACTIONS: Transaction[] = [
+const RAW_TRANSACTIONS: Transaction[] = [
   // Current month transactions
   {
     id: 'tx-1',
@@ -214,7 +214,7 @@ export const DEMO_TRANSACTIONS: Transaction[] = [
   },
 ]
 
-export const DEMO_GOALS: Goal[] = [
+const RAW_GOALS: Goal[] = [
   {
     id: 'goal-1',
     user_id: 'user-demo-1',
@@ -273,7 +273,7 @@ export const DEMO_GOALS: Goal[] = [
   },
 ]
 
-export const DEMO_DEBTS: Debt[] = [
+const RAW_DEBTS: Debt[] = [
   {
     id: 'debt-1',
     user_id: 'user-demo-1',
@@ -298,3 +298,36 @@ export const DEMO_DEBTS: Debt[] = [
     ],
   },
 ]
+
+// ---------------------------------------------------------------------------
+// Demo data is authored in major units so it stays readable, then converted to
+// the integer minor units the whole app stores.
+// ---------------------------------------------------------------------------
+
+const toMinor = (value: number | undefined): number =>
+  value === undefined ? 0 : Math.round(value * 100)
+
+export const DEMO_TRANSACTIONS: Transaction[] = RAW_TRANSACTIONS.map((tx) => ({
+  ...tx,
+  amount: toMinor(tx.amount),
+  equivalent_amount:
+    tx.equivalent_amount === undefined ? undefined : toMinor(tx.equivalent_amount),
+}))
+
+export const DEMO_GOALS: Goal[] = RAW_GOALS.map((goal) => ({
+  ...goal,
+  target_amount: toMinor(goal.target_amount),
+  contributions: (goal.contributions || []).map((contribution) => ({
+    ...contribution,
+    amount: toMinor(contribution.amount),
+  })),
+}))
+
+export const DEMO_DEBTS: Debt[] = RAW_DEBTS.map((debt) => ({
+  ...debt,
+  initial_amount: toMinor(debt.initial_amount),
+  payments: (debt.payments || []).map((payment) => ({
+    ...payment,
+    amount: toMinor(payment.amount),
+  })),
+}))

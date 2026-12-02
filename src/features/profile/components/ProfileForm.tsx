@@ -25,6 +25,9 @@ export function ProfileForm({ profile, exchangeRate, onSave }: ProfileFormProps)
   const vesTotal = accounts
     .filter((account) => account.currency === 'VES')
     .reduce((total, account) => total + (account.initial_balance || 0), 0)
+  const usdtTotal = accounts
+    .filter((account) => account.currency === 'USDT')
+    .reduce((total, account) => total + (account.initial_balance || 0), 0)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -85,7 +88,7 @@ export function ProfileForm({ profile, exchangeRate, onSave }: ProfileFormProps)
           </div>
 
           {accounts.length > 0 && (
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <div className="mt-2.5 grid grid-cols-3 gap-2">
               <div className="rounded-xl bg-surface-container-lowest px-2.5 py-2">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
                   USD
@@ -100,6 +103,14 @@ export function ProfileForm({ profile, exchangeRate, onSave }: ProfileFormProps)
                 </p>
                 <p className="text-label-md font-bold text-on-surface">
                   {formatCurrency(vesTotal, 'VES')}
+                </p>
+              </div>
+              <div className="rounded-xl bg-surface-container-lowest px-2.5 py-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                  USDT
+                </p>
+                <p className="text-label-md font-bold text-on-surface">
+                  {formatCurrency(usdtTotal, 'USDT')}
                 </p>
               </div>
             </div>

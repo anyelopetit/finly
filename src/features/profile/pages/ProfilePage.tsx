@@ -1,17 +1,34 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { ShieldCheck, AlertTriangle, ChevronRight, FileText } from 'lucide-react'
+import { ShieldCheck, AlertTriangle, ChevronRight, FileText, Download } from 'lucide-react'
 import { useDataStore } from '@/store/dataStore'
-import { useCurrencyStore } from '@/store'
+import { useCurrencyStore, useUIStore, useEntitlementsStore } from '@/store'
+import { calculateAccountBalances } from '@/lib/accounts'
+import { exportAccountsCsv, exportTransactionsCsv, exportWorkspaceJson } from '@/lib/csv'
 import { ProfileForm } from '../components/ProfileForm'
 import { PreferencesSection } from '../components/PreferencesSection'
 import { DemoDataSection } from '../components/DemoDataSection'
 import { LegalPrivacyModal } from '../components/LegalPrivacyModal'
 import type { Profile } from '@/types'
+import { Crown } from 'lucide-react'
 
 export default function ProfilePage() {
-  const { profile, updateProfile, isDemoMode, setDemoMode, clearAllData } = useDataStore()
+  const {
+    profile,
+    updateProfile,
+    isDemoMode,
+    setDemoMode,
+    clearAllData,
+    accounts,
+    transactions,
+    categories,
+    transfers,
+    goals,
+    debts,
+  } = useDataStore()
   const { exchangeRate, setManualRate } = useCurrencyStore()
+  const openPlusSheet = useUIStore((state) => state.openPlusSheet)
+  const plan = useEntitlementsStore((state) => state.plan)
   const [savedNotice, setSavedNotice] = useState(false)
   const [legalModalOpen, setLegalModalOpen] = useState(false)
   const [legalTab, setLegalTab] = useState<'privacy' | 'terms' | 'disclaimer'>('privacy')
@@ -70,6 +87,80 @@ export default function ProfilePage() {
 
       {/* Preferences Section */}
       <PreferencesSection />
+
+      {/* Plan */}
+      <div className="flex items-center justify-between gap-3 rounded-3xl border border-outline-variant/30 bg-surface-container p-5">
+        <div className="flex items-center gap-3">
+          <div className="grid h-10 w-10 place-items-center rounded-full bg-primary-fixed/40 text-primary">
+            <Crown className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-title-medium font-bold text-on-surface">
+              {plan === 'plus' ? 'Finly Plus' : 'Plan gratis'}
+            </h2>
+            <p className="text-body-sm text-on-surface-variant">
+              {plan === 'plus'
+                ? 'USDT y cuentas ilimitadas activos en este dispositivo.'
+                : 'Lo esencial es gratis. Plus agrega USDT y cuentas ilimitadas.'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => openPlusSheet()}
+          className="shrink-0 rounded-full bg-primary px-3.5 py-2 text-label-sm font-bold text-white transition-transform active:scale-95"
+        >
+          {plan === 'plus' ? 'Ver plan' : 'Activar Plus'}
+        </button>
+      </div>
+
+      {/* Data export — free, local, no account */}
+      <div className="bg-surface-container rounded-3xl p-5 border border-outline-variant/30 space-y-3">
+        <div className="flex items-center gap-2">
+          <Download className="w-5 h-5 text-primary" />
+          <h2 className="text-title-medium font-bold text-on-surface">Tus datos, siempre tuyos</h2>
+        </div>
+        <p className="text-body-sm text-on-surface-variant">
+          Exporta lo que registraste en cualquier momento. No pedimos cuenta, no bloqueamos la
+          salida y no enviamos nada a un servidor.
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => exportTransactionsCsv(transactions, categories, accounts)}
+            className="flex-1 rounded-2xl bg-primary px-4 py-2.5 text-label-md font-bold text-white transition-transform active:scale-[0.99]"
+          >
+            Movimientos (CSV)
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              exportAccountsCsv(accounts, calculateAccountBalances(accounts, transactions))
+            }
+            className="flex-1 rounded-2xl border border-hairline bg-surface-container-lowest px-4 py-2.5 text-label-md font-bold text-on-surface transition-colors hover:bg-surface-container-low"
+          >
+            Cuentas (CSV)
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              exportWorkspaceJson({
+                profile,
+                accounts,
+                categories,
+                transactions,
+                transfers,
+                goals,
+                debts,
+                moneyUnit: 'minor',
+              })
+            }
+            className="flex-1 rounded-2xl border border-hairline bg-surface-container-lowest px-4 py-2.5 text-label-md font-bold text-on-surface transition-colors hover:bg-surface-container-low"
+          >
+            Respaldo (JSON)
+          </button>
+        </div>
+      </div>
 
       {/* Legal & Compliance Section */}
       <div className="bg-surface-container rounded-3xl p-5 border border-outline-variant/30 space-y-3">

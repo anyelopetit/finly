@@ -73,13 +73,21 @@ export default function TransactionsPage() {
     return (
       <EmptyState
         icon="search_x"
-        title={filterType === 'expense' ? 'No hay gastos este mes' : 'No hay ingresos este mes'}
+        title={
+          filterType === 'expense'
+            ? 'No hay gastos este mes'
+            : filterType === 'income'
+              ? 'No hay ingresos este mes'
+              : 'No hay transferencias todavía'
+        }
         description={
           filterType === 'expense'
             ? 'Cuando registres un gasto aparecerá aquí, con su categoría y su tasa del día.'
-            : 'Cuando registres un ingreso aparecerá aquí y actualizará tu balance.'
+            : filterType === 'income'
+              ? 'Cuando registres un ingreso aparecerá aquí y actualizará tu balance.'
+              : 'Mueve dinero entre tus cuentas sin que el saldo se duplique ni se pierda.'
         }
-        actionLabel={filterType === 'expense' ? 'Registrar gasto' : 'Registrar ingreso'}
+        actionLabel={filterType === 'expense' ? 'Registrar gasto' : filterType === 'income' ? 'Registrar ingreso' : 'Hacer una transferencia'}
         onAction={openAddTransaction}
       />
     )
@@ -155,14 +163,19 @@ export default function TransactionsPage() {
 
       {/* Filter Tabs */}
       <div className="flex p-1 bg-surface-container-low rounded-full">
-        {(['all', 'expense', 'income'] as const).map((tab) => {
-          const labels = { all: 'Todos', expense: 'Gastos', income: 'Ingresos' }
+        {(['all', 'expense', 'income', 'transfer'] as const).map((tab) => {
+          const labels = {
+            all: 'Todos',
+            expense: 'Gastos',
+            income: 'Ingresos',
+            transfer: 'Transferencias',
+          }
           const isSelected = filterType === tab
           return (
             <button
               key={tab}
               onClick={() => setFilterType(tab)}
-              className={`flex-1 py-1.5 rounded-full text-label-md font-bold transition-all cursor-pointer ${
+              className={`flex-1 py-1.5 rounded-full text-label-sm font-bold transition-all cursor-pointer ${
                 isSelected
                   ? 'bg-surface-container-lowest text-primary shadow-sm'
                   : 'text-on-surface-variant'

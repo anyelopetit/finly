@@ -15,38 +15,32 @@ import type {
   CategoryBreakdown,
   Insight,
   Currency,
+  Transfer,
 } from '@/types'
 import { format, startOfMonth, endOfMonth, parseISO, isWithinInterval } from 'date-fns'
+import { formatMinor } from '@/lib/currency'
 
 // ---- Safe rounding to avoid floating point artifacts ----
 export const round2 = (n: number): number => Math.round(n * 100) / 100
 
-// ---- Currency formatters ----
-export const formatUSD = (amount: number, hideSensitive = false): string => {
+// ---- Currency formatters (all monetary args are in minor units) ----
+export const formatUSD = (minor: number, hideSensitive = false): string => {
   if (hideSensitive) return '••••••'
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-  }).format(amount)
+  return formatMinor(minor, 'USD')
 }
 
-export const formatVES = (amount: number, hideSensitive = false): string => {
+export const formatVES = (minor: number, hideSensitive = false): string => {
   if (hideSensitive) return '••••••'
-  return new Intl.NumberFormat('es-VE', {
-    style: 'currency',
-    currency: 'VES',
-    minimumFractionDigits: 2,
-  }).format(amount)
+  return formatMinor(minor, 'VES')
 }
 
 export const formatCurrency = (
-  amount: number,
+  minor: number,
   currency: Currency,
   hideSensitive = false
 ): string => {
   if (hideSensitive) return '••••••'
-  return currency === 'USD' ? formatUSD(amount) : formatVES(amount)
+  return formatMinor(minor, currency)
 }
 
 export const formatPercent = (value: number): string => `${round2(value)}%`
@@ -87,31 +81,43 @@ export const filterByCurrency = (
   return transactions.filter((t) => t.currency === currency)
 }
 
+/** Transfer legs move money between the user's own accounts; they are not income or expenses. */
+export const isTransferLeg = (transaction: Transaction): boolean =>
+  Boolean(transaction.transfer_id)
+
 export const sumIncome = (transactions: Transaction[]): number => {
-  return round2(
-    transactions.filter((t) => t.type === 'income').reduce((acc, t) => acc + t.amount, 0)
+  return Math.round(
+    transactions
+      .filter((t) => t.type === 'income' && !isTransferLeg(t))
+      .reduce((acc, t) => acc + t.amount, 0)
   )
 }
 
 export const sumExpenses = (transactions: Transaction[]): number => {
-  return round2(
-    transactions.filter((t) => t.type === 'expense').reduce((acc, t) => acc + t.amount, 0)
+  return Math.round(
+    transactions
+      .filter((t) => t.type === 'expense' && !isTransferLeg(t))
+      .reduce((acc, t) => acc + t.amount, 0)
   )
 }
+
+/** Total fees paid across transfers, in minor units of each leg's own currency. */
+export const sumTransferFees = (transfers: Transfer[]): number =>
+  Math.round(transfers.reduce((acc, transfer) => acc + (transfer.fee_amount || 0), 0))
 
 /**
  * Available balance = initial_balance + total_income - total_expenses
  * Note: goal contributions are NOT subtracted again (they're already expenses if recorded)
  */
 export const calculateAvailableBalance = (
-  initialBalance: number,
+  initialBalanceMinor: number,
   transactions: Transaction[],
   currency: Currency
 ): number => {
   const filtered = filterByCurrency(transactions, currency)
   const income = sumIncome(filtered)
   const expenses = sumExpenses(filtered)
-  return round2(initialBalance + income - expenses)
+  return Math.round(initialBalanceMinor + income - expenses)
 }
 
 /**
@@ -137,7 +143,7 @@ export const getMonthlyFinancials = (
   const monthly = filterByCurrency(filterTransactionsByMonth(transactions, year, month), currency)
   const total_income = sumIncome(monthly)
   const total_expenses = sumExpenses(monthly)
-  const balance = round2(total_income - total_expenses)
+  const balance = total_income - total_expenses
   const savings_rate = calculateSavingsRate(total_income, total_expenses)
 
   return { year, month, total_income, total_expenses, balance, savings_rate, currency }
@@ -152,7 +158,7 @@ export const getCategoryBreakdown = (
   currency: Currency
 ): CategoryBreakdown[] => {
   const expenses = filterByCurrency(
-    transactions.filter((t) => t.type === 'expense'),
+    transactions.filter((t) => t.type === 'expense' && !isTransferLeg(t)),
     currency
   )
   const total = sumExpenses(expenses)
@@ -170,7 +176,7 @@ export const getCategoryBreakdown = (
     const count = expenses.filter((t) => t.category_id === catId).length
     result.push({
       category,
-      total: round2(catTotal),
+      total: Math.round(catTotal),
       percentage: round2((catTotal / total) * 100),
       count,
     })
@@ -182,7 +188,7 @@ export const getCategoryBreakdown = (
 // ---- Goal calculations ----
 
 export const getGoalAccumulated = (contributions: GoalContribution[]): number => {
-  return round2(contributions.reduce((acc, c) => acc + c.amount, 0))
+  return Math.round(contributions.reduce((acc, c) => acc + c.amount, 0))
 }
 
 export const getGoalProgress = (goal: Goal): number => {
@@ -204,18 +210,18 @@ export const getGoalMonthlyNeeded = (goal: Goal): number | null => {
     (deadline.getFullYear() - now.getFullYear()) * 12 +
       (deadline.getMonth() - now.getMonth())
   )
-  return round2(remaining / monthsLeft)
+  return Math.round(remaining / monthsLeft)
 }
 
 // ---- Debt calculations ----
 
 export const getDebtPaid = (payments: DebtPayment[]): number => {
-  return round2(payments.reduce((acc, p) => acc + p.amount, 0))
+  return Math.round(payments.reduce((acc, p) => acc + p.amount, 0))
 }
 
 export const getDebtRemaining = (debt: Debt): number => {
   const paid = getDebtPaid(debt.payments ?? [])
-  return round2(Math.max(0, debt.initial_amount - paid))
+  return Math.max(0, debt.initial_amount - paid)
 }
 
 export const getDebtProgress = (debt: Debt): number => {

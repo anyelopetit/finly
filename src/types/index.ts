@@ -2,9 +2,15 @@
 // Finly — Core TypeScript Types
 // ============================================================
 
-export type Currency = 'USD' | 'VES'
+// USD, VES and EUR (reference) are part of the free tier; USDT is a Plus currency.
+export type Currency = 'USD' | 'VES' | 'USDT' | 'EUR'
 
 export type TransactionType = 'income' | 'expense'
+
+/**
+ * Money is stored as integer minor units (cents) everywhere in the app.
+ * `amount: 1250` means 12.50 in its currency. Never store floats.
+ */
 
 export type CategoryGroup = 'income' | 'expense'
 
@@ -168,12 +174,13 @@ export interface Account {
   name: string
   type: AccountType
   provider: string // e.g. 'Binance', 'Zelle', 'Banesco', 'BDV', 'Mercantil', 'Bancamiga', 'Provincial', 'PayPal', 'Zinli', 'Ubii', 'Wally', 'Efectivo USD', 'Efectivo VES'
-  currency: Currency // 'USD' | 'VES'
-  initial_balance: number
+  currency: Currency // 'USD' | 'VES' | 'USDT'
+  initial_balance: number // minor units
   color: string
   icon: string
   account_number?: string | null
   is_archived?: boolean
+  is_primary?: boolean
   created_at: string
   updated_at: string
 }
@@ -197,33 +204,38 @@ export interface Transaction {
   id: string
   user_id: string
   type: TransactionType
-  amount: number // stored as positive integer (cents or main unit)
+  amount: number // minor units, always positive
   currency: Currency
   category_id: string
   category?: Category
   description: string | null
   date: string // ISO date string YYYY-MM-DD
   // Exchange rate snapshot at movement creation
-  exchange_rate?: number // e.g. 919.8227 (VES per 1 USD)
+  exchange_rate?: number // VES per 1 USD, e.g. 919.8227
+  market_rate?: number // VES per 1 USDT at creation (market / P2P)
   exchange_rate_source?: RateSource
   exchange_rate_date?: string // effective date of the rate (YYYY-MM-DD)
-  equivalent_amount?: number // converted amount in opposite currency
+  equivalent_amount?: number // converted amount in minor units (opposite currency)
   time?: string | null // optional HH:mm, only when the user sets a time
   account_id?: string | null // optional account selection
   subcategory?: string | null
   tags?: string[]
+  // Transfers are two linked legs; both are excluded from income/expense totals.
+  transfer_id?: string | null
+  transfer_direction?: 'out' | 'in' | null
   created_at: string
   updated_at: string
 }
 
 export interface CreateTransactionInput {
   type: TransactionType
-  amount: number
+  amount: number // minor units
   currency: Currency
   category_id: string
   description?: string
   date: string
   exchange_rate?: number
+  market_rate?: number
   exchange_rate_source?: RateSource
   exchange_rate_date?: string
   equivalent_amount?: number
@@ -233,6 +245,46 @@ export interface CreateTransactionInput {
   tags?: string[]
 }
 
+// ----- Transfers -----
+
+/**
+ * A transfer is one operation with two linked transaction legs.
+ * Deleting it removes both legs, so the ledger can never keep half a move.
+ */
+export interface Transfer {
+  id: string
+  user_id: string
+  from_account_id: string
+  to_account_id: string
+  amount_out: number // minor units in `currency_out` (excludes fee)
+  currency_out: Currency
+  amount_in: number // minor units in `currency_in`
+  currency_in: Currency
+  fee_amount: number // minor units in `currency_out`
+  exchange_rate: number // VES per 1 USD snapshot
+  market_rate: number // VES per 1 USDT snapshot
+  exchange_rate_source: RateSource
+  exchange_rate_date: string
+  note: string | null
+  date: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateTransferInput {
+  from_account_id: string
+  to_account_id: string
+  /** Amount the destination should receive, in `to` account currency major units. */
+  amount: number
+  fee?: number
+  note?: string
+  date: string
+  exchange_rate?: number
+  market_rate?: number
+  exchange_rate_source?: RateSource
+  exchange_rate_date?: string
+}
+
 // ----- Savings Goals -----
 
 export interface Goal {
@@ -240,7 +292,7 @@ export interface Goal {
   user_id: string
   name: string
   emoji: string
-  target_amount: number
+  target_amount: number // minor units
   currency: Currency
   deadline: string | null // ISO date string
   created_at: string
@@ -252,7 +304,7 @@ export interface GoalContribution {
   id: string
   goal_id: string
   user_id: string
-  amount: number
+  amount: number // minor units
   currency: Currency
   note: string | null
   date: string
@@ -262,7 +314,7 @@ export interface GoalContribution {
 export interface CreateGoalInput {
   name: string
   emoji: string
-  target_amount: number
+  target_amount: number // minor units
   currency: Currency
   deadline?: string
 }
@@ -273,7 +325,7 @@ export interface Debt {
   id: string
   user_id: string
   name: string
-  initial_amount: number
+  initial_amount: number // minor units
   currency: Currency
   creditor: string | null
   due_date: string | null
@@ -286,7 +338,7 @@ export interface DebtPayment {
   id: string
   debt_id: string
   user_id: string
-  amount: number
+  amount: number // minor units
   currency: Currency
   date: string
   note: string | null
@@ -295,7 +347,7 @@ export interface DebtPayment {
 
 export interface CreateDebtInput {
   name: string
-  initial_amount: number
+  initial_amount: number // minor units
   currency: Currency
   creditor?: string
   due_date?: string
@@ -355,16 +407,16 @@ export interface Profile {
 export interface MonthlyFinancials {
   year: number
   month: number
-  total_income: number
-  total_expenses: number
-  balance: number
+  total_income: number // minor units
+  total_expenses: number // minor units
+  balance: number // minor units
   savings_rate: number
   currency: Currency
 }
 
 export interface CategoryBreakdown {
   category: Category
-  total: number
+  total: number // minor units
   percentage: number
   count: number
 }

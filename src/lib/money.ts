@@ -6,6 +6,27 @@
 
 export const MAX_AMOUNT = 999_999_999.99
 
+/** Monetary values are stored as integer minor units (cents). */
+export const MINOR_SCALE = 100
+
+export const toMinor = (major: number): number => {
+  if (!Number.isFinite(major)) return 0
+  return Math.round((major + Number.EPSILON) * MINOR_SCALE)
+}
+
+export const fromMinor = (minor: number): number => {
+  if (!Number.isFinite(minor)) return 0
+  return minor / MINOR_SCALE
+}
+
+/** Formats a minor-unit value without a currency symbol. */
+export const formatMinorMoney = (minor: number, digits = 2): string =>
+  new Intl.NumberFormat('es-VE', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(fromMinor(Number.isFinite(minor) ? minor : 0))
+
+
 const MICRO = 1_000_000n
 const CENT = 100n
 

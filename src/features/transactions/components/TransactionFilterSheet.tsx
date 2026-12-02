@@ -23,6 +23,7 @@ const CURRENCIES: Array<{ value: Currency | 'all'; label: string }> = [
   { value: 'all', label: 'Todas las monedas' },
   { value: 'USD', label: 'USD ($)' },
   { value: 'VES', label: 'VES (Bs.)' },
+  { value: 'USDT', label: 'USDT (₮)' },
 ]
 
 const PERIODS: Array<{ value: TransactionPeriod; label: string }> = [

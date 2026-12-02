@@ -13,6 +13,7 @@ import { SavingsPage, GoalDetailPage } from '@/features/savings'
 import { AnalyticsPage } from '@/features/analytics'
 import { ProfilePage } from '@/features/profile'
 import { OnboardingPage } from '@/features/onboarding'
+import { PlusSheet } from '@/features/plus'
 
 export default function App() {
   const location = useLocation()
@@ -104,6 +105,7 @@ export default function App() {
 
       {/* Global Add Transaction Modal with shared element transition */}
       {!isOnboarding && <AddTransactionModal />}
+      <PlusSheet />
     </>
   )
 }

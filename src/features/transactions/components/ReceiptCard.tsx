@@ -1,7 +1,8 @@
 import { motion } from 'framer-motion'
 import type { Transaction } from '@/types'
 import { formatCurrency } from '@/lib/calculations'
-import { calculateEquivalent } from '@/lib/exchangeRates'
+import { convertMinor } from '@/lib/fx'
+import { currencyLabel } from '@/lib/currency'
 import { CategoryIcon } from '@/components/common/CategoryIcon'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -16,9 +17,16 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
   const dateFormatted = format(parseISO(transaction.date), "d 'de' MMMM, yyyy", { locale: es })
 
   const rate = transaction.exchange_rate
+  const otherCurrency =
+    transaction.currency === 'USD' ? 'VES' : transaction.currency === 'VES' ? 'USD' : 'VES'
   const equivalent =
     transaction.equivalent_amount ??
-    (rate ? calculateEquivalent(transaction.amount, transaction.currency, rate) : null)
+    (rate
+      ? convertMinor(transaction.amount, transaction.currency, otherCurrency, {
+          usd: rate,
+          usdt: transaction.market_rate || rate,
+        })
+      : null)
 
   const rateDateFormatted = transaction.exchange_rate_date
     ? format(parseISO(transaction.exchange_rate_date), "d 'de' MMM, yyyy", { locale: es })
@@ -54,12 +62,12 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
         </h2>
         <div className="flex flex-col items-center">
           <span className="text-label-md text-on-surface-variant font-medium">
-            {transaction.currency === 'USD' ? 'Dólares Americanos' : 'Bolívares'}
+            {currencyLabel(transaction.currency)}
           </span>
           {equivalent !== null && (
             <span className="mt-0.5 inline-flex items-center gap-1 text-label-md font-bold text-primary bg-primary-fixed/30 px-3 py-1 rounded-full">
               <ArrowRightLeft className="w-3.5 h-3.5" />
-              ≈ {formatCurrency(equivalent, transaction.currency === 'USD' ? 'VES' : 'USD')}
+              ≈ {formatCurrency(equivalent, otherCurrency)}
             </span>
           )}
         </div>
@@ -111,7 +119,7 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
               </div>
               <div className="flex items-baseline justify-between">
                 <span className="text-body-sm text-on-surface font-semibold">
-                  1 USD = {rate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} Bs.
+                  1 {transaction.currency === 'USDT' ? 'USDT' : 'USD'} = {rate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} Bs.
                 </span>
                 {rateDateFormatted && (
                   <span className="text-[11px] text-on-surface-variant">
@@ -123,7 +131,7 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
                 <div className="text-xs text-on-surface-variant pt-1 border-t border-outline-variant/20 flex justify-between">
                   <span>Equivalente calculado:</span>
                   <span className="font-bold text-on-surface">
-                    {formatCurrency(equivalent, transaction.currency === 'USD' ? 'VES' : 'USD')}
+                    {formatCurrency(equivalent, otherCurrency)}
                   </span>
                 </div>
               )}

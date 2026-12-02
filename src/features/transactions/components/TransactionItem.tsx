@@ -7,6 +7,7 @@ import { usePrivacyStore, useUIStore } from '@/store'
 import { CategoryIcon } from '@/components/common/CategoryIcon'
 import { format, parseISO, isToday, isYesterday } from 'date-fns'
 import { es } from 'date-fns/locale'
+import { ArrowLeftRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface TransactionItemProps {
@@ -43,9 +44,24 @@ export function TransactionItem({ transaction, index = 0 }: TransactionItemProps
   }, [isNewlyCreated, setLastCreatedTransactionId])
 
   const isIncome = transaction.type === 'income'
-  const colorClass = isIncome ? categoryColors.income : categoryColors.expense
-  const amountColor = isIncome ? 'text-secondary font-bold' : 'text-on-surface font-bold'
-  const amountPrefix = isIncome ? '+' : '-'
+  const isTransfer = Boolean(transaction.transfer_id)
+  const colorClass = isTransfer
+    ? 'bg-surface-container-high text-on-surface-variant'
+    : isIncome
+      ? categoryColors.income
+      : categoryColors.expense
+  const amountColor = isTransfer
+    ? 'text-on-surface font-bold'
+    : isIncome
+      ? 'text-secondary font-bold'
+      : 'text-on-surface font-bold'
+  const amountPrefix = isTransfer ? '' : isIncome ? '+' : '-'
+  const title = isTransfer
+    ? transaction.description || 'Transferencia'
+    : transaction.description ?? transaction.category?.name ?? 'Movimiento'
+  const meta = isTransfer
+    ? `Transferencia · ${formatRelativeDate(transaction.date)}`
+    : `${transaction.category?.name ?? ''} · ${formatRelativeDate(transaction.date)}`
 
   return (
     <motion.div
@@ -79,17 +95,21 @@ export function TransactionItem({ transaction, index = 0 }: TransactionItemProps
             colorClass
           )}
         >
-          <CategoryIcon
-            name={transaction.category?.icon || transaction.category?.name}
-            className="w-5 h-5"
-          />
+          {isTransfer ? (
+            <ArrowLeftRight className="w-5 h-5" strokeWidth={2.2} />
+          ) : (
+            <CategoryIcon
+              name={transaction.category?.icon || transaction.category?.name}
+              className="w-5 h-5"
+            />
+          )}
         </motion.div>
 
         {/* Description + meta */}
         <div>
           <div className="flex items-center gap-1.5">
             <p className="text-label-lg font-semibold text-on-surface leading-snug">
-              {transaction.description ?? transaction.category?.name ?? 'Movimiento'}
+              {title}
             </p>
             <AnimatePresence>
               {isNewlyCreated && (
@@ -106,8 +126,7 @@ export function TransactionItem({ transaction, index = 0 }: TransactionItemProps
             </AnimatePresence>
           </div>
           <p className="text-body-sm text-on-surface-variant">
-            {transaction.category?.name} &bull;{' '}
-            {formatRelativeDate(transaction.date)}
+            {meta}
           </p>
         </div>
       </div>
@@ -121,7 +140,7 @@ export function TransactionItem({ transaction, index = 0 }: TransactionItemProps
         </p>
         {!isHidden && transaction.equivalent_amount && (
           <p className="text-[11px] text-on-surface-variant font-medium leading-tight mt-0.5">
-            ≈ {formatCurrency(transaction.equivalent_amount, transaction.currency === 'USD' ? 'VES' : 'USD')}
+            ≈ {formatCurrency(transaction.equivalent_amount, transaction.currency === 'VES' ? 'USD' : 'VES')}
           </p>
         )}
         <span className="text-[10px] uppercase font-semibold text-on-surface-variant/70">
