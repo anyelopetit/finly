@@ -46,7 +46,6 @@ export default function DashboardPage() {
     fx,
     currentFinancials,
     prevFinancials,
-    currentBalance,
     accountBalances,
     changePercent,
     insights,
@@ -71,9 +70,21 @@ export default function DashboardPage() {
     }
   }, [accountContext, activeAccount])
 
+  // If all active accounts share the same currency, Resumen defaults to that native currency.
+  const defaultOverviewCurrency = useMemo<Currency>(() => {
+    if (accounts.length > 0) {
+      const uniqueCurrencies = new Set(accounts.map((a) => a.currency))
+      if (uniqueCurrencies.size === 1) {
+        return accounts[0].currency
+      }
+    }
+    return activeCurrency
+  }, [accounts, activeCurrency])
+
   // Display currency per context (remembers user choice in session)
   const displayCurrency: Currency =
-    displayCurrencies[accountContext] ?? (activeAccount ? activeAccount.currency : activeCurrency)
+    displayCurrencies[accountContext] ??
+    (activeAccount ? activeAccount.currency : defaultOverviewCurrency)
 
   const handleSelectCurrency = (nextCurrency: Currency) => {
     setDisplayCurrencies((prev) => ({
@@ -82,14 +93,24 @@ export default function DashboardPage() {
     }))
   }
 
-  // Contextual balance converted to displayCurrency
+  // Contextual balance computed directly from native account balances (no double conversion)
   const heroBalance = useMemo(() => {
     if (activeAccount) {
       const native = accountBalances[activeAccount.id] ?? 0
-      return convertMinor(native, activeAccount.currency, displayCurrency, fx)
+      return activeAccount.currency === displayCurrency
+        ? native
+        : convertMinor(native, activeAccount.currency, displayCurrency, fx)
     }
-    return convertMinor(currentBalance, activeCurrency, displayCurrency, fx)
-  }, [activeAccount, accountBalances, displayCurrency, fx, currentBalance, activeCurrency])
+    return accounts.reduce((total, acc) => {
+      const native = accountBalances[acc.id] ?? 0
+      return (
+        total +
+        (acc.currency === displayCurrency
+          ? native
+          : convertMinor(native, acc.currency, displayCurrency, fx))
+      )
+    }, 0)
+  }, [activeAccount, accounts, accountBalances, displayCurrency, fx])
 
   // Contextual filtered transactions (max 10)
   const contextualMovements = useMemo(() => {

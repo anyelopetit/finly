@@ -11,7 +11,8 @@ import {
 } from 'lucide-react'
 import { useDataStore } from '@/store'
 import { useCurrencyStore, useUIStore, useIsPlus, FREE_ACCOUNT_LIMIT } from '@/store'
-import { ACCOUNT_CURRENCIES } from '@/lib/currency'
+import { ACCOUNT_CURRENCIES, formatMinor } from '@/lib/currency'
+import { convertMinor } from '@/lib/fx'
 import {
   calculateAccountBalances,
   getAccountIconComponent,
@@ -20,7 +21,6 @@ import {
   type AccountPreset,
 } from '@/lib/accounts'
 import type { Account, AccountType, Currency } from '@/types'
-import { formatCurrency } from '@/lib/calculations'
 import { cn } from '@/lib/utils'
 
 interface ManageAccountsModalProps {
@@ -31,7 +31,11 @@ interface ManageAccountsModalProps {
 
 export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: ManageAccountsModalProps) {
   const { accounts, transactions, addAccount, deleteAccount } = useDataStore()
-  const { exchangeRate } = useCurrencyStore()
+  const { exchangeRate, eurRate, usdtRate } = useCurrencyStore()
+  const fx = useMemo(
+    () => ({ usd: exchangeRate, usdt: usdtRate, eur: eurRate }),
+    [exchangeRate, usdtRate, eurRate]
+  )
   const openPlusSheet = useUIStore((state) => state.openPlusSheet)
   const isPlus = useIsPlus()
 
@@ -49,10 +53,10 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
   const [color, setColor] = useState('#4D6700')
   const [icon, setIcon] = useState('Banknote')
 
-  // Calculate live balances
+  // Calculate live native balances (unaffected by rate fluctuations)
   const accountBalances = useMemo(() => {
-    return calculateAccountBalances(accounts, transactions, exchangeRate)
-  }, [accounts, transactions, exchangeRate])
+    return calculateAccountBalances(accounts, transactions)
+  }, [accounts, transactions])
 
   // Presets sorted: Cash first, then A-Z, filtered by active tab and search query
   const availablePresets = useMemo(() => {
@@ -243,13 +247,17 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                         <div className="flex items-center gap-3 text-right">
                           <div>
                             <p className="text-body-md font-bold text-on-surface font-numeric">
-                              {formatCurrency(bal, acc.currency)}
+                              {formatMinor(bal, acc.currency)}
                             </p>
-                            {acc.currency === 'VES' && exchangeRate > 0 && (
-                              <p className="text-[11px] text-on-surface-variant font-numeric">
-                                ≈ {formatCurrency(bal / exchangeRate, 'USD')}
-                              </p>
-                            )}
+                            {(() => {
+                              const refCurrency: Currency = acc.currency === 'VES' ? 'USD' : 'VES'
+                              const refMinor = convertMinor(bal, acc.currency, refCurrency, fx)
+                              return (
+                                <p className="text-[11px] text-on-surface-variant font-numeric">
+                                  ≈ {formatMinor(refMinor, refCurrency)}
+                                </p>
+                              )
+                            })()}
                           </div>
 
                           {accounts.length > 1 && (

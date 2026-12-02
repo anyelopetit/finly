@@ -1,5 +1,6 @@
 import type { Account, AccountType, Currency, Transaction } from '@/types'
 export type { Account, AccountType }
+import { convertMinor, DEFAULT_FX, fxForTransaction } from '@/lib/fx'
 import {
   Wallet,
   Landmark,
@@ -756,9 +757,11 @@ export function calculateAccountBalances(
   _exchangeRate?: number
 ): Record<string, number> {
   const balances: Record<string, number> = {}
+  const accountById = new Map<string, Account>()
 
   accounts.forEach((acc) => {
     balances[acc.id] = acc.initial_balance || 0
+    accountById.set(acc.id, acc)
   })
 
   const fallbackAccountId = accounts[0]?.id ?? ''
@@ -772,19 +775,29 @@ export function calculateAccountBalances(
       fallbackAccountId
     if (!accId || balances[accId] === undefined) return
 
+    const account = accountById.get(accId)
+    if (!account) return
+
+    // Native account balances only move in the account's own currency.
+    // Cross-currency entries use exclusively the movement's frozen rate, never today's rate.
+    const deltaMinor =
+      tx.currency === account.currency
+        ? tx.amount
+        : convertMinor(tx.amount, tx.currency, account.currency, fxForTransaction(tx, DEFAULT_FX))
+
     if (tx.transfer_direction === 'out') {
-      balances[accId] -= tx.amount
+      balances[accId] -= deltaMinor
       return
     }
     if (tx.transfer_direction === 'in') {
-      balances[accId] += tx.amount
+      balances[accId] += deltaMinor
       return
     }
 
     if (tx.type === 'income') {
-      balances[accId] += tx.amount
+      balances[accId] += deltaMinor
     } else {
-      balances[accId] -= tx.amount
+      balances[accId] -= deltaMinor
     }
   })
 

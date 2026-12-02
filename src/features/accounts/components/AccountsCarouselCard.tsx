@@ -3,17 +3,19 @@ import { motion } from 'framer-motion'
 import { Plus, Wallet, ChevronRight } from 'lucide-react'
 import { useDataStore, useCurrencyStore } from '@/store'
 import { calculateAccountBalances, getAccountIconComponent } from '@/lib/accounts'
-import { formatCurrency } from '@/lib/calculations'
+import { convertMinor } from '@/lib/fx'
+import { formatMinor } from '@/lib/currency'
 import { cn } from '@/lib/utils'
-import type { Account } from '@/types'
+import type { Account, Currency } from '@/types'
 import { ManageAccountsModal } from './ManageAccountsModal'
 
 export function AccountsCarouselCard() {
   const { accounts, transactions } = useDataStore()
-  const { exchangeRate } = useCurrencyStore()
+  const { exchangeRate, eurRate, usdtRate } = useCurrencyStore()
   const [isModalOpen, setIsModalOpen] = useState(false)
 
-  const balances = calculateAccountBalances(accounts, transactions, exchangeRate)
+  const fx = { usd: exchangeRate, usdt: usdtRate, eur: eurRate }
+  const balances = calculateAccountBalances(accounts, transactions)
 
   return (
     <>
@@ -77,13 +79,17 @@ export function AccountsCarouselCard() {
                   <h3 className="text-body-sm font-bold text-on-surface truncate">{acc.name}</h3>
                   <p className="text-[11px] text-on-surface-variant truncate">{acc.provider}</p>
                   <p className="text-body-md font-bold text-on-surface font-numeric mt-1.5">
-                    {formatCurrency(balance, acc.currency)}
+                    {formatMinor(balance, acc.currency)}
                   </p>
-                  {acc.currency === 'VES' && exchangeRate > 0 && (
-                    <p className="text-[10px] text-on-surface-variant font-numeric">
-                      ≈ {formatCurrency(balance / exchangeRate, 'USD')}
-                    </p>
-                  )}
+                  {(() => {
+                    const refCurrency: Currency = acc.currency === 'VES' ? 'USD' : 'VES'
+                    const refMinor = convertMinor(balance, acc.currency, refCurrency, fx)
+                    return (
+                      <p className="text-[10px] text-on-surface-variant font-numeric">
+                        ≈ {formatMinor(refMinor, refCurrency)}
+                      </p>
+                    )
+                  })()}
                 </div>
               </motion.div>
             )
