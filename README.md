@@ -50,6 +50,17 @@ src/
 
 ---
 
+## Alcance del piloto
+
+| Estado | Qué puede esperar el usuario |
+|---|---|
+| Disponible en el código | Registro manual, cuentas, transferencias, movimientos, metas y exportación CSV/JSON. La conciliación en un teléfono físico sigue pendiente de evidencia. |
+| Planificado para validar | Integridad al editar y revertir, restauración local completa, captura sin ayuda, evaluación de OCR y beta Android. |
+| Condicionado a evidencia | Importador CSV, cobro de Plus y respaldo cifrado. |
+| Congelado | Reglas y conciliación automáticas, bandeja inteligente, sincronización multidispositivo, informes avanzados y ampliación nativa. |
+
+Las fechas y los criterios de salida están en el [plan de validación](docs/VALIDATION_PLAN.md).
+
 ## 🚀 Cómo Ejecutar en Local
 
 ```bash

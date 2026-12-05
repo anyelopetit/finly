@@ -19,3 +19,20 @@
   - *Financial Features Declaration* y *Data Safety* alineados al comportamiento real del binario.
   - Declaración explícita no custodial en ficha y en `LegalPrivacyModal.tsx`.
 - **Nota:** La aprobación en tiendas depende de revisión externa de Apple/Google; el objetivo contractual del equipo es cumplir al 100% las guías vigentes antes de enviar.
+
+## Cierre de un issue y salida del piloto
+
+Marcar los puntos aplicables y justificar cada «no aplica». En investigación, adjuntar protocolo, muestra, observaciones anonimizadas y decisión. La fecha objetivo de un milestone por sí sola no acredita su salida.
+
+- [ ] Cumple los contratos financieros canónicos.
+- [ ] Las pruebas unitarias y de integración pasan.
+- [ ] Las regresiones cubren las operaciones afectadas.
+- [ ] Se verificaron edición, eliminación y reversión.
+- [ ] El estado persiste tras cerrar y volver a abrir la aplicación.
+- [ ] Se comprobó la estabilidad de saldos e informes históricos.
+- [ ] La migración conserva el libro y permite recuperarlo ante un fallo.
+- [ ] Se verificó el flujo en teléfono físico cuando corresponde.
+- [ ] El issue tiene evidencia reproducible con versión, pasos y resultados.
+- [ ] Se evaluó el criterio funcional o la hipótesis y se registró la decisión.
+
+El issue #1 habilita el runner y CI. Hasta disponer del script test, el primer gate técnico sigue pendiente.

@@ -18,3 +18,7 @@
 - **Conversión única:** Toda conversión entre monedas pasa por `src/lib/fx.ts`.
 - **Local-first:** El libro vive en `useDataStore` (`src/store/dataStore.ts`); nunca bloquear el registro por red.
 - **Idioma UI:** Todo texto visible para el usuario está en español.
+
+## Alcance de producto
+
+Consulta [el plan activo](docs/VALIDATION_PLAN.md) antes de ampliar un issue. Registra la evidencia que justifica el cambio o la autorización expresa del fundador. Ningún P3 entra en desarrollo mientras haya un bloqueante P0 abierto.
