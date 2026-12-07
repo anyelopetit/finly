@@ -3,9 +3,10 @@
 ---
 
 ## 1. Local-first y Migraciones Seguras
-- El libro vive en el dispositivo (`finly-data` en Zustand persistido).
-- Antes de ejecutar cualquier migración (`v4 → v5`), se guarda un snapshot íntegro en `finly-real-data-backup`.
-- Si la migración falla, **nunca** se limpia `localStorage`; se entra en modo recuperación exponiendo el JSON crudo descargable.
+- IndexedDB con Dexie es el libro persistente. Zustand sirve al estado de UI o proyecciones; localStorage solo se lee para recuperar el libro legado de finly-data. No realizar escrituras paralelas en dos libros.
+- Versionar el esquema. En la migración del legado, conservar copia recuperable del origen, escribir de forma atómica en IndexedDB y comprobar recuentos, IDs, vínculos, saldos y tasas históricas antes de marcar la transferencia completa. Reintentar no duplica; si falla, mantener el legado y permitir descargar el JSON de recuperación.
+- La persistencia del navegador es una petición, no garantía ni respaldo. La instalación en iOS puede usar almacenamiento separado. Orientar al usuario para exportar antes de borrar datos o cambiar de contexto.
+- **Respaldo gratuito:** exportar JSON versionado, restaurarlo sin conexión ni cuenta, advertir que contiene datos sensibles, validar y mostrar una vista previa; si hay un libro previo, pedir confirmación y hacer una copia antes de reemplazarlo en una sola transacción. CSV no es formato de restauración. Un fallo no destruye el libro anterior. Ver #1 y #2.
 - En `v5+`, `nature` y `settlement_status` son **obligatorios** en todo `Transaction` persistido (opcionales solo en el DTO de entrada legacy).
 
 ## 2. Respaldo vs. Sincronización (Concurrencia Optimista)
