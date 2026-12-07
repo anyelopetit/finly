@@ -36,3 +36,12 @@ Marcar los puntos aplicables y justificar cada «no aplica». En investigación,
 - [ ] Se evaluó el criterio funcional o la hipótesis y se registró la decisión.
 
 El issue #1 habilita el runner y CI. Hasta disponer del script test, el primer gate técnico sigue pendiente.
+
+
+## 3. Gates por etapa
+
+- **Piloto local (#1–#3):** CI con test, build, lint, revisión de dependencias y escaneo de secretos. IndexedDB/Dexie es la fuente de verdad. App shell offline tras primera carga exitosa. Registro gratuito sin cuenta ni backend privado; tasa pública compartida/cacheada o manual, sin modificar históricos.
+- **Recuperación (#2):** instalación y persistencia solicitada no sustituyen un JSON gratuito verificado en un entorno limpio. Migración/importación interrumpida no sobrescribe el único libro válido. Comprobar saldos, vínculos, tasas e idempotencia.
+- **Dispositivo y accesibilidad (#3, #11):** medir arranque por separado del registro; registrar espacio usado con muestras y medir en dispositivos físicos. Probar teclado, foco, lector de pantalla y texto ampliado. Los 300 ms y el tamaño por registro son hipótesis.
+- **Remoto (#10, #12–#15):** no activar respaldo, OCR remoto ni cobros públicos sin aislamiento por cuenta, manejo de sesión y evidencia de privacidad. Según la función, demostrar restauración cifrada, borrado, cuota sin retención o compra/restauración/revocación idempotentes. Perder Plus no impide leer, editar ni exportar el libro local.
+- **Privacidad y errores (#15):** los textos reflejan funciones habilitadas. Probar alertas sin datos financieros ni credenciales. Adjuntar evidencia por versión y definir cómo pausar funciones remotas sin afectar el modo local.
