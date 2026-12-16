@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 
-export function useDialogFocus<T extends HTMLElement = HTMLFormElement>(onClose: () => void) {
+export function useDialogFocus<T extends HTMLElement = HTMLFormElement>(onClose: () => void, enabled = true) {
   const form = useRef<T>(null)
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
+    if (!enabled) return
     const previous = document.activeElement as HTMLElement | null
     const element = form.current
     const controls = () => Array.from(element?.querySelectorAll<HTMLElement>(
@@ -33,6 +34,6 @@ export function useDialogFocus<T extends HTMLElement = HTMLFormElement>(onClose:
       document.removeEventListener('keydown', handleKey, true)
       previous?.focus({ preventScroll: true })
     }
-  }, [])
+  }, [enabled])
   return form
 }

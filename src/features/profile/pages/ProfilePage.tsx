@@ -15,7 +15,8 @@ import { PilotConsent } from '../components/PilotConsent'
 import { DemoDataSection } from '../components/DemoDataSection'
 import { LegalPrivacyModal } from '../components/LegalPrivacyModal'
 import type { Profile } from '@/types'
-import { Crown } from 'lucide-react'
+import { Crown, ChevronDown } from 'lucide-react'
+import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
 
 const countLabel = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`
 
@@ -45,6 +46,7 @@ export default function ProfilePage() {
   const [previousBackup, setPreviousBackup] = useState<unknown>(null)
   const [legalModalOpen, setLegalModalOpen] = useState(false)
   const [legalTab, setLegalTab] = useState<'privacy' | 'terms' | 'disclaimer'>('privacy')
+  const [confirmClear, setConfirmClear] = useState(false)
 
   useEffect(() => {
     void readPreviousWorkspaceBackup().then(setPreviousBackup).catch(() => {})
@@ -55,9 +57,9 @@ export default function ProfilePage() {
     setLegalModalOpen(true)
   }
 
-  const handleSave = (updates: Partial<Profile>, newRate: number) => {
-    updateProfile(updates)
-    if (newRate > 0) {
+  const handleSave = (updates: Partial<Profile>, newRate?: number) => {
+    if (Object.keys(updates).length) updateProfile(updates)
+    if (newRate != null && newRate > 0) {
       setManualRate(newRate)
     }
     setSavedNotice(true)
@@ -69,13 +71,7 @@ export default function ProfilePage() {
   }
 
   const handleClearAll = () => {
-    if (
-      window.confirm(
-        'Esto borrará tus cuentas, movimientos, metas y deudas guardados en este navegador. No se puede deshacer.'
-      )
-    ) {
-      clearAllData()
-    }
+    setConfirmClear(true)
   }
 
   return (
@@ -104,34 +100,6 @@ export default function ProfilePage() {
 
       {/* Preferences Section */}
       <PreferencesSection />
-      <DiagnosticsSection />
-      <PilotConsent />
-
-      {/* Plan */}
-      <div className="flex items-center justify-between gap-3 rounded-3xl border border-outline-variant/30 bg-surface-container p-5">
-        <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-full bg-primary-fixed/40 text-primary">
-            <Crown className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-title-medium font-bold text-on-surface">
-              {plan === 'plus' ? 'Finly Plus' : 'Plan gratis'}
-            </h2>
-            <p className="text-body-sm text-on-surface-variant">
-              {plan === 'plus'
-                ? 'USDT y cuentas ilimitadas activos en este dispositivo.'
-                : 'Lo esencial es gratis. Plus agrega USDT y cuentas ilimitadas.'}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => openPlusSheet()}
-          className="shrink-0 rounded-full bg-primary px-3.5 py-2 text-label-sm font-bold text-white transition-transform active:scale-95"
-        >
-          {plan === 'plus' ? 'Ver plan' : 'Activar Plus'}
-        </button>
-      </div>
 
       {/* Data export — free, local, no account */}
       <div className="bg-surface-container rounded-3xl p-5 border border-outline-variant/30 space-y-3">
@@ -239,6 +207,37 @@ export default function ProfilePage() {
         {importNotice && <p role="status" className="text-body-sm text-on-surface">{importNotice}</p>}
       </div>
 
+      {/* Plan */}
+      <div className="flex items-center justify-between gap-3 rounded-3xl border border-outline-variant/30 bg-surface-container p-5">
+        <div className="flex items-center gap-3">
+          <div className="grid h-10 w-10 place-items-center rounded-full bg-primary-fixed/40 text-primary">
+            <Crown className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-title-medium font-bold text-on-surface">
+              {plan === 'plus' ? 'Finly Plus' : 'Plan gratis'}
+            </h2>
+            <p className="text-body-sm text-on-surface-variant">
+              {plan === 'plus'
+                ? 'USDT y cuentas ilimitadas activos en este dispositivo.'
+                : 'Lo esencial es gratis. Plus agrega USDT y cuentas ilimitadas.'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => openPlusSheet()}
+          className="shrink-0 rounded-full bg-primary px-3.5 py-2 text-label-sm font-bold text-white transition-transform active:scale-95"
+        >
+          {plan === 'plus' ? 'Ver plan' : 'Activar Plus'}
+        </button>
+      </div>
+
+      <details className="group rounded-3xl bg-surface-container-lowest p-5 shadow-sm">
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between text-headline-sm font-bold text-on-surface">Diagnóstico y participación <ChevronDown aria-hidden="true" className="h-4 w-4 group-open:rotate-180" /></summary>
+        <div className="space-y-3 pt-2"><DiagnosticsSection /><PilotConsent /></div>
+      </details>
+
       {/* Legal & Compliance Section */}
       <div className="bg-surface-container rounded-3xl p-5 border border-outline-variant/30 space-y-3">
         <div className="flex items-center gap-2">
@@ -298,11 +297,10 @@ export default function ProfilePage() {
       </div>
 
       {/* Development / Demo Data Management */}
-      <DemoDataSection
-        isDemoMode={isDemoMode}
-        onToggleDemo={handleToggleDemo}
-        onClearAll={handleClearAll}
-      />
+      <details className="group rounded-3xl bg-surface-container-lowest p-5 shadow-sm">
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between text-headline-sm font-bold text-on-surface">Datos de prueba y recuperación <ChevronDown aria-hidden="true" className="h-4 w-4 group-open:rotate-180" /></summary>
+        <DemoDataSection isDemoMode={isDemoMode} onToggleDemo={handleToggleDemo} onClearAll={handleClearAll} />
+      </details>
 
       {/* Footer Info */}
       <div className="text-center text-body-sm text-on-surface-variant py-4 space-y-1">
@@ -316,6 +314,10 @@ export default function ProfilePage() {
         onClose={() => setLegalModalOpen(false)}
         initialTab={legalTab}
       />
+      {confirmClear && <ConfirmActionDialog title="Borrar datos locales"
+        description="Se borrarán las cuentas, movimientos, metas y deudas de este dispositivo. Descarga un respaldo antes de continuar."
+        confirmLabel="Borrar datos" onClose={() => setConfirmClear(false)}
+        onConfirm={async () => { clearAllData() }} />}
     </div>
   )
 }
