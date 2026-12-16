@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
 import { Button } from '@/components/ui/Button'
 import { Database, RotateCcw, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -14,6 +16,7 @@ export function DemoDataSection({
   onToggleDemo,
   onClearAll,
 }: DemoDataSectionProps) {
+  const [confirmRestore, setConfirmRestore] = useState(false)
   const recoveryKeys = Object.keys(window.localStorage).filter((key) => key.startsWith('finly-storage-recovery-'))
 
   return (
@@ -103,16 +106,7 @@ export function DemoDataSection({
         <Button
           variant="outline"
           fullWidth
-          onClick={async () => {
-            if (
-              window.confirm(
-                'Restaurar la copia anterior a la última actualización. Se reemplazarán los datos actuales.'
-              ) &&
-              await restoreMigrationBackup()
-            ) {
-              window.location.reload()
-            }
-          }}
+          onClick={() => setConfirmRestore(true)}
         >
           <RotateCcw className="w-4.5 h-4.5 mr-1" />
           Restaurar copia previa a la actualización
@@ -128,6 +122,13 @@ export function DemoDataSection({
         <Trash2 className="w-4.5 h-4.5 mr-1" />
         Borrar datos locales y empezar de cero
       </Button>
+      {confirmRestore && <ConfirmActionDialog title="Restaurar copia anterior"
+        description="Se reemplazarán los datos actuales por la copia previa a la actualización. Exporta tu libro actual antes de continuar."
+        confirmLabel="Restaurar copia" onClose={() => setConfirmRestore(false)}
+        onConfirm={async () => {
+          if (!await restoreMigrationBackup()) throw new Error('No se pudo restaurar la copia.')
+          window.location.reload()
+        }} />}
     </div>
   )
 }

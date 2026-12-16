@@ -10,7 +10,9 @@ import {
   Lock,
 } from 'lucide-react'
 import { useDataStore } from '@/store'
-import { useCurrencyStore, useUIStore, useIsPlus, FREE_ACCOUNT_LIMIT } from '@/store'
+import { useCurrencyStore, useUIStore, useIsPlus, usePrivacyStore, FREE_ACCOUNT_LIMIT } from '@/store'
+import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
+import { useDialogFocus } from '@/components/common/useDialogFocus'
 import { ACCOUNT_CURRENCIES, formatMinor } from '@/lib/currency'
 import { convertMinor } from '@/lib/fx'
 import {
@@ -38,6 +40,9 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
   )
   const openPlusSheet = useUIStore((state) => state.openPlusSheet)
   const isPlus = useIsPlus()
+  const isHidden = usePrivacyStore((state) => state.isHidden)
+  const [deactivating, setDeactivating] = useState<Account | null>(null)
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose, isOpen && !deactivating)
 
   const [isCreating, setIsCreating] = useState(false)
   const [currency, setCurrency] = useState<Currency>('USD')
@@ -159,6 +164,10 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
           />
 
           <motion.div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mis cuentas"
             initial={{ opacity: 0, scale: 0.95, y: 15 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -247,14 +256,14 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                         <div className="flex items-center gap-3 text-right">
                           <div>
                             <p className="text-body-md font-bold text-on-surface font-numeric">
-                              {formatMinor(bal, acc.currency)}
+                              {isHidden ? '••••••' : formatMinor(bal, acc.currency)}
                             </p>
                             {(() => {
                               const refCurrency: Currency = acc.currency === 'VES' ? 'USD' : 'VES'
                               const refMinor = convertMinor(bal, acc.currency, refCurrency, fx)
                               return (
                                 <p className="text-[11px] text-on-surface-variant font-numeric">
-                                  ≈ {formatMinor(refMinor, refCurrency)}
+                                  {isHidden ? '••••••' : `≈ ${formatMinor(refMinor, refCurrency)}`}
                                 </p>
                               )
                             })()}
@@ -265,13 +274,10 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
-                                if (confirm(`¿Desactivar la cuenta ${acc.name}?`)) {
-                                  try { deleteAccount(acc.id) }
-                                  catch (cause) { window.alert(cause instanceof Error ? cause.message : 'No se pudo desactivar la cuenta') }
-                                }
+                                setDeactivating(acc)
                               }}
-                              className="opacity-0 group-hover:opacity-100 p-1.5 text-on-surface-variant hover:text-error hover:bg-error-container/40 rounded-lg transition-all"
-                              title="Desactivar cuenta"
+                              className="min-h-11 min-w-11 p-2 text-on-surface-variant hover:text-error hover:bg-error-container/40 rounded-lg transition-all"
+                              aria-label={`Desactivar ${acc.name}`}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -498,6 +504,10 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
               </button>
             </div>
           </motion.div>
+          {deactivating && <ConfirmActionDialog title="Desactivar cuenta"
+            description={`Se intentará desactivar ${deactivating.name}. Si tiene movimientos vinculados, Finly conservará la cuenta.`}
+            confirmLabel="Desactivar cuenta" onClose={() => setDeactivating(null)}
+            onConfirm={async () => { deleteAccount(deactivating.id) }} />}
         </div>
       )}
     </AnimatePresence>
