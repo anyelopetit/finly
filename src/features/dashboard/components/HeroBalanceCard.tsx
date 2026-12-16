@@ -4,7 +4,7 @@ import { usePrivacyStore } from '@/store'
 import { formatCurrency } from '@/lib/calculations'
 import { convertMinor, type FxSnapshot } from '@/lib/fx'
 import { CURRENCIES, formatMinor } from '@/lib/currency'
-import type { Account, Currency } from '@/types'
+import type { Account, AccountBalanceBreakdown, Currency } from '@/types'
 import { Eye, EyeOff, ArrowLeftRight, ChevronDown, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -23,6 +23,7 @@ interface HeroBalanceCardProps {
   fx: FxSnapshot
   accounts: Account[]
   accountBalances: Record<string, number>
+  accountPositions: Record<string, AccountBalanceBreakdown>
   activeAccount: Account | null
   unconfigured?: boolean
   hasMovements?: boolean
@@ -45,6 +46,7 @@ export function HeroBalanceCard({
   fx,
   accounts,
   accountBalances,
+  accountPositions,
   activeAccount,
   unconfigured = false,
   hasMovements = true,
@@ -78,6 +80,16 @@ export function HeroBalanceCard({
       return { currency: code, percentage, nativeAmount, equivalentAmount }
     })
     .filter((seg) => seg.nativeAmount !== 0 || seg.percentage > 0)
+
+  const pending = accounts.filter((a) => !activeAccount || a.id === activeAccount.id).reduce((total, account) => {
+    const position = accountPositions[account.id]
+    if (!position) return total
+    return {
+      out: total.out + convertMinor(position.pendingOutflow, account.currency, currency, fx),
+      incoming: total.incoming + convertMinor(position.pendingInflow, account.currency, currency, fx),
+    }
+  }, { out: 0, incoming: 0 })
+  const hasPending = pending.out > 0 || pending.incoming > 0
 
   const activeAccountNative = activeAccount ? accountBalances[activeAccount.id] ?? 0 : 0
   const activeAccountDisplay = activeAccount
@@ -135,6 +147,7 @@ export function HeroBalanceCard({
 
       {/* Main Balance + Currency Selector */}
       <div className="relative z-20 my-3">
+        {hasPending && <p className="text-label-sm text-surface-container-high">Disponible</p>}
         <div className="flex items-baseline gap-2 flex-wrap">
           <span className="text-display tracking-tight text-white font-bold tabular-nums">
             {unconfigured ? '—' : isHidden ? '••••••' : formatCurrency(balance, currency)}
@@ -189,6 +202,10 @@ export function HeroBalanceCard({
           </div>
         </div>
 
+        {hasPending && <div className="mt-2 space-y-1 text-label-sm text-surface-container-high">
+          {pending.out > 0 && <p>{isHidden ? '••••••' : formatMinor(pending.out, currency)} retenidos</p>}
+          {pending.incoming > 0 && <p>{isHidden ? '••••••' : formatMinor(pending.incoming, currency)} por acreditar</p>}
+        </div>}
         {unconfigured ? (
           <div className="mt-2 flex items-center justify-between gap-2">
             <p className="text-label-sm text-surface-container-high">

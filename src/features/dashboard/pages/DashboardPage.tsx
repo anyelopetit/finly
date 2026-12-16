@@ -47,6 +47,7 @@ export default function DashboardPage() {
     currentFinancials,
     prevFinancials,
     accountBalances,
+    accountPositions,
     changePercent,
     insights,
     topGoals,
@@ -273,6 +274,7 @@ export default function DashboardPage() {
         fx={fx}
         accounts={accounts}
         accountBalances={accountBalances}
+        accountPositions={accountPositions}
         activeAccount={activeAccount}
         unconfigured={accounts.length === 0}
         hasMovements={hasTransactions}

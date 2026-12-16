@@ -1,10 +1,11 @@
-import type { Account, CreateTransferInput, LinkTransferOptions, Transaction, Transfer } from '@/types'
+import type { Account, CreateTransferInput, LinkTransferOptions, Transaction, Transfer, TransferTransitState } from '@/types'
 import { convertMinor, DEFAULT_FX, type FxSnapshot } from '@/lib/fx'
 import { toMinor } from '@/lib/money'
 
 const newId = () => `tr-${crypto.randomUUID()}`
 
 export function buildTransfer(input: CreateTransferInput, accounts: Account[], userId: string, fallback: FxSnapshot) {
+  if (input.transit_state && input.transit_state !== 'initiated') throw new Error('Estado inicial de transferencia inválido')
   const from = accounts.find((a) => a.id === input.from_account_id)
   const to = accounts.find((a) => a.id === input.to_account_id)
   if (!from || !to || from.id === to.id) throw new Error('Elige dos cuentas distintas y válidas')
@@ -20,7 +21,7 @@ export function buildTransfer(input: CreateTransferInput, accounts: Account[], u
   const now = new Date().toISOString()
   const id = input.request_id ?? newId()
   const transfer: Transfer = {
-    id, user_id: userId, from_account_id: from.id, to_account_id: to.id,
+    id, user_id: userId, transit_state: input.transit_state ?? 'completed', from_account_id: from.id, to_account_id: to.id,
     amount_out: capital, currency_out: from.currency, amount_in: received, currency_in: to.currency,
     fee_amount: fee, fx_spread_minor: gross - capital - fee,
     exchange_rate: fx.usd, market_rate: fx.usdt, eur_rate: fx.eur,
@@ -29,7 +30,7 @@ export function buildTransfer(input: CreateTransferInput, accounts: Account[], u
     note: input.note?.trim() || null, date: input.date, created_at: now, updated_at: now,
   }
   const base = {
-    user_id: userId, nature: 'internal_transfer' as const, settlement_status: 'settled' as const,
+    user_id: userId, nature: 'internal_transfer' as const, settlement_status: input.transit_state === 'initiated' ? 'cancelled' as const : 'settled' as const,
     category_id: 'transfer', date: input.date, exchange_rate: fx.usd, market_rate: fx.usdt, eur_rate: fx.eur,
     exchange_rate_source: transfer.exchange_rate_source, exchange_rate_date: transfer.exchange_rate_date,
     transfer_id: id, created_at: now, updated_at: now,
@@ -84,4 +85,29 @@ export function unlinkTransferRecords(transfer: Transfer, legs: Transaction[]): 
     { ...out, nature: 'consumption', category_id: 'uncategorized', transfer_id: null, transfer_direction: null, transfer_fee_minor: undefined },
     { ...incoming, nature: 'earnings', category_id: 'uncategorized', transfer_id: null, transfer_direction: null, transfer_fee_minor: undefined },
   ]
+}
+
+/** Apply both legs together. Legacy transfers are considered completed. */
+export function transitionTransfer(transfer: Transfer, legs: Transaction[], next: TransferTransitState) {
+  const current = transfer.transit_state ?? 'completed'
+  const out = legs.find((t) => t.transfer_direction === 'out' && t.transfer_id === transfer.id)
+  const incoming = legs.find((t) => t.transfer_direction === 'in' && t.transfer_id === transfer.id)
+  if (!out || !incoming || legs.length !== 2) throw new Error('La transferencia está incompleta')
+  if (current === next) return { transfer, legs }
+  if (!(current === 'initiated' && next === 'debited_in_transit') &&
+    !(current === 'debited_in_transit' && (next === 'completed' || next === 'failed_reverted'))) {
+    throw new Error('La transición de transferencia no está permitida')
+  }
+  const now = new Date().toISOString()
+  const updated: Transfer = { ...transfer, transit_state: next, updated_at: now }
+  return { transfer: updated, legs: [
+    { ...out, settlement_status: next === 'failed_reverted' ? 'cancelled' as const : 'settled' as const, updated_at: now },
+    { ...incoming, settlement_status: next === 'failed_reverted' ? 'cancelled' as const : next === 'completed' ? 'settled' as const : 'pending' as const, updated_at: now },
+  ] }
+}
+
+export function transferSettlementStatuses(state: TransferTransitState) {
+  if (state === 'initiated' || state === 'failed_reverted') return ['cancelled', 'cancelled'] as const
+  if (state === 'debited_in_transit') return ['settled', 'pending'] as const
+  return ['settled', 'settled'] as const
 }

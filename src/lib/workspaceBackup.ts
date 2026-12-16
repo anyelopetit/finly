@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { WorkspaceData } from '@/lib/emptyData'
 import { normalizeTransaction } from '@/lib/transactionNature'
+import { transferSettlementStatuses } from '@/lib/transfers'
 
 const id = z.string().min(1)
 const minor = z.number().int().safe()
@@ -29,6 +30,7 @@ const backupSchema = z.object({
   transactions: z.array(transactionSchema),
   transfers: z.array(entry.extend({ from_account_id: id, to_account_id: id, amount_out: minor.nonnegative(),
     amount_in: minor.nonnegative(), fee_amount: minor.nonnegative(), currency_out: currency, currency_in: currency,
+    transit_state: z.enum(['initiated', 'debited_in_transit', 'completed', 'failed_reverted']).optional(),
     fx_spread_minor: minor.optional(), original_transactions: z.tuple([transactionSchema, transactionSchema]).optional(),
     eur_rate: z.number().positive().optional(),
   })),
@@ -66,6 +68,12 @@ export function parseWorkspaceBackup(raw: string): WorkspaceData {
       !legs.some((t) => t.account_id === transfer.to_account_id && t.transfer_direction === 'in')) throw new Error('Hay transferencias incompletas')
     const out = legs.find((t) => t.transfer_direction === 'out')!
     const incoming = legs.find((t) => t.transfer_direction === 'in')!
+    const [outStatus, inStatus] = transferSettlementStatuses(transfer.transit_state ?? 'completed')
+    if ((out.settlement_status ?? 'settled') !== outStatus || (incoming.settlement_status ?? 'settled') !== inStatus ||
+      out.type !== 'expense' || incoming.type !== 'income' ||
+      (out.nature && out.nature !== 'internal_transfer') || (incoming.nature && incoming.nature !== 'internal_transfer')) {
+      throw new Error('El estado de la transferencia y sus movimientos no coincide')
+    }
     if (out.amount !== transfer.amount_out + (transfer.fx_spread_minor ?? 0) + transfer.fee_amount ||
       incoming.amount !== transfer.amount_in || out.currency !== transfer.currency_out || incoming.currency !== transfer.currency_in ||
       (incoming.transfer_fee_minor ?? 0) !== 0 ||

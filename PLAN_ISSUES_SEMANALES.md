@@ -39,3 +39,13 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Escritura atómica con revisión, confirmación de excesos, sin vínculos huérfanos ni sugerencias automáticas. |
 | Responsabilidad | Un responsable de dominio, persistencia, interfaz y pruebas. |
 | Prueba | Casos de meses, monedas, estados y reversión; fallos de escritura, concurrencia, CI y Chrome offline en dos tamaños. |
+
+## Issue #7 · Contrato de entrega
+
+| Punto | Acuerdo |
+|---|---|
+| Resultado | Registrar pendientes, liquidar o liberar y mostrar disponible, retenciones y entradas por acreditar. |
+| Entradas | Saldos por cuenta, estados de liquidación, transferencias y libro IndexedDB. |
+| Restricciones | Sin nuevos tipos de movimiento; tránsito en dominio, cambios atómicos y privacidad en pantalla. |
+| Responsabilidad | Un responsable de dominio, persistencia, interfaz y pruebas. |
+| Prueba | Fixtures 1000/100/200 y 500/25, tránsito y reversión, conflictos, CI y Chrome offline en dos tamaños. |

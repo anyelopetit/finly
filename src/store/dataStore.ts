@@ -14,15 +14,16 @@ import type {
   Profile,
   Transaction,
   Transfer,
+  TransferTransitState,
   ExchangeRateRecord,
   LinkTransferOptions,
 } from '@/types'
 import { useCurrencyStore } from '@/store'
 import { toMinor } from '@/lib/money'
-import { convertMinor, normalizeRate } from '@/lib/fx'
+import { convertMinor, fxForTransaction, normalizeRate } from '@/lib/fx'
 import { defaultNature, normalizeTransaction, validateTransactionChange } from '@/lib/transactionNature'
 import { commitStoredWorkspace, replaceStoredWorkspace, setWorkspaceSnapshotReader, skipNextWorkspaceWrite, workspaceStorage } from '@/store/workspaceStorage'
-import { buildTransfer, linkTransfer, unlinkTransferRecords } from '@/lib/transfers'
+import { buildTransfer, linkTransfer, unlinkTransferRecords, transitionTransfer } from '@/lib/transfers'
 import { buildRefund, expenseNetBreakdown, isRefundableExpense, resolveRefunds, validateRefundAmount, type RefundInput, type RefundResolution } from '@/lib/refunds'
 import {
   DEMO_ACCOUNTS,
@@ -82,6 +83,10 @@ interface DataState {
 
   // Transaction Actions
   addTransaction: (input: CreateTransactionInput) => Transaction
+  addPendingTransaction: (input: CreateTransactionInput, requestId: string) => Promise<Transaction>
+  settleTransaction: (id: string, amount?: number, confirmExcess?: boolean) => Promise<void>
+  releaseTransaction: (id: string) => Promise<void>
+  transitionTransfer: (id: string, next: TransferTransitState) => Promise<void>
   deleteTransaction: (id: string) => void | Promise<void>
   updateTransaction: (id: string, updates: Partial<Transaction>, confirmExcess?: boolean) => Promise<void>
   addRefund: (input: RefundInput) => Promise<Transaction>
@@ -111,6 +116,65 @@ interface DataState {
   setDemoMode: (enabled: boolean) => void
   resetToDemoData: () => void
   clearAllData: () => void
+}
+
+function buildTransaction(input: CreateTransactionInput, state: DataState, requestId?: string): Transaction {
+  if (input.nature === 'refund') throw new Error('Usa el registro de reembolsos vinculados')
+  const categories = state.categories
+  const category = categories.find((c) => c.id === input.category_id)
+  const nowIso = new Date().toISOString()
+  const currencyState = useCurrencyStore.getState()
+  const fx = {
+    usd: normalizeRate(currencyState.exchangeRate) || 1,
+    usdt: normalizeRate(currencyState.usdtRate) || 1,
+  }
+
+  const appliedRate = normalizeRate(input.exchange_rate) || fx.usd
+  const appliedMarketRate = normalizeRate(input.market_rate) || fx.usdt
+  const appliedSource = input.exchange_rate_source || currencyState.source || 'BCV'
+  const appliedDate =
+    input.exchange_rate_date || currencyState.effectiveDate || nowIso.split('T')[0]
+
+  const amountMinor = Math.round(Number(input.amount))
+
+  const otherCurrency = input.currency === 'USD' ? 'VES' : 'USD'
+  const equivalentAmount =
+    input.equivalent_amount ??
+    convertMinor(amountMinor, input.currency, otherCurrency, {
+      usd: appliedRate,
+      usdt: appliedMarketRate,
+    })
+
+  const newTx: Transaction = {
+    id: requestId ?? `tx-${crypto.randomUUID()}`,
+    user_id: state.profile.id,
+    type: input.type,
+    nature: input.nature ?? defaultNature(input.type),
+    settlement_status: input.settlement_status ?? 'settled',
+    linked_transaction_id: input.linked_transaction_id,
+    obligation_id: input.obligation_id,
+    budget_pool: input.budget_pool,
+    amount: amountMinor,
+    currency: input.currency,
+    account_id: input.account_id || null,
+    subcategory: input.subcategory || null,
+    tags: input.tags || [],
+    category_id: input.category_id,
+    category: category,
+    description: input.description || category?.name || 'Movimiento',
+    date: input.date,
+    exchange_rate: appliedRate,
+    market_rate: appliedMarketRate,
+    eur_rate: input.eur_rate ?? currencyState.eurRate,
+    exchange_rate_source: appliedSource,
+    exchange_rate_date: appliedDate,
+    equivalent_amount: equivalentAmount,
+    created_at: nowIso,
+    updated_at: nowIso,
+  }
+
+  validateTransactionChange(newTx, state.transactions)
+  return newTx
 }
 
 const demoWorkspace = (): WorkspaceData => ({
@@ -158,6 +222,7 @@ function changeFinancialRecords<T>(change: (state: DataState) => {
   const operation = financialChanges.then(async () => {
     const state = useDataStore.getState()
     const { patch, result } = change(state)
+    if (patch.transactions === state.transactions && patch.transfers === state.transfers) return result
     const apply = () => {
       const current = useDataStore.getState()
       skipNextWorkspaceWrite()
@@ -322,67 +387,59 @@ export const useDataStore = create<DataState>()(
       },
 
       addTransaction: (input) => {
-        if (input.nature === 'refund') throw new Error('Usa el registro de reembolsos vinculados')
-        const categories = get().categories
-        const category = categories.find((c) => c.id === input.category_id)
-        const nowIso = new Date().toISOString()
-        const currencyState = useCurrencyStore.getState()
-        const fx = {
-          usd: normalizeRate(currencyState.exchangeRate) || 1,
-          usdt: normalizeRate(currencyState.usdtRate) || 1,
-        }
-
-        const appliedRate = normalizeRate(input.exchange_rate) || fx.usd
-        const appliedMarketRate = normalizeRate(input.market_rate) || fx.usdt
-        const appliedSource = input.exchange_rate_source || currencyState.source || 'BCV'
-        const appliedDate =
-          input.exchange_rate_date || currencyState.effectiveDate || nowIso.split('T')[0]
-
-        const amountMinor = Math.round(Number(input.amount))
-
-        const otherCurrency = input.currency === 'USD' ? 'VES' : 'USD'
-        const equivalentAmount =
-          input.equivalent_amount ??
-          convertMinor(amountMinor, input.currency, otherCurrency, {
-            usd: appliedRate,
-            usdt: appliedMarketRate,
-          })
-
-        const newTx: Transaction = {
-          id: `tx-${Date.now()}`,
-          user_id: get().profile.id,
-          type: input.type,
-          nature: input.nature ?? defaultNature(input.type),
-          settlement_status: input.settlement_status ?? 'settled',
-          linked_transaction_id: input.linked_transaction_id,
-          obligation_id: input.obligation_id,
-          budget_pool: input.budget_pool,
-          amount: amountMinor,
-          currency: input.currency,
-          account_id: input.account_id || null,
-          subcategory: input.subcategory || null,
-          tags: input.tags || [],
-          category_id: input.category_id,
-          category: category,
-          description: input.description || category?.name || 'Movimiento',
-          date: input.date,
-          exchange_rate: appliedRate,
-          market_rate: appliedMarketRate,
-          eur_rate: input.eur_rate ?? currencyState.eurRate,
-          exchange_rate_source: appliedSource,
-          exchange_rate_date: appliedDate,
-          equivalent_amount: equivalentAmount,
-          created_at: nowIso,
-          updated_at: nowIso,
-        }
-
-        validateTransactionChange(newTx, get().transactions)
-        set((state) => ({
-          transactions: [newTx, ...state.transactions],
-        }))
-
-        return newTx
+        if (input.settlement_status === 'pending') throw new Error('Usa el registro atómico de pendientes')
+        const transaction = buildTransaction(input, get())
+        set((state) => ({ transactions: [transaction, ...state.transactions] }))
+        return transaction
       },
+
+      addPendingTransaction: (input, requestId) => changeFinancialRecords((state) => {
+        if (!state.accounts.some((a) => a.id === input.account_id)) throw new Error('Selecciona una cuenta válida')
+        if (input.nature === 'internal_transfer' || input.nature === 'refund') throw new Error('Usa la operación vinculada correspondiente')
+        const existing = state.transactions.find((t) => t.id === requestId)
+        if (existing && (existing.type !== input.type || existing.amount !== input.amount || existing.account_id !== input.account_id)) {
+          throw new Error('Identificador de operación duplicado')
+        }
+        if (existing) return { patch: { transfers: state.transfers, transactions: state.transactions }, result: existing }
+        const transaction = buildTransaction({ ...input, settlement_status: 'pending' }, state, requestId)
+        return { patch: { transfers: state.transfers, transactions: [transaction, ...state.transactions] }, result: transaction }
+      }),
+
+      settleTransaction: (id, amount, confirmExcess = false) => changeFinancialRecords((state) => {
+        const current = state.transactions.find((t) => t.id === id)
+        if (!current || current.transfer_id) throw new Error('El movimiento no existe o pertenece a una transferencia')
+        if (current.settlement_status === 'settled' && (amount === undefined || amount === current.amount)) {
+          return { patch: { transfers: state.transfers, transactions: state.transactions }, result: undefined }
+        }
+        if (current.settlement_status !== 'pending') throw new Error('Solo se pueden liquidar movimientos pendientes')
+        const finalAmount = amount ?? current.amount
+        const updated: Transaction = { ...current, amount: finalAmount, settlement_status: 'settled', updated_at: new Date().toISOString(),
+          equivalent_amount: convertMinor(finalAmount, current.currency, current.currency === 'USD' ? 'VES' : 'USD', fxForTransaction(current, transferFx())) }
+        validateTransactionChange(updated, state.transactions, current)
+        if (updated.nature === 'refund') validateRefundAmount(updated, state.transactions, transferFx(), confirmExcess)
+        return { patch: { transfers: state.transfers, transactions: state.transactions.map((t) => t.id === id ? updated : t) }, result: undefined }
+      }),
+
+      releaseTransaction: (id) => changeFinancialRecords((state) => {
+        const current = state.transactions.find((t) => t.id === id)
+        if (!current || current.transfer_id) throw new Error('El movimiento no existe o pertenece a una transferencia')
+        if (current.settlement_status === 'cancelled') return { patch: { transfers: state.transfers, transactions: state.transactions }, result: undefined }
+        if (current.settlement_status !== 'pending') throw new Error('Solo se pueden liberar movimientos pendientes')
+        const updated: Transaction = { ...current, settlement_status: 'cancelled', updated_at: new Date().toISOString() }
+        validateTransactionChange(updated, state.transactions, current)
+        return { patch: { transfers: state.transfers, transactions: state.transactions.map((t) => t.id === id ? updated : t) }, result: undefined }
+      }),
+
+      transitionTransfer: (id, next) => changeFinancialRecords((state) => {
+        const current = state.transfers.find((t) => t.id === id)
+        if (!current) throw new Error('La transferencia no existe')
+        const legs = state.transactions.filter((t) => t.transfer_id === id)
+        const changed = transitionTransfer(current, legs, next)
+        if (changed.transfer === current) return { patch: { transfers: state.transfers, transactions: state.transactions }, result: undefined }
+        const byId = new Map(changed.legs.map((t) => [t.id, t]))
+        return { patch: { transfers: state.transfers.map((t) => t.id === id ? changed.transfer : t),
+          transactions: state.transactions.map((t) => byId.get(t.id) ?? t) }, result: undefined }
+      }),
 
       deleteTransaction: (id) => {
         const target = get().transactions.find((t) => t.id === id)
@@ -466,6 +523,7 @@ export const useDataStore = create<DataState>()(
         const out = oldLegs.find((t) => t.transfer_direction === 'out')
         const incoming = oldLegs.find((t) => t.transfer_direction === 'in')
         if (!current || !out || !incoming || oldLegs.length !== 2) throw new Error('La transferencia está incompleta')
+        if ((current.transit_state ?? 'completed') !== 'completed' || input.transit_state) throw new Error('Completa o revierte el tránsito antes de editar')
         const built = buildTransfer(input, state.accounts, state.profile.id, transferFx())
         const updated: Transfer = { ...built.transfer, id, created_at: current.created_at,
           original_transactions: current.original_transactions }
@@ -481,6 +539,7 @@ export const useDataStore = create<DataState>()(
       unlinkTransfer: (id) => changeFinancialRecords((state) => {
         const transfer = state.transfers.find((t) => t.id === id)
         if (!transfer) throw new Error('La transferencia no existe')
+        if ((transfer.transit_state ?? 'completed') !== 'completed') throw new Error('Solo se pueden desvincular transferencias completadas')
         const restored = unlinkTransferRecords(transfer, state.transactions.filter((t) => t.transfer_id === id))
         const byId = new Map(restored.map((t) => [t.id, t]))
         return { patch: { transfers: state.transfers.filter((t) => t.id !== id),
@@ -488,7 +547,9 @@ export const useDataStore = create<DataState>()(
       }),
 
       deleteTransfer: (id) => changeFinancialRecords((state) => {
-        if (!state.transfers.some((t) => t.id === id)) throw new Error('La transferencia no existe')
+        const transfer = state.transfers.find((t) => t.id === id)
+        if (!transfer) throw new Error('La transferencia no existe')
+        if ((transfer.transit_state ?? 'completed') !== 'completed') throw new Error('Conserva el historial de tránsito de esta transferencia')
         return { patch: { transfers: state.transfers.filter((t) => t.id !== id),
           transactions: state.transactions.filter((t) => t.transfer_id !== id) }, result: undefined }
       }),

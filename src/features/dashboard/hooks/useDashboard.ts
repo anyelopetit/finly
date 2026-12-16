@@ -6,7 +6,7 @@ import {
   getCategoryBreakdown,
   generateInsights,
 } from '@/lib/calculations'
-import { calculateAccountBalances } from '@/lib/accounts'
+import { calculateAccountPositions } from '@/lib/accounts'
 import { convertMinor } from '@/lib/fx'
 import type { Currency } from '@/types'
 
@@ -42,10 +42,10 @@ export function useDashboard() {
 
   // Balances are computed per account in its own currency (minor units) and
   // only converted when they are added into the consolidated total.
-  const accountBalances = useMemo(
-    () => calculateAccountBalances(accounts, transactions),
-    [accounts, transactions]
-  )
+  const accountPositions = useMemo(() => calculateAccountPositions(accounts, transactions), [accounts, transactions])
+  const accountBalances = useMemo(() => Object.fromEntries(
+    Object.entries(accountPositions).map(([id, position]) => [id, position.availableBalance])
+  ), [accountPositions])
 
   const nativeTotals = useMemo(() => {
     const totals: Record<Currency, number> = { USD: 0, VES: 0, USDT: 0, EUR: 0 }
@@ -114,6 +114,7 @@ export function useDashboard() {
     currentBalance,
     nativeTotals,
     accountBalances,
+    accountPositions,
     changePercent,
     spendingData,
     insights,

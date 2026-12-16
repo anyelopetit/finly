@@ -86,9 +86,9 @@ function verifyMigration(original: { state: Record<string, any>; version: number
   const major = original.version < 4 && before.moneyUnit !== 'minor'
   const fields: Record<string, string[]> = {
     accounts: ['initial_balance', 'currency'],
-    transactions: ['amount', 'equivalent_amount', 'account_id', 'transfer_id', 'transfer_direction',
+    transactions: ['amount', 'equivalent_amount', 'account_id', 'transfer_id', 'transfer_direction', 'nature', 'settlement_status',
       'linked_transaction_id', 'obligation_id', 'exchange_rate', 'market_rate', 'exchange_rate_date'],
-    transfers: ['amount_out', 'amount_in', 'fee_amount', 'from_account_id', 'to_account_id', 'exchange_rate', 'market_rate'],
+    transfers: ['amount_out', 'amount_in', 'fee_amount', 'from_account_id', 'to_account_id', 'exchange_rate', 'market_rate', 'transit_state'],
     categories: [], goals: ['target_amount'], debts: ['initial_amount'],
   }
   const monetary = new Set(['initial_balance', 'amount', 'equivalent_amount', 'target_amount', 'initial_amount'])
@@ -103,8 +103,9 @@ function verifyMigration(original: { state: Record<string, any>; version: number
     for (const item of previous) {
       const match = current.find((entry) => entry.id === item.id)
       if (!match || properties.some((field) => {
-        const expected = major && monetary.has(field) && item[field] != null
-          ? Math.round(Number(item[field]) * 100) : item[field]
+        const expected = collection === 'transactions' && (field === 'nature' || field === 'settlement_status')
+          ? normalizeTransaction(item as Transaction)[field]
+          : major && monetary.has(field) && item[field] != null ? Math.round(Number(item[field]) * 100) : item[field]
         return (match[field] ?? null) !== (expected ?? null)
       })) throw new Error('La migración no conserva los datos del libro original')
     }

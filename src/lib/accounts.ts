@@ -1,4 +1,4 @@
-import type { Account, AccountType, Currency, Transaction } from '@/types'
+import type { Account, AccountType, Currency, Transaction, AccountBalanceBreakdown } from '@/types'
 export type { Account, AccountType }
 import { convertMinor, DEFAULT_FX, fxForTransaction } from '@/lib/fx'
 import {
@@ -820,7 +820,7 @@ export function calculateAccountPositions(accounts: Account[], transactions: Tra
     availableBalance: available[id],
     pendingOutflow: ledger[id] - available[id],
     pendingInflow: pending[id],
-  }])) as Record<string, { ledgerBalance: number; availableBalance: number; pendingOutflow: number; pendingInflow: number }>
+  }])) as Record<string, AccountBalanceBreakdown>
 }
 
 export function getSortedAccountPresets(currency: Currency): AccountPreset[] {
