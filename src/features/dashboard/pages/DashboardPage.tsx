@@ -56,6 +56,7 @@ export default function DashboardPage() {
 
   // Single source of truth for Dashboard context
   const [accountContext, setAccountContext] = useState<AccountContext>('overview')
+  const setDashboardAccountId = useUIStore((state) => state.setDashboardAccountId)
   const [typeFilter, setTypeFilter] = useState<TransactionKindFilter>('all')
   const [displayCurrencies, setDisplayCurrencies] = useState<Record<string, Currency>>({})
 
@@ -64,6 +65,11 @@ export default function DashboardPage() {
     () => (accountContext === 'overview' ? null : accounts.find((a) => a.id === accountContext) ?? null),
     [accountContext, accounts]
   )
+
+  useEffect(() => {
+    setDashboardAccountId(activeAccount?.id ?? null)
+    return () => setDashboardAccountId(null)
+  }, [activeAccount?.id, setDashboardAccountId])
 
   useEffect(() => {
     if (accountContext !== 'overview' && !activeAccount) {

@@ -3,7 +3,7 @@ import type { Currency } from '@/types'
 import { cn } from '@/lib/utils'
 import { formatMoney, fromMinor, splitAmount } from '@/lib/money'
 
-const CURRENCIES: Currency[] = ['USD', 'VES']
+const CURRENCIES: Currency[] = ['USD', 'VES', 'USDT', 'EUR']
 
 interface AmountDisplayProps {
   currency: Currency
@@ -45,7 +45,7 @@ export function AmountDisplay({
   const characters = `${parts.integer},${parts.fraction}`.length
   const fontSize =
     characters <= 7 ? 68 : characters <= 9 ? 58 : characters <= 11 ? 50 : characters <= 13 ? 43 : 37
-  const other: Currency = currency === 'USD' ? 'VES' : 'USD'
+  const other: Currency = currency === 'VES' ? 'USD' : 'VES'
   const swap = reducedMotion
     ? { duration: 0 }
     : { duration: 0.19, ease: [0.32, 0.72, 0, 1] as const }
@@ -55,7 +55,7 @@ export function AmountDisplay({
       {/* Currency — a single tap switches it */}
       {!hideCurrency && (
       <div
-        className="relative mx-auto grid w-[168px] grid-cols-3 rounded-full bg-surface-container-low p-1"
+        className="relative mx-auto grid w-[240px] max-w-full grid-cols-4 rounded-full bg-surface-container-low p-1"
         role="group"
         aria-label="Moneda del movimiento"
       >

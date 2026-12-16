@@ -69,3 +69,13 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Sin nube ni sincronización; conservar reglas de movimientos y privacidad. |
 | Responsabilidad | Un responsable de cálculos, interfaz, respaldo y pruebas. |
 | Prueba | Libro mixto, restauración íntegra y fallida, CI y Chrome offline en dos tamaños. |
+
+## Issue #3 · Captura rápida
+
+| Punto | Acuerdo |
+|---|---|
+| Resultado | Guardar un gasto sin categoría y revisar ambigüedades del texto antes de confirmar. |
+| Entradas | Cuenta activa de Inicio, formulario de movimientos y escritura IndexedDB. |
+| Restricciones | Registro local, selección manual prioritaria y sin reglas aprendidas ni servicios externos. |
+| Responsabilidad | Un responsable del parser, formulario y guardado idempotente. |
+| Prueba | Frases locales, doble toque, fallo de escritura y Chrome offline en móvil y escritorio. |
