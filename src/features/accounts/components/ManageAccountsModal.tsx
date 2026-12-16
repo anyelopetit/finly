@@ -266,7 +266,8 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                               onClick={(e) => {
                                 e.stopPropagation()
                                 if (confirm(`¿Desactivar la cuenta ${acc.name}?`)) {
-                                  deleteAccount(acc.id)
+                                  try { deleteAccount(acc.id) }
+                                  catch (cause) { window.alert(cause instanceof Error ? cause.message : 'No se pudo desactivar la cuenta') }
                                 }
                               }}
                               className="opacity-0 group-hover:opacity-100 p-1.5 text-on-surface-variant hover:text-error hover:bg-error-container/40 rounded-lg transition-all"

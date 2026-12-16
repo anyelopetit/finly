@@ -202,6 +202,9 @@ export const useCurrencyStore = create<CurrencyState>()(
 
 // ---- UI Store: global transient UI state ----
 interface UIState {
+  refundTarget: { parentId?: string; refundId?: string } | null
+  openRefund: (target?: { parentId?: string; refundId?: string }) => void
+  closeRefund: () => void
   isAddTransactionOpen: boolean
   openAddTransaction: () => void
   closeAddTransaction: () => void
@@ -216,6 +219,9 @@ interface UIState {
 }
 
 export const useUIStore = create<UIState>()((set) => ({
+  refundTarget: null,
+  openRefund: (target = {}) => set({ refundTarget: target, isAddTransactionOpen: false, isPlusSheetOpen: false }),
+  closeRefund: () => set({ refundTarget: null }),
   isAddTransactionOpen: false,
   openAddTransaction: () => set({ isAddTransactionOpen: true }),
   closeAddTransaction: () => set({ isAddTransactionOpen: false }),

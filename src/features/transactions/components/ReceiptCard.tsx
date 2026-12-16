@@ -1,7 +1,8 @@
 import { motion } from 'framer-motion'
 import type { Transaction } from '@/types'
 import { formatCurrency } from '@/lib/calculations'
-import { convertMinor } from '@/lib/fx'
+import { convertMinor, fxForTransaction, DEFAULT_FX } from '@/lib/fx'
+import { useDataStore } from '@/store/dataStore'
 import { currencyLabel } from '@/lib/currency'
 import { CategoryIcon } from '@/components/common/CategoryIcon'
 import { format, parseISO } from 'date-fns'
@@ -13,6 +14,7 @@ interface ReceiptCardProps {
 }
 
 export function ReceiptCard({ transaction }: ReceiptCardProps) {
+  const category = useDataStore((s) => s.categories.find((c) => c.id === transaction.category_id))
   const isIncome = transaction.type === 'income'
   const dateFormatted = format(parseISO(transaction.date), "d 'de' MMMM, yyyy", { locale: es })
 
@@ -22,10 +24,7 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
   const equivalent =
     transaction.equivalent_amount ??
     (rate
-      ? convertMinor(transaction.amount, transaction.currency, otherCurrency, {
-          usd: rate,
-          usdt: transaction.market_rate || rate,
-        })
+      ? convertMinor(transaction.amount, transaction.currency, otherCurrency, fxForTransaction(transaction, DEFAULT_FX))
       : null)
 
   const rateDateFormatted = transaction.exchange_rate_date
@@ -43,14 +42,14 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
         }`}
       >
         <CategoryIcon
-          name={transaction.category?.icon || transaction.category?.name}
+          name={category?.icon || category?.name || transaction.category?.name}
           className="w-8 h-8"
         />
       </div>
 
       <div className="space-y-1">
         <span className="text-label-sm uppercase font-bold tracking-wider text-on-surface-variant">
-          {isIncome ? 'Ingreso Registrado' : 'Gasto Registrado'}
+          {transaction.nature === 'refund' ? 'Reembolso registrado' : isIncome ? 'Ingreso Registrado' : 'Gasto Registrado'}
         </span>
         <h2
           className={`text-display font-extrabold ${
@@ -86,7 +85,7 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
         <div className="flex justify-between items-center">
           <span className="text-body-sm text-on-surface-variant">Categoría</span>
           <span className="text-label-md font-semibold text-primary bg-primary-fixed/40 px-2.5 py-0.5 rounded-full">
-            {transaction.category?.name}
+            {category?.name || transaction.category?.name}
           </span>
         </div>
 
@@ -101,7 +100,7 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
           <span className="text-body-sm text-on-surface-variant">Estado</span>
           <span className="inline-flex items-center gap-1 text-label-sm font-bold text-secondary">
             <span className="w-2 h-2 rounded-full bg-secondary" />
-            Completado
+            {transaction.settlement_status === 'pending' ? 'Pendiente' : transaction.settlement_status === 'cancelled' ? 'Cancelado' : 'Completado'}
           </span>
         </div>
 
@@ -119,7 +118,7 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
               </div>
               <div className="flex items-baseline justify-between">
                 <span className="text-body-sm text-on-surface font-semibold">
-                  1 {transaction.currency === 'USDT' ? 'USDT' : 'USD'} = {rate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} Bs.
+                  1 {transaction.currency === 'VES' ? 'USD' : transaction.currency} = {(transaction.currency === 'USDT' ? transaction.market_rate ?? rate : transaction.currency === 'EUR' ? transaction.eur_rate ?? rate : rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} Bs.
                 </span>
                 {rateDateFormatted && (
                   <span className="text-[11px] text-on-surface-variant">

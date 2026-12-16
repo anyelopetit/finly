@@ -119,7 +119,8 @@ function verifyMigration(original: { state: Record<string, any>; version: number
   for (const tx of migrated) {
     if (tx.account_id && !accounts.some((a) => a.id === tx.account_id)) throw new Error('Hay movimientos sin cuenta válida')
     if (tx.transfer_id && !(after.transfers || []).some((t: { id: string }) => t.id === tx.transfer_id)) throw new Error('Hay transferencias incompletas')
-    if (tx.nature === 'refund' && !migrated.some((t) => t.id === tx.linked_transaction_id && t.type === 'expense')) throw new Error('Hay reembolsos sin gasto original')
+    if (tx.nature === 'refund' && !migrated.some((t) => t.id === tx.linked_transaction_id && t.type === 'expense' &&
+      normalizeTransaction(t).nature === 'consumption' && normalizeTransaction(t).settlement_status === 'settled' && !t.transfer_id)) throw new Error('Hay reembolsos sin gasto original')
   }
   const oldBalances = calculateAccountBalances(accounts, transactions)
   const newBalances = calculateAccountBalances(after.accounts || [], migrated)
