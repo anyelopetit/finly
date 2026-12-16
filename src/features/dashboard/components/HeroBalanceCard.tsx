@@ -144,7 +144,8 @@ export function HeroBalanceCard({
               type="button"
               onClick={() => setCurrencyMenuOpen((o) => !o)}
               className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-2.5 py-1 text-label-md font-bold text-white transition-colors cursor-pointer"
-              aria-label="Cambiar moneda de visualización"
+              aria-label={`${currency}, cambiar moneda de visualización`}
+              aria-expanded={currencyMenuOpen}
             >
               <span>{currency}</span>
               <ChevronDown
