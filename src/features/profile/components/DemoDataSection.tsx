@@ -84,7 +84,7 @@ export function DemoDataSection({
 
       <p className="text-[11px] leading-4 text-on-surface-variant/80">
         Al desactivar los datos de prueba vuelves a tu espacio real. Al activarlos, tu espacio real se
-        respalda en este navegador (localStorage) y se restaura al apagarlos.
+        conserva en este navegador y se restaura al apagarlos.
       </p>
 
       {recoveryKeys.map((key) => (
@@ -103,12 +103,12 @@ export function DemoDataSection({
         <Button
           variant="outline"
           fullWidth
-          onClick={() => {
+          onClick={async () => {
             if (
               window.confirm(
                 'Restaurar la copia anterior a la última actualización. Se reemplazarán los datos actuales.'
               ) &&
-              restoreMigrationBackup()
+              await restoreMigrationBackup()
             ) {
               window.location.reload()
             }

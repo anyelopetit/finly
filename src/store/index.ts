@@ -126,6 +126,10 @@ export const useCurrencyStore = create<CurrencyState>()(
       },
 
       syncRates: async (force = false) => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          set({ isStale: true, isLoadingRates: false })
+          return
+        }
         const state = get()
         const nowMs = Date.now()
         // Deduplicate requests: don't poll if synced in the last 15 minutes unless forced

@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { ShieldCheck, AlertTriangle, ChevronRight, FileText, Download } from 'lucide-react'
-import { useDataStore } from '@/store/dataStore'
+import { replaceWorkspace, useDataStore } from '@/store/dataStore'
+import { parseWorkspaceBackup } from '@/lib/workspaceBackup'
+import type { WorkspaceData } from '@/lib/emptyData'
+import { readPreviousWorkspaceBackup } from '@/store/workspaceStorage'
 import { useCurrencyStore, useUIStore, useEntitlementsStore } from '@/store'
 import { calculateAccountBalances } from '@/lib/accounts'
 import { exportAccountsCsv, exportTransactionsCsv, exportWorkspaceJson } from '@/lib/csv'
@@ -26,12 +29,20 @@ export default function ProfilePage() {
     goals,
     debts,
   } = useDataStore()
-  const { exchangeRate, setManualRate } = useCurrencyStore()
+  const { exchangeRate, setManualRate, ratesHistory } = useCurrencyStore()
   const openPlusSheet = useUIStore((state) => state.openPlusSheet)
   const plan = useEntitlementsStore((state) => state.plan)
   const [savedNotice, setSavedNotice] = useState(false)
+  const [importNotice, setImportNotice] = useState('')
+  const [pendingBackup, setPendingBackup] = useState<WorkspaceData | null>(null)
+  const [restoring, setRestoring] = useState(false)
+  const [previousBackup, setPreviousBackup] = useState<unknown>(null)
   const [legalModalOpen, setLegalModalOpen] = useState(false)
   const [legalTab, setLegalTab] = useState<'privacy' | 'terms' | 'disclaimer'>('privacy')
+
+  useEffect(() => {
+    void readPreviousWorkspaceBackup().then(setPreviousBackup).catch(() => {})
+  }, [])
 
   const openLegal = (tab: 'privacy' | 'terms' | 'disclaimer') => {
     setLegalTab(tab)
@@ -152,7 +163,9 @@ export default function ProfilePage() {
                 transfers,
                 goals,
                 debts,
+                rateHistory: ratesHistory,
                 moneyUnit: 'minor',
+                schemaVersion: 5,
               })
             }
             className="flex-1 rounded-2xl border border-hairline bg-surface-container-lowest px-4 py-2.5 text-label-md font-bold text-on-surface transition-colors hover:bg-surface-container-low"
@@ -160,6 +173,54 @@ export default function ProfilePage() {
             Respaldo (JSON)
           </button>
         </div>
+        <p className="text-body-sm text-on-surface-variant">El respaldo contiene datos financieros sensibles.</p>
+        <label className="block text-label-md font-bold text-primary">
+          Importar respaldo JSON
+          <span className="mt-2 block w-fit cursor-pointer rounded-xl border border-hairline bg-surface-container-lowest px-4 py-2 focus-within:ring-2 focus-within:ring-primary">
+            Elegir archivo JSON
+          <input type="file" accept=".json,application/json" className="sr-only" onChange={async (event) => {
+            const input = event.currentTarget
+            const file = input.files?.[0]
+            if (!file) return
+            setPendingBackup(null)
+            setImportNotice('')
+            try {
+              setPendingBackup(parseWorkspaceBackup(await file.text()))
+            } catch {
+              setImportNotice('No se pudo restaurar el respaldo. Revisa el archivo y su versión.')
+            } finally {
+              input.value = ''
+            }
+          }} />
+          </span>
+        </label>
+        {pendingBackup && <section aria-label="Vista previa del respaldo" className="space-y-2 rounded-2xl bg-surface-container-lowest p-4">
+          <h3 className="font-bold text-on-surface">Vista previa del respaldo</h3>
+          <p className="text-body-sm text-on-surface-variant">
+            {pendingBackup.accounts.length} cuentas · {pendingBackup.transactions.length} movimientos · {pendingBackup.transfers.length} transferencias · {pendingBackup.goals.length} metas · {pendingBackup.debts.length} deudas
+          </p>
+          <p className="text-body-sm text-on-surface-variant">Se guardará una copia del libro actual antes de reemplazarlo.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={restoring} className="rounded-xl bg-primary px-4 py-2 text-label-md font-bold text-white" onClick={async () => {
+              setRestoring(true)
+              try {
+                await replaceWorkspace(pendingBackup)
+                void readPreviousWorkspaceBackup().then(setPreviousBackup).catch(() => {})
+                setPendingBackup(null)
+                setImportNotice('Respaldo restaurado correctamente.')
+              } catch {
+                setImportNotice('No se pudo restaurar el respaldo. El libro anterior se conserva.')
+              } finally {
+                setRestoring(false)
+              }
+            }}>{restoring ? 'Restaurando…' : 'Restaurar libro'}</button>
+            <button type="button" disabled={restoring} className="rounded-xl px-4 py-2 text-label-md font-bold text-primary" onClick={() => setPendingBackup(null)}>Cancelar</button>
+          </div>
+        </section>}
+        {previousBackup != null && <button type="button" className="text-label-md font-bold text-primary" onClick={() => exportWorkspaceJson(previousBackup)}>
+          Descargar copia anterior
+        </button>}
+        {importNotice && <p role="status" className="text-body-sm text-on-surface">{importNotice}</p>}
       </div>
 
       {/* Legal & Compliance Section */}

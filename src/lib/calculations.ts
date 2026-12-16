@@ -17,6 +17,7 @@ import type {
   Currency,
   Transfer,
 } from '@/types'
+import { normalizeTransaction } from '@/lib/transactionNature'
 import { format, startOfMonth, endOfMonth, parseISO, isWithinInterval } from 'date-fns'
 import { formatMinor } from '@/lib/currency'
 
@@ -88,18 +89,26 @@ export const isTransferLeg = (transaction: Transaction): boolean =>
 export const sumIncome = (transactions: Transaction[]): number => {
   return Math.round(
     transactions
-      .filter((t) => t.type === 'income' && !isTransferLeg(t))
+      .filter((t) => t.type === 'income' && normalizeTransaction(t).nature === 'earnings' && (t.settlement_status ?? 'settled') === 'settled')
       .reduce((acc, t) => acc + t.amount, 0)
   )
 }
 
 export const sumExpenses = (transactions: Transaction[]): number => {
   return Math.round(
-    transactions
-      .filter((t) => t.type === 'expense' && !isTransferLeg(t))
-      .reduce((acc, t) => acc + t.amount, 0)
+    transactions.reduce((total, transaction) => {
+      const t = normalizeTransaction(transaction)
+      if (t.settlement_status !== 'settled') return total
+      if (t.type === 'expense' && (t.nature === 'consumption' || t.nature === 'interest_cost')) return total + t.amount
+      if (t.nature === 'refund' && t.linked_transaction_id) return total - t.amount
+      if (t.nature === 'internal_transfer') return total + (t.transfer_fee_minor || 0)
+      return total
+    }, 0)
   )
 }
+
+/** Economic contribution of a movement, including refunds in their own period. */
+export const expenseContribution = (transaction: Transaction): number => sumExpenses([transaction])
 
 /** Total fees paid across transfers, in minor units of each leg's own currency. */
 export const sumTransferFees = (transfers: Transfer[]): number =>
@@ -115,9 +124,12 @@ export const calculateAvailableBalance = (
   currency: Currency
 ): number => {
   const filtered = filterByCurrency(transactions, currency)
-  const income = sumIncome(filtered)
-  const expenses = sumExpenses(filtered)
-  return Math.round(initialBalanceMinor + income - expenses)
+  return Math.round(filtered.reduce((balance, transaction) => {
+    const t = normalizeTransaction(transaction)
+    if (t.settlement_status === 'cancelled' || t.nature === 'write_off') return balance
+    if (t.type === 'income') return t.settlement_status === 'settled' ? balance + t.amount : balance
+    return balance - t.amount
+  }, initialBalanceMinor))
 }
 
 /**
@@ -157,16 +169,13 @@ export const getCategoryBreakdown = (
   categories: Category[],
   currency: Currency
 ): CategoryBreakdown[] => {
-  const expenses = filterByCurrency(
-    transactions.filter((t) => t.type === 'expense' && !isTransferLeg(t)),
-    currency
-  )
+  const expenses = filterByCurrency(transactions, currency).filter((t) => expenseContribution(t) !== 0)
   const total = sumExpenses(expenses)
   if (total === 0) return []
 
   const grouped = new Map<string, number>()
   for (const t of expenses) {
-    grouped.set(t.category_id, (grouped.get(t.category_id) ?? 0) + t.amount)
+    grouped.set(t.category_id, (grouped.get(t.category_id) ?? 0) + expenseContribution(t))
   }
 
   const result: CategoryBreakdown[] = []

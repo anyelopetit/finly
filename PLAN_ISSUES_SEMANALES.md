@@ -9,3 +9,13 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Registro manual gratuito e ilimitado, libro local, alcance P3 congelado y continuidad de las especificaciones existentes. |
 | Responsabilidad | El fundador decide el alcance y el avance de hitos. Cada issue tiene un responsable de reunir su evidencia. |
 | Prueba | Revisar títulos, prioridades, dependencias y criterios contra el plan. Registrar decisiones en el [registro de validación](docs/VALIDATION_LOG.md). |
+
+## Issue #2 · Contrato de entrega
+
+| Punto | Acuerdo |
+|---|---|
+| Resultado | Movimientos con naturaleza y liquidación obligatorias, saldos según la matriz y migración recuperable a IndexedDB. |
+| Entradas | Modelo financiero, invariantes, integridad de datos, almacén Zustand y libro legado v4. |
+| Restricciones | Mantener el libro original, validar antes de confirmar la migración y permitir respaldo JSON sin conexión. Las interfaces avanzadas quedan para sus issues. |
+| Responsabilidad | Un único responsable de los cambios del motor, almacenamiento, ajustes y pruebas. |
+| Prueba | Matriz parametrizada, migración y fallo de escritura, restauración y recarga offline en Chrome, lint y build. |

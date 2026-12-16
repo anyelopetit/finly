@@ -1,0 +1,67 @@
+import { z } from 'zod'
+import type { WorkspaceData } from '@/lib/emptyData'
+import { normalizeTransaction } from '@/lib/transactionNature'
+
+const id = z.string().min(1)
+const minor = z.number().int().safe()
+const entry = z.object({ id }).passthrough()
+const currency = z.enum(['USD', 'VES', 'USDT', 'EUR'])
+const nature = z.enum(['consumption', 'earnings', 'internal_transfer', 'refund', 'receivable_principal', 'payable_principal', 'interest_cost', 'write_off'])
+const status = z.enum(['pending', 'settled', 'cancelled'])
+const timestamps = { created_at: z.string().min(1), updated_at: z.string().min(1) }
+const named = { name: z.string().min(1), user_id: id }
+const backupSchema = z.object({
+  schemaVersion: z.literal(5).optional(),
+  moneyUnit: z.literal('minor'),
+  profile: entry.extend({ display_name: z.string(), email: z.string(), primary_currency: currency,
+    initial_balance_usd: minor, initial_balance_ves: minor, tracking_start_date: z.string(), ...timestamps }),
+  accounts: z.array(entry.extend({ ...named, ...timestamps, provider: z.string(), icon: z.string(), color: z.string(),
+    type: z.enum(['cash', 'bank_ve', 'bank_us', 'p2p_crypto', 'digital_wallet', 'other']), initial_balance: minor, currency })),
+  categories: z.array(entry.extend({ name: z.string().min(1), group: z.enum(['income', 'expense']),
+    user_id: id.nullable(), icon: z.string(), color: z.string(), created_at: z.string() })),
+  transactions: z.array(entry.extend({ type: z.enum(['income', 'expense']), amount: minor.nonnegative(), currency,
+    user_id: id, category_id: id, description: z.string().nullable(), date: z.string(), ...timestamps,
+    nature: nature.optional(), settlement_status: status.optional(),
+    account_id: id.nullish(), transfer_id: id.nullish(), linked_transaction_id: id.nullish(),
+    exchange_rate: z.number().positive().optional(), market_rate: z.number().positive().optional(),
+  })),
+  transfers: z.array(entry.extend({ from_account_id: id, to_account_id: id, amount_out: minor.nonnegative(),
+    amount_in: minor.nonnegative(), fee_amount: minor.nonnegative(), currency_out: currency, currency_in: currency,
+  })),
+  goals: z.array(entry.extend({ ...named, ...timestamps, emoji: z.string(), target_amount: minor.nonnegative(), currency, deadline: z.string().nullable(),
+    contributions: z.array(entry.extend({ goal_id: id, user_id: id, amount: minor.nonnegative(), currency, date: z.string(), created_at: z.string(), note: z.string().nullable() })).optional(),
+  })),
+  debts: z.array(entry.extend({ ...named, ...timestamps, initial_amount: minor.nonnegative(), currency, creditor: z.string().nullable(), due_date: z.string().nullable(),
+    payments: z.array(entry.extend({ debt_id: id, user_id: id, amount: minor.nonnegative(), currency, date: z.string(), created_at: z.string(), note: z.string().nullable() })).optional(),
+  })),
+  rateHistory: z.array(entry.extend({
+    source: z.enum(['BCV', 'BINANCE_P2P', 'BANCO', 'MANUAL']),
+    currency: z.enum(['USD', 'EUR', 'USDT', 'CNY']),
+    price: z.number().finite().positive(), effective_date: z.string(), fetched_at: z.string(),
+  })).optional(),
+})
+
+export function parseWorkspaceBackup(raw: string): WorkspaceData {
+  const parsed = backupSchema.parse(JSON.parse(raw.replace(/^\uFEFF/, '')))
+  for (const collection of [parsed.accounts, parsed.categories, parsed.transactions, parsed.transfers, parsed.goals, parsed.debts]) {
+    if (new Set(collection.map((item) => item.id)).size !== collection.length) throw new Error('Hay identificadores duplicados')
+  }
+  for (const transaction of parsed.transactions) {
+    if (transaction.account_id && !parsed.accounts.some((account) => account.id === transaction.account_id)) throw new Error('Hay movimientos sin cuenta válida')
+    if (transaction.transfer_id && !parsed.transfers.some((transfer) => transfer.id === transaction.transfer_id)) throw new Error('Hay transferencias incompletas')
+    if (transaction.nature === 'refund' && (transaction.type !== 'income' || !parsed.transactions.some((parent) =>
+      parent.id === transaction.linked_transaction_id && parent.id !== transaction.id && parent.type === 'expense' &&
+      (!parent.nature || parent.nature === 'consumption')))) throw new Error('Hay reembolsos sin gasto original')
+  }
+  for (const transfer of parsed.transfers) {
+    if (transfer.from_account_id === transfer.to_account_id ||
+      !parsed.accounts.some((a) => a.id === transfer.from_account_id) ||
+      !parsed.accounts.some((a) => a.id === transfer.to_account_id)) throw new Error('Hay transferencias con cuentas inválidas')
+    const legs = parsed.transactions.filter((t) => t.transfer_id === transfer.id)
+    if (legs.length !== 2 || !legs.some((t) => t.account_id === transfer.from_account_id && t.transfer_direction === 'out') ||
+      !legs.some((t) => t.account_id === transfer.to_account_id && t.transfer_direction === 'in')) throw new Error('Hay transferencias incompletas')
+  }
+  const workspace = parsed as unknown as WorkspaceData
+  workspace.transactions = workspace.transactions.map(normalizeTransaction)
+  return workspace
+}
