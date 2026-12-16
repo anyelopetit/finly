@@ -8,8 +8,8 @@ const buckets = ['under_5s', '5_to_15s', '15_to_60s', 'over_60s'] as const
 type Bucket = typeof buckets[number]
 const count = z.number().int().nonnegative().safe()
 const daySchema = z.object({
-  counts: z.record(z.enum(events), count),
-  durations: z.record(z.enum(buckets), count),
+  counts: z.partialRecord(z.enum(events), count),
+  durations: z.partialRecord(z.enum(buckets), count),
   firstCaptureSeconds: z.number().nonnegative().finite().optional(),
   ocrConfirmed: count.optional(),
 }).strict()
