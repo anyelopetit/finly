@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import type {
   Account,
   Category,
@@ -598,6 +598,21 @@ export const useDataStore = create<DataState>()(
     }),
     {
       name: 'finly-local-storage-data',
+      storage: createJSONStorage(() => ({
+        getItem: (key) => {
+          const raw = window.localStorage.getItem(key)
+          if (!raw) return null
+          try {
+            JSON.parse(raw)
+            return raw
+          } catch {
+            window.localStorage.setItem(`finly-storage-recovery-${Date.now()}`, raw)
+            return null
+          }
+        },
+        setItem: (key, value) => window.localStorage.setItem(key, value),
+        removeItem: (key) => window.localStorage.removeItem(key),
+      })),
       version: 4,
       migrate: (persistedState: any, version: number) => {
         if (!persistedState) return persistedState

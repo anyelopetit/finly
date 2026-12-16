@@ -1,12 +1,13 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Currency, ExchangeRateRecord } from '@/types'
+import type { Currency, ExchangeRateRecord, RateQuote } from '@/types'
 import {
   DEFAULT_EFFECTIVE_DATE,
   DEFAULT_EUR_RATE,
   DEFAULT_USD_RATE,
   INITIAL_RATES_HISTORY,
   fetchLatestBcvRates,
+  toRateQuote,
 } from '@/lib/exchangeRates'
 import { setAmountsHidden } from '@/lib/currency'
 
@@ -52,6 +53,18 @@ interface CurrencyState {
   setManualRate: (rate: number) => void
   setUsdtRate: (rate: number) => void
   syncRates: (force?: boolean) => Promise<void>
+}
+
+export function selectRateQuotes(state: Pick<CurrencyState, 'ratesHistory' | 'isStale' | 'exchangeRate' | 'eurRate' | 'usdtRate'>): Record<'USD' | 'EUR' | 'USDT', RateQuote> {
+  const quoteFor = (currency: 'USD' | 'EUR' | 'USDT'): RateQuote => {
+    const price = { USD: state.exchangeRate, EUR: state.eurRate, USDT: state.usdtRate }[currency]
+    const record = state.ratesHistory.find((rate) => rate.currency === currency && rate.price === price)
+    if (!record) return { currency, rateToVES: 0, source: 'SEED', effectiveAt: '', fetchedAt: '', status: 'unavailable' }
+    const quote = toRateQuote(record)
+    if (state.isStale && quote.source === 'BCV') return { ...quote, status: 'stale' }
+    return quote
+  }
+  return { USD: quoteFor('USD'), EUR: quoteFor('EUR'), USDT: quoteFor('USDT') }
 }
 
 export const useCurrencyStore = create<CurrencyState>()(
@@ -105,6 +118,7 @@ export const useCurrencyStore = create<CurrencyState>()(
         }
         set((state) => ({
           exchangeRate: rate,
+          effectiveDate: today,
           source: 'MANUAL',
           isStale: false,
           ratesHistory: [manualRecord, ...state.ratesHistory],

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useCurrencyStore } from '@/store'
+import { selectRateQuotes, useCurrencyStore } from '@/store'
 import { Button } from '@/components/ui/Button'
 import { X, RefreshCw, TrendingUp, TrendingDown, Calendar, ShieldCheck, AlertCircle } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
@@ -12,6 +12,8 @@ interface RateHistoryModalProps {
 }
 
 export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
+  const currencyState = useCurrencyStore()
+  const quotes = selectRateQuotes(currencyState)
   const {
     exchangeRate,
     eurRate,
@@ -24,7 +26,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
     ratesHistory,
     syncRates,
     setManualRate,
-  } = useCurrencyStore()
+  } = currencyState
 
   const [isEditingManual, setIsEditingManual] = useState(false)
   const [manualInput, setManualInput] = useState('')
@@ -190,6 +192,13 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                     {usdtRate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.
                   </span>
                 </div>
+              </div>
+              <div className="space-y-1 text-xs text-on-surface-variant">
+                {(['USD', 'EUR', 'USDT'] as const).map((currency) => {
+                  const quote = quotes[currency]
+                  const status = { fresh: 'Vigente', stale: 'Desactualizada', manual: 'Manual', unavailable: 'Sin cotización' }[quote.status]
+                  return <p key={currency}>{currency} · {status}{quote.effectiveAt && ` · ${quote.effectiveAt}`}</p>
+                })}
               </div>
             </div>
 
