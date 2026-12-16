@@ -48,6 +48,7 @@ import { ManageAccountsModal } from '@/features/accounts/components/ManageAccoun
 import { CreateCategoryModal } from '@/features/categories/components/CreateCategoryModal'
 import { haptics } from '@/lib/haptics'
 import { RefundModal } from '../RefundModal'
+import { QuickLog } from './QuickLog'
 
 const EASE = [0.32, 0.72, 0, 1] as const
 
@@ -74,9 +75,7 @@ export function NewTransactionModal() {
 
   return (
     <>
-      <AnimatePresence>
-        {isOpen && <MovementSheet key="movement-sheet" onClose={close} />}
-      </AnimatePresence>
+      {isOpen && <MovementSheet onClose={close} />}
       {refundTarget && <RefundModal key={refundTarget.refundId ?? refundTarget.parentId ?? 'new'} target={refundTarget} onClose={closeRefund} />}
     </>
   )
@@ -88,7 +87,10 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   const reducedMotion = useReducedMotion() ?? false
   const isDesktop = useIsDesktop()
 
-  const { categories, addTransaction, addPendingTransaction, addTransfer, accounts } = useDataStore()
+  const { categories, saveTransaction, addPendingTransaction, addTransfer, accounts } = useDataStore()
+  const dashboardAccountId = useUIStore((state) => state.dashboardAccountId)
+  const initialAccount = accounts.find((account) => account.id === dashboardAccountId) ??
+    accounts.find((account) => account.id === getLastAccountId()) ?? accounts[0]
   const setLastCreatedTransactionId = useUIStore((state) => state.setLastCreatedTransactionId)
   const openPlusSheet = useUIStore((state) => state.openPlusSheet)
   const openRefund = useUIStore((state) => state.openRefund)
@@ -105,12 +107,13 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   } = useCurrencyStore()
 
   const [type, setType] = useState<MovementKind>('expense')
-  const [currency, setCurrency] = useState<Currency>(() => activeCurrency)
+  const [currency, setCurrency] = useState<Currency>(() => initialAccount?.currency ?? activeCurrency)
   const [direction, setDirection] = useState<1 | -1>(1)
   const [entry, setEntry] = useState('')
   const [tokens, setTokens] = useState<string[]>([])
   const [editing, setEditing] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [quickLogOpen, setQuickLogOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const pendingRequestId = useRef(`tx-${crypto.randomUUID()}`)
   const [categoryId, setCategoryId] = useState('')
@@ -122,8 +125,8 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   const [time, setTime] = useState<string | null>(null)
   const [panel, setPanel] = useState<'account' | 'date' | 'rate' | null>(null)
   const [customRate, setCustomRate] = useState<number | null>(null)
-  const [accountId, setAccountId] = useState(getLastAccountId)
-  const [fromAccountId, setFromAccountId] = useState(getLastAccountId)
+  const [accountId, setAccountId] = useState(() => initialAccount?.id ?? getLastAccountId())
+  const [fromAccountId, setFromAccountId] = useState(() => initialAccount?.id ?? getLastAccountId())
   const [toAccountId, setToAccountId] = useState('')
   const [fee, setFee] = useState('')
   const [sourceTotal, setSourceTotal] = useState('')
@@ -132,19 +135,21 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   const transferSubmitting = useRef(false)
   const transferRequestId = useRef(`tr-${crypto.randomUUID()}`)
   const [amountError, setAmountError] = useState('')
-  const [categoryError, setCategoryError] = useState('')
   const [saved, setSaved] = useState(false)
 
   const sheetRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const amountRef = useRef<HTMLButtonElement>(null)
   const keypadRef = useRef<HTMLDivElement>(null)
-  const detailsRef = useRef<HTMLDivElement>(null)
 
-  const rate = customRate ?? ((currency === 'USDT' ? usdtRate : exchangeRate) || 1)
-  const fx = { usd: exchangeRate, usdt: usdtRate }
+  const rate = customRate ?? ((currency === 'USDT' ? usdtRate : currency === 'EUR' ? eurRate : exchangeRate) || 1)
+  const fx = {
+    usd: customRate && (currency === 'USD' || currency === 'VES') ? customRate : exchangeRate,
+    usdt: customRate && currency === 'USDT' ? customRate : usdtRate,
+    eur: customRate && currency === 'EUR' ? customRate : eurRate,
+  }
   const otherCurrency: Currency =
-    currency === 'USD' ? 'VES' : currency === 'VES' ? 'USD' : 'VES'
+    currency === 'VES' ? 'USD' : 'VES'
   const amountValue = parseRawAmount(entry)
   const equivalent = convertMinor(toMinor(amountValue), currency, otherCurrency, fx)
   const availableCategories = useMemo(
@@ -306,12 +311,6 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
     return evaluateExpression(cleaned)
   }
 
-  const hasEnteredAmount = useMemo(() => {
-    if (tokens.length > 0) return true
-    const parsed = parseRawAmount(entry)
-    return !isNaN(parsed) && parsed > 0
-  }, [entry, tokens])
-
   const pressEquals = () => {
     const result = resolveExpression()
     if ('error' in result) {
@@ -350,6 +349,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
       return
     }
     const converted = convertMinor(toMinor(result.value), currency, next, fx)
+    setCustomRate(null)
     setDirection(next === 'VES' ? 1 : -1)
     setEntry(result.value > 0 ? toEntryValue(fromMinor(converted)) : '')
     setTokens([])
@@ -361,7 +361,6 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
     if (next === type) return
     haptics.selection()
     setType(next)
-    setCategoryError('')
     setAmountError('')
     if (next === 'transfer' && toAccount) {
       setCurrency(toAccount.currency)
@@ -465,50 +464,35 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
       return
     }
 
-    if (!categoryId) {
-      haptics.warning()
-      setEditing(false)
-      setPanel(null)
-      setDetailsOpen(true)
-      setCategoryError('Elige una categoría para guardar')
-      window.setTimeout(() => {
-        detailsRef.current?.scrollIntoView({
-          block: 'center',
-          behavior: reducedMotion ? 'auto' : 'smooth',
-        })
-      }, reducedMotion ? 0 : 90)
-      return
-    }
-
     const equivalentValue = convertMinor(toMinor(value), currency, otherCurrency, fx)
     const input = {
       type: type === 'income' ? 'income' as const : 'expense' as const,
       amount: toMinor(value),
       currency,
-      category_id: categoryId,
+      category_id: categoryId || 'uncategorized',
       description: description.trim() || undefined,
       date,
       time: time || null,
       account_id: accountId,
       subcategory: subcategory || undefined,
-      exchange_rate: roundToMicro(exchangeRate),
-      market_rate: roundToMicro(usdtRate),
+      exchange_rate: roundToMicro(fx.usd),
+      market_rate: roundToMicro(fx.usdt),
+      eur_rate: roundToMicro(fx.eur),
       exchange_rate_source: customRate ? 'MANUAL' : source,
       exchange_rate_date: effectiveDate,
       equivalent_amount: equivalentValue,
     }
     let transaction
-    if (pending) {
-      if (transferSubmitting.current) return
-      try {
-        transferSubmitting.current = true
-        setSavingTransfer(true)
-        transaction = await addPendingTransaction(input, pendingRequestId.current)
-      } catch (cause) {
-        setAmountError(cause instanceof Error ? cause.message : 'No se pudo guardar el pendiente')
-        return
-      } finally { transferSubmitting.current = false; setSavingTransfer(false) }
-    } else transaction = addTransaction(input)
+    if (transferSubmitting.current) return
+    try {
+      transferSubmitting.current = true
+      setSavingTransfer(true)
+      transaction = await (pending ? addPendingTransaction(input, pendingRequestId.current) :
+        saveTransaction(input, pendingRequestId.current))
+    } catch (cause) {
+      setAmountError(cause instanceof Error ? cause.message : 'No se pudo guardar el movimiento')
+      return
+    } finally { transferSubmitting.current = false; setSavingTransfer(false) }
 
     haptics.success()
     setLastCreatedTransactionId(transaction.id)
@@ -530,12 +514,13 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
 
     if (event.key === 'Escape') {
       event.preventDefault()
-      if (panel) setPanel(null)
+      if (quickLogOpen) setQuickLogOpen(false)
+      else if (panel) setPanel(null)
       else if (editing) setEditing(false)
       else onClose()
       return
     }
-    if (isTypingField) return
+    if (isTypingField || quickLogOpen) return
     if (saved) return
 
     if (/^\d$/.test(event.key)) {
@@ -728,7 +713,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
           ) : (
             <>
           {/* Gasto / Ingreso / Transferencia */}
-          <div
+          {!quickLogOpen && <div
             className="relative grid grid-cols-3 rounded-full bg-surface-container-low p-1"
             role="tablist"
             aria-label="Tipo de movimiento"
@@ -783,8 +768,35 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
                 </button>
               )
             })}
-          </div>
+          </div>}
 
+          {!isTransfer && <div className="mt-2">
+            {!quickLogOpen && <button type="button" aria-expanded={false} onClick={() => { setQuickLogOpen(true); setEditing(false) }}
+              className="min-h-12 w-full rounded-xl text-sm font-bold text-primary">
+              Escribir movimiento rápido
+            </button>}
+            {quickLogOpen && <QuickLog accounts={accounts} activeAccountId={accountId}
+              onClose={() => setQuickLogOpen(false)}
+              onApply={(selection, text) => {
+                if (selection.nature === 'receivable_principal' || selection.nature === 'payable_principal') return
+                const next = selection.nature === 'internal_transfer' ? 'transfer' : selection.nature === 'earnings' ? 'income' : 'expense'
+                changeType(next)
+                setEntry(toEntryValue(fromMinor(selection.amount)))
+                setTokens([])
+                setCurrency(selection.currency)
+                setCustomRate(null)
+                setAccountId(selection.account)
+                if (next === 'transfer') {
+                  setFromAccountId(selection.account)
+                  if (selection.targetAccount) setToAccountId(selection.targetAccount)
+                }
+                setDescription(text)
+                setQuickLogOpen(false)
+                setEditing(false)
+              }} />}
+          </div>}
+
+          {!quickLogOpen && <>
           <details className="mt-2 text-center text-[12px] text-muted">
             <summary className="cursor-pointer font-semibold">Más opciones</summary>
             {!isTransfer && <label className="mt-2 flex items-center justify-center gap-2 text-ink">
@@ -890,20 +902,6 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
-          <AnimatePresence initial={false}>
-            {amountError && (
-              <motion.p
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: reducedMotion ? 0 : 0.16 }}
-                className="overflow-hidden pb-0.5 text-center text-[11.5px] font-medium text-danger"
-              >
-                {amountError}
-              </motion.p>
-            )}
-          </AnimatePresence>
-
           {/* BCV rate — secondary, editable only for this movement */}
           <div className="mt-1.5 flex h-5 items-center justify-center">
             <button
@@ -926,9 +924,9 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
                       : 'bg-accent-deep'
                 )}
               />
-              <span>{customRate || source === 'MANUAL' ? 'Tasa' : 'BCV'}:</span>
+              <span>{customRate || source === 'MANUAL' || currency === 'EUR' || currency === 'USDT' ? 'Tasa' : 'BCV'}:</span>
               <span>
-                1 {currency === 'USDT' ? 'USDT' : 'USD'} ={' '}
+                1 {currency === 'USDT' || currency === 'EUR' ? currency : 'USD'} ={' '}
                 <span className="tnum text-ink/60">{formatRate(rate)}</span> VES
               </span>
               <Pencil className="h-3 w-3 opacity-40 transition-opacity group-hover:opacity-80" />
@@ -1036,6 +1034,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
                     onSelect={(account: Account) => {
                       setAccountId(account.id)
                       rememberLastAccountId(account.id)
+                      setCustomRate(null)
                       setCurrency(account.currency)
                       setPanel(null)
                     }}
@@ -1102,17 +1101,15 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
                 transition={expandTransition}
                 className="overflow-hidden"
               >
-                <div ref={detailsRef}>
+                <div>
                   <DetailsSection
                     categories={availableCategories}
                     selectedId={categoryId}
                     onSelect={(id) => {
                       setCategoryId(id)
-                      setCategoryError('')
                     }}
                     description={description}
                     onDescription={setDescription}
-                    error={categoryError}
                     reducedMotion={reducedMotion}
                     onOpenCreateCategory={() => setIsCreateCategoryOpen(true)}
                     selectedSubcategory={subcategory}
@@ -1153,12 +1150,13 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
           </AnimatePresence>
 
           <div className="h-2" />
+          </>}
             </>
           )}
         </div>
 
         <footer
-          className={cn('shrink-0 bg-white px-5 pt-2', !hasAccounts && 'hidden')}
+          className={cn('shrink-0 bg-white px-5 pt-2', (!hasAccounts || quickLogOpen) && 'hidden')}
           style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
         >
           <motion.button
@@ -1188,16 +1186,6 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
                   <Check className="h-[18px] w-[18px]" strokeWidth={2.6} />
                   {isTransfer ? 'Transferencia guardada' : pending ? 'Pendiente guardado' : type === 'expense' ? 'Gasto guardado' : 'Ingreso guardado'}
                 </motion.span>
-              ) : hasEnteredAmount && !categoryId && !isTransfer ? (
-                <motion.span
-                  key="select-category"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: reducedMotion ? 0 : 0.18 }}
-                >
-                  Seleccionar categoría
-                </motion.span>
               ) : (
                 <motion.span
                   key="idle"
@@ -1211,8 +1199,9 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
               )}
             </AnimatePresence>
           </motion.button>
+          {amountError && <p role="alert" className="py-1 text-center text-sm font-semibold text-danger">{amountError}</p>}
           <span className="sr-only" aria-live="polite">
-            {saved ? 'Movimiento guardado' : amountError || categoryError}
+            {saved ? 'Movimiento guardado' : amountError}
           </span>
         </footer>
       </motion.div>
@@ -1223,6 +1212,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
         onSelectAccount={(acc) => {
           setAccountId(acc.id)
           rememberLastAccountId(acc.id)
+          setCustomRate(null)
           setCurrency(acc.currency)
           setIsManageAccountsOpen(false)
         }}
@@ -1234,7 +1224,6 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
         defaultType={type === 'transfer' ? 'expense' : type}
         onCategoryCreated={(newCat) => {
           setCategoryId(newCat.id)
-          setCategoryError('')
         }}
       />
     </div>

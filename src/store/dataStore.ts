@@ -86,6 +86,7 @@ interface DataState {
 
   // Transaction Actions
   addTransaction: (input: CreateTransactionInput) => Transaction
+  saveTransaction: (input: CreateTransactionInput, requestId: string) => Promise<Transaction>
   addPendingTransaction: (input: CreateTransactionInput, requestId: string) => Promise<Transaction>
   settleTransaction: (id: string, amount?: number, confirmExcess?: boolean) => Promise<void>
   releaseTransaction: (id: string) => Promise<void>
@@ -407,6 +408,21 @@ export const useDataStore = create<DataState>()(
         set((state) => ({ transactions: [transaction, ...state.transactions] }))
         return transaction
       },
+
+      saveTransaction: (input, requestId) => changeFinancialRecords((state) => {
+        if (!state.accounts.some((account) => account.id === input.account_id)) throw new Error('Selecciona una cuenta válida')
+        if (input.settlement_status === 'pending') throw new Error('Usa el registro atómico de pendientes')
+        const existing = state.transactions.find((transaction) => transaction.id === requestId)
+        if (existing) {
+          if (existing.type !== input.type || existing.amount !== input.amount || existing.account_id !== input.account_id ||
+            existing.currency !== input.currency || existing.category_id !== input.category_id || existing.date !== input.date) {
+            throw new Error('Identificador de operación duplicado')
+          }
+          return { patch: { transfers: state.transfers, transactions: state.transactions }, result: existing }
+        }
+        const transaction = buildTransaction(input, state, requestId)
+        return { patch: { transfers: state.transfers, transactions: [transaction, ...state.transactions] }, result: transaction }
+      }),
 
       addPendingTransaction: (input, requestId) => changeFinancialRecords((state) => {
         if (!state.accounts.some((a) => a.id === input.account_id)) throw new Error('Selecciona una cuenta válida')

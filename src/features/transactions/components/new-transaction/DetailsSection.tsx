@@ -63,7 +63,7 @@ export function DetailsSection({
         </span>
         <div className="flex items-center gap-2">
           {!selectedId && (
-            <span className="text-[11px] font-medium text-muted/70">Requerida</span>
+            <span className="text-[11px] font-medium text-muted/70">Opcional</span>
           )}
           {onOpenCreateCategory && (
             <button
