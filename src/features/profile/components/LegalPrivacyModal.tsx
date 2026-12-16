@@ -112,7 +112,7 @@ export function LegalPrivacyModal({
                 <section className="space-y-1.5">
                   <h3 className="font-bold text-white text-sm">2. Ausencia de rastreadores y publicidad</h3>
                   <p>
-                    Finly consulta un servicio público de tasas cuando hay conexión. Esa solicitud puede compartir datos técnicos de conexión con el proveedor. Si activas el diagnóstico y hay un servicio configurado, se envían códigos de fallos y la hora aproximada. El envío excluye montos, notas y datos de tus cuentas.
+                    Finly consulta un servicio público de tasas cuando hay conexión. Esa solicitud puede compartir datos técnicos de conexión con el proveedor. Si activas el diagnóstico y hay un servicio configurado, se envían códigos de fallos y la hora aproximada. La medición opcional del piloto guarda conteos en el dispositivo y solo se comparte si descargas y entregas el resumen. Ninguno incluye montos, notas ni datos de tus cuentas.
                   </p>
                 </section>
 

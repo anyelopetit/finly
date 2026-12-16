@@ -99,3 +99,13 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Libro local sin dependencia de red. Sin montos, notas, cuentas ni credenciales en diagnósticos. |
 | Responsabilidad | Fundador para salida y soporte; operador del destino pendiente antes de activar staging. |
 | Prueba | Consentimiento, revocación, deduplicación y alerta simulada en móvil y escritorio. La recepción real requiere staging. |
+
+## M1 · Medición del piloto
+
+| Punto | Acuerdo |
+|---|---|
+| Resultado | Conteos voluntarios de activación, captura y retorno en segunda semana. |
+| Entradas | Plan de validación, bienvenida, formulario de movimientos y Ajustes. |
+| Restricciones | Registro local y exportación manual. Sin datos financieros ni envío automático. |
+| Responsabilidad | El fundador reúne muestras consentidas y registra resultados agregados. |
+| Prueba | Conteos, reintentos, pausa, borrado de resumen y Chrome offline en dos tamaños. |

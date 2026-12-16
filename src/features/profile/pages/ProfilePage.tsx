@@ -11,6 +11,7 @@ import { exportAccountsCsv, exportTransactionsCsv, exportWorkspaceJson } from '@
 import { ProfileForm } from '../components/ProfileForm'
 import { PreferencesSection } from '../components/PreferencesSection'
 import { DiagnosticsSection } from '../components/DiagnosticsSection'
+import { PilotConsent } from '../components/PilotConsent'
 import { DemoDataSection } from '../components/DemoDataSection'
 import { LegalPrivacyModal } from '../components/LegalPrivacyModal'
 import type { Profile } from '@/types'
@@ -104,6 +105,7 @@ export default function ProfilePage() {
       {/* Preferences Section */}
       <PreferencesSection />
       <DiagnosticsSection />
+      <PilotConsent />
 
       {/* Plan */}
       <div className="flex items-center justify-between gap-3 rounded-3xl border border-outline-variant/30 bg-surface-container p-5">

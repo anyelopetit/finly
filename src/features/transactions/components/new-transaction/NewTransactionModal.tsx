@@ -49,6 +49,7 @@ import { CreateCategoryModal } from '@/features/categories/components/CreateCate
 import { haptics } from '@/lib/haptics'
 import { RefundModal } from '../RefundModal'
 import { QuickLog } from './QuickLog'
+import { pilotTracker } from '@/lib/pilotMetrics'
 
 const EASE = [0.32, 0.72, 0, 1] as const
 
@@ -117,6 +118,17 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   const [transferStep, setTransferStep] = useState(1)
   const [pending, setPending] = useState(false)
   const pendingRequestId = useRef(`tx-${crypto.randomUUID()}`)
+  const capture = useRef<ReturnType<typeof pilotTracker.startCapture>>(null)
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    if (!capture.current && !useDataStore.getState().isDemoMode) capture.current = pilotTracker.startCapture()
+    return () => {
+      mounted.current = false
+      // Strict Mode replays effects on mount. Only count a real unmount as abandonment.
+      queueMicrotask(() => { if (!mounted.current) capture.current?.(false) })
+    }
+  }, [])
   const [categoryId, setCategoryId] = useState('')
   const [subcategory, setSubcategory] = useState<string | null>(null)
   const [isManageAccountsOpen, setIsManageAccountsOpen] = useState(false)
@@ -420,6 +432,8 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
       return
     }
 
+    const book = useDataStore.getState()
+    const firstCapture = book.transactions.length === 0 && book.transfers.length === 0
     if (isTransfer) {
       if (transferSubmitting.current) return
       if (accounts.length < 2) {
@@ -466,6 +480,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
       }
 
       haptics.success()
+      capture.current?.(true, firstCapture)
       setSaved(true)
       setEditing(false)
       window.setTimeout(onClose, reducedMotion ? 100 : 280)
@@ -503,6 +518,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
     } finally { transferSubmitting.current = false; setSavingTransfer(false) }
 
     haptics.success()
+    capture.current?.(true, firstCapture)
     setLastCreatedTransactionId(transaction.id)
     setTokens([])
     setEntry(toEntryValue(value))

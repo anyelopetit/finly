@@ -8,6 +8,7 @@
 | Respaldo JSON/CSV | Archivo descargado por el usuario | Recuperación o exportación. El usuario controla sus copias y su eliminación. |
 | Tasas públicas | Solicitud al proxy local y, si falla, a bcv.today | Actualizar referencias. El proveedor recibe datos técnicos de conexión, como la IP. Finly conserva el historial de tasas localmente. La retención del proveedor debe revisarse antes de publicar. |
 | Diagnóstico voluntario | Código de fallo permitido y minuto aproximado al destino HTTPS configurado | Detectar fallos durante el piloto. Desactivado por defecto. Sin destino configurado no se envía nada. El destino también recibe datos técnicos de conexión. |
+| Medición voluntaria del piloto | Conteos diarios, duración del primer registro e identificador aleatorio local | Medir activación y retorno. Se conserva en el dispositivo hasta que el usuario borra el resumen. Solo sale si el usuario lo descarga y decide compartirlo. |
 | Nube, OCR remoto, cobros y cuentas | No habilitados en esta versión | No se envían libros ni comprobantes mediante estas funciones. Requieren sus propios controles y revisión previa. |
 
 Los mensajes de error, rutas, montos, notas, nombres de cuentas y credenciales no forman parte del diagnóstico. Los códigos se limitan por minuto en cada sesión. No se graban sesiones. El usuario puede retirar su consentimiento en Ajustes. Los errores de envío no bloquean el libro.

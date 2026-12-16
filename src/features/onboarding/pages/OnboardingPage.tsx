@@ -9,6 +9,8 @@ import { OnboardingStep3 } from '../components/OnboardingStep3'
 import { ACCOUNT_CURRENCIES, currencyMeta } from '@/lib/currency'
 import type { Currency } from '@/types'
 import { ArrowRight, Check, Lock, Wallet } from 'lucide-react'
+import { pilotTracker } from '@/lib/pilotMetrics'
+import { PilotConsent } from '@/features/profile/components/PilotConsent'
 
 export default function OnboardingPage() {
   const navigate = useNavigate()
@@ -50,6 +52,7 @@ export default function OnboardingPage() {
     }
     setActiveCurrency(selectedCurrency)
     localStorage.setItem('finly_onboarding_completed', 'true')
+    if (!useDataStore.getState().isDemoMode) pilotTracker.onboardingCompleted()
     navigate('/')
   }
 
@@ -180,6 +183,7 @@ export default function OnboardingPage() {
       </div>
 
       <div className="z-10 space-y-4 pb-4">
+        {step === 1 && <PilotConsent compact />}
         <div className="flex justify-center gap-2">
           {[1, 2, 3].map((s) => (
             <div

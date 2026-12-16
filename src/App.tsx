@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-
 import { AppShell } from '@/components/layout/AppShell'
 import { useCurrencyStore } from '@/store'
 import { useDataStore } from '@/store/dataStore'
+import { pilotTracker } from '@/lib/pilotMetrics'
 
 import { DashboardPage } from '@/features/dashboard'
 import {
@@ -22,6 +23,18 @@ export default function App() {
   const isOnboarding = location.pathname === '/onboarding'
   const syncRates = useCurrencyStore((s) => s.syncRates)
   const accountsCount = useDataStore((s) => s.accounts.length)
+
+  useEffect(() => {
+    const opened = () => { if (!useDataStore.getState().isDemoMode) pilotTracker.opened() }
+    const onVisible = () => { if (document.visibilityState === 'visible') opened() }
+    opened()
+    window.addEventListener('pageshow', opened)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('pageshow', opened)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
 
   // R7: a brand-new device starts in the empty state, so the first run is the
   // three-step onboarding. Existing users already have an account and skip it.
