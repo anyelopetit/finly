@@ -91,7 +91,7 @@ function SectionHeader({
         {title}
       </span>
       {hint && (
-        <span className="text-[11px] font-medium text-on-surface-variant/70">{hint}</span>
+        <span className="text-xs font-medium text-on-surface-variant">{hint}</span>
       )}
     </div>
   )
