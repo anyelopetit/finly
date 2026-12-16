@@ -101,7 +101,7 @@ export const sumExpenses = (transactions: Transaction[]): number => {
       if (t.settlement_status !== 'settled') return total
       if (t.type === 'expense' && (t.nature === 'consumption' || t.nature === 'interest_cost')) return total + t.amount
       if (t.nature === 'refund' && t.linked_transaction_id) return total - t.amount
-      if (t.nature === 'internal_transfer') return total + (t.transfer_fee_minor || 0)
+      if (t.nature === 'internal_transfer' && t.transfer_direction === 'out') return total + (t.transfer_fee_minor || 0)
       return total
     }, 0)
   )

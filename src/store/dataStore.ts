@@ -15,12 +15,14 @@ import type {
   Transaction,
   Transfer,
   ExchangeRateRecord,
+  LinkTransferOptions,
 } from '@/types'
 import { useCurrencyStore } from '@/store'
 import { toMinor } from '@/lib/money'
 import { convertMinor, normalizeRate } from '@/lib/fx'
 import { defaultNature, normalizeTransaction, validateTransactionChange } from '@/lib/transactionNature'
-import { replaceStoredWorkspace, workspaceStorage } from '@/store/workspaceStorage'
+import { commitStoredWorkspace, replaceStoredWorkspace, setWorkspaceSnapshotReader, skipNextWorkspaceWrite, workspaceStorage } from '@/store/workspaceStorage'
+import { buildTransfer, linkTransfer, unlinkTransferRecords } from '@/lib/transfers'
 import {
   DEMO_ACCOUNTS,
   DEMO_CATEGORIES,
@@ -38,7 +40,6 @@ import {
 
 const REAL_DATA_BACKUP_KEY = 'finly-real-data-backup'
 const LAST_ACCOUNT_KEY = 'finly-last-account'
-const TRANSFER_CATEGORY_ID = 'transfer'
 let realWorkspaceInDemo: WorkspaceData | null = null
 
 function restoreRateHistory(rateHistory: ExchangeRateRecord[]) {
@@ -80,12 +81,15 @@ interface DataState {
 
   // Transaction Actions
   addTransaction: (input: CreateTransactionInput) => Transaction
-  deleteTransaction: (id: string) => void
+  deleteTransaction: (id: string) => void | Promise<void>
   updateTransaction: (id: string, updates: Partial<Transaction>) => void
 
   // Transfer Actions
-  addTransfer: (input: CreateTransferInput) => Transfer
-  deleteTransfer: (id: string) => void
+  addTransfer: (input: CreateTransferInput) => Promise<Transfer>
+  editTransfer: (id: string, input: CreateTransferInput) => Promise<void>
+  linkAsTransfer: (options: LinkTransferOptions) => Promise<Transfer>
+  unlinkTransfer: (id: string) => Promise<void>
+  deleteTransfer: (id: string) => Promise<void>
 
   // Goal Actions
   addGoal: (input: CreateGoalInput) => Goal
@@ -124,6 +128,53 @@ const snapshotWorkspace = (state: DataState): WorkspaceData => ({
   debts: state.debts,
   rateHistory: useCurrencyStore.getState().ratesHistory,
 })
+
+let transferChanges: Promise<unknown> = Promise.resolve()
+function mergeChanges<T extends { id: string }>(before: T[], after: T[], current: T[]): T[] {
+  const previous = new Map(before.map((item) => [item.id, item]))
+  const latest = new Map(current.map((item) => [item.id, item]))
+  const afterIds = new Set(after.map((item) => item.id))
+  return [
+    ...after.flatMap((item) => previous.get(item.id) === item
+      ? (latest.has(item.id) ? [latest.get(item.id)!] : []) : [item]),
+    ...current.filter((item) => !previous.has(item.id) && !afterIds.has(item.id)),
+  ]
+}
+
+function serializeCurrentWorkspace() {
+  const state = useDataStore.getState()
+  const workspace = state.isDemoMode && realWorkspaceInDemo ? realWorkspaceInDemo : snapshotWorkspace(state)
+  return JSON.stringify({ state: { ...workspace, moneyUnit: 'minor', isDemoMode: state.isDemoMode && !realWorkspaceInDemo }, version: 5 })
+}
+
+function changeTransfers<T>(change: (state: DataState) => {
+  patch: Pick<DataState, 'transactions' | 'transfers'>; result: T
+}): Promise<T> {
+  const operation = transferChanges.then(async () => {
+    const state = useDataStore.getState()
+    const { patch, result } = change(state)
+    const apply = () => {
+      const current = useDataStore.getState()
+      skipNextWorkspaceWrite()
+      useDataStore.setState({
+        transfers: mergeChanges(state.transfers, patch.transfers, current.transfers),
+        transactions: mergeChanges(state.transactions, patch.transactions, current.transactions),
+      })
+    }
+    if (!state.isDemoMode) {
+      const workspace = { ...snapshotWorkspace(state), ...patch, moneyUnit: 'minor', isDemoMode: false }
+      await commitStoredWorkspace('finly-local-storage-data', JSON.stringify({ state: workspace, version: 5 }), apply)
+    } else apply()
+    return result
+  })
+  transferChanges = operation.catch(() => {})
+  return operation
+}
+
+function transferFx() {
+  const rates = useCurrencyStore.getState()
+  return { usd: rates.exchangeRate, usdt: rates.usdtRate, eur: rates.eurRate }
+}
 
 /** Converts a legacy (major units) workspace into the current minor-unit model. */
 const migrateWorkspaceToMinor = (workspace: WorkspaceData): WorkspaceData => ({
@@ -332,8 +383,7 @@ export const useDataStore = create<DataState>()(
 
         // Deleting one leg of a transfer must remove the whole operation.
         if (target.transfer_id) {
-          get().deleteTransfer(target.transfer_id)
-          return
+          return get().deleteTransfer(target.transfer_id)
         }
 
         set((state) => ({
@@ -363,110 +413,52 @@ export const useDataStore = create<DataState>()(
         }))
       },
 
-      addTransfer: (input) => {
-        const state = get()
-        const from = state.accounts.find((account) => account.id === input.from_account_id)
-        const to = state.accounts.find((account) => account.id === input.to_account_id)
-        if (!from) throw new Error('La cuenta de origen no existe')
-        if (!to) throw new Error('La cuenta de destino no existe')
-        if (from.id === to.id) throw new Error('Elige dos cuentas distintas')
+      addTransfer: (input) => changeTransfers((state) => {
+        const existing = input.request_id && state.transfers.find((t) => t.id === input.request_id)
+        if (existing) return { patch: { transfers: state.transfers, transactions: state.transactions }, result: existing }
+        const { transfer, legs } = buildTransfer(input, state.accounts, state.profile.id, transferFx())
+        return { patch: { transfers: [transfer, ...state.transfers], transactions: [...legs, ...state.transactions] }, result: transfer }
+      }),
 
-        const nowIso = new Date().toISOString()
-        const currencyState = useCurrencyStore.getState()
-        const fx = {
-          usd: normalizeRate(input.exchange_rate) || normalizeRate(currencyState.exchangeRate) || 1,
-          usdt: normalizeRate(input.market_rate) || normalizeRate(currencyState.usdtRate) || 1,
-        }
+      linkAsTransfer: (options) => changeTransfers((state) => {
+        const { transfer, legs } = linkTransfer(options, state.transactions, state.accounts, transferFx())
+        const byId = new Map(legs.map((leg) => [leg.id, leg]))
+        return { patch: { transfers: [transfer, ...state.transfers],
+          transactions: state.transactions.map((t) => byId.get(t.id) ?? t) }, result: transfer }
+      }),
 
-        const amountIn = toMinor(input.amount)
-        if (!amountIn || amountIn <= 0) throw new Error('Ingresa un monto mayor a 0')
+      editTransfer: (id, input) => changeTransfers((state) => {
+        const current = state.transfers.find((t) => t.id === id)
+        const oldLegs = state.transactions.filter((t) => t.transfer_id === id)
+        const out = oldLegs.find((t) => t.transfer_direction === 'out')
+        const incoming = oldLegs.find((t) => t.transfer_direction === 'in')
+        if (!current || !out || !incoming || oldLegs.length !== 2) throw new Error('La transferencia está incompleta')
+        const built = buildTransfer(input, state.accounts, state.profile.id, transferFx())
+        const updated: Transfer = { ...built.transfer, id, created_at: current.created_at,
+          original_transactions: current.original_transactions }
+        const replacements = new Map([
+          [out.id, { ...out, ...built.legs[0], id: out.id, transfer_id: id, created_at: out.created_at }],
+          [incoming.id, { ...incoming, ...built.legs[1], id: incoming.id, transfer_id: id,
+            transfer_fee_minor: undefined, created_at: incoming.created_at }],
+        ])
+        return { patch: { transfers: state.transfers.map((t) => t.id === id ? updated : t),
+          transactions: state.transactions.map((t) => replacements.get(t.id) ?? t) }, result: undefined }
+      }),
 
-        const feeMinor = toMinor(input.fee || 0)
-        const amountOut = convertMinor(amountIn, to.currency, from.currency, fx)
-        const sourceTotal = amountOut + feeMinor
+      unlinkTransfer: (id) => changeTransfers((state) => {
+        const transfer = state.transfers.find((t) => t.id === id)
+        if (!transfer) throw new Error('La transferencia no existe')
+        const restored = unlinkTransferRecords(transfer, state.transactions.filter((t) => t.transfer_id === id))
+        const byId = new Map(restored.map((t) => [t.id, t]))
+        return { patch: { transfers: state.transfers.filter((t) => t.id !== id),
+          transactions: state.transactions.map((t) => byId.get(t.id) ?? t) }, result: undefined }
+      }),
 
-        const transferId = `tr-${Date.now()}`
-        const rateDate =
-          input.exchange_rate_date || currencyState.effectiveDate || nowIso.split('T')[0]
-
-        const transfer: Transfer = {
-          id: transferId,
-          user_id: state.profile.id,
-          from_account_id: from.id,
-          to_account_id: to.id,
-          amount_out: amountOut,
-          currency_out: from.currency,
-          amount_in: amountIn,
-          currency_in: to.currency,
-          fee_amount: feeMinor,
-          exchange_rate: fx.usd,
-          market_rate: fx.usdt,
-          exchange_rate_source: input.exchange_rate_source || currencyState.source || 'BCV',
-          exchange_rate_date: rateDate,
-          note: input.note?.trim() || null,
-          date: input.date,
-          created_at: nowIso,
-          updated_at: nowIso,
-        }
-
-        const base = {
-          user_id: state.profile.id,
-          category_id: TRANSFER_CATEGORY_ID,
-          tags: [],
-          date: input.date,
-          exchange_rate: fx.usd,
-          market_rate: fx.usdt,
-          exchange_rate_source: transfer.exchange_rate_source,
-          exchange_rate_date: rateDate,
-          transfer_id: transferId,
-          created_at: nowIso,
-          updated_at: nowIso,
-        }
-
-        const outLeg: Transaction = {
-          ...base,
-          id: `tx-${transferId}-out`,
-          type: 'expense',
-          nature: 'internal_transfer',
-          settlement_status: 'settled',
-          transfer_fee_minor: feeMinor,
-          amount: sourceTotal,
-          currency: from.currency,
-          account_id: from.id,
-          description: input.note?.trim() || `Transferencia a ${to.name}`,
-          transfer_direction: 'out',
-          equivalent_amount: convertMinor(sourceTotal, from.currency, from.currency === 'VES' ? 'USD' : 'VES', fx),
-        }
-
-        const inLeg: Transaction = {
-          ...base,
-          id: `tx-${transferId}-in`,
-          type: 'income',
-          nature: 'internal_transfer',
-          settlement_status: 'settled',
-          amount: amountIn,
-          currency: to.currency,
-          account_id: to.id,
-          description: input.note?.trim() || `Transferencia desde ${from.name}`,
-          transfer_direction: 'in',
-          equivalent_amount: convertMinor(amountIn, to.currency, to.currency === 'VES' ? 'USD' : 'VES', fx),
-        }
-
-        // One logical write: transfer + both legs.
-        set((s) => ({
-          transfers: [transfer, ...s.transfers],
-          transactions: [inLeg, outLeg, ...s.transactions],
-        }))
-
-        return transfer
-      },
-
-      deleteTransfer: (id) => {
-        set((state) => ({
-          transfers: state.transfers.filter((transfer) => transfer.id !== id),
-          transactions: state.transactions.filter((transaction) => transaction.transfer_id !== id),
-        }))
-      },
+      deleteTransfer: (id) => changeTransfers((state) => {
+        if (!state.transfers.some((t) => t.id === id)) throw new Error('La transferencia no existe')
+        return { patch: { transfers: state.transfers.filter((t) => t.id !== id),
+          transactions: state.transactions.filter((t) => t.transfer_id !== id) }, result: undefined }
+      }),
 
       addGoal: (input) => {
         const nowIso = new Date().toISOString()
@@ -783,11 +775,13 @@ export const restoreMigrationBackup = async (): Promise<boolean> => {
 export async function replaceWorkspace(workspace: WorkspaceData, isDemoMode = false) {
   const state = { ...workspace, moneyUnit: 'minor', isDemoMode }
   await replaceStoredWorkspace('finly-local-storage-data', JSON.stringify({ state, version: 5 }))
-  if (workspace.rateHistory) restoreRateHistory(workspace.rateHistory)
+  skipNextWorkspaceWrite()
   useDataStore.setState(state as Partial<DataState>)
+  if (workspace.rateHistory) restoreRateHistory(workspace.rateHistory)
 }
 
 export function subscribeToRateHistory() {
+  setWorkspaceSnapshotReader(serializeCurrentWorkspace)
   return useCurrencyStore.subscribe((state, previous) => {
     if (state.ratesHistory !== previous.ratesHistory && useDataStore.persist.hasHydrated()) {
       useDataStore.setState({ rateHistory: state.ratesHistory })

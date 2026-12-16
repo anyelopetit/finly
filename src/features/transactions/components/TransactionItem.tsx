@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import type { Transaction } from '@/types'
 import { formatCurrency } from '@/lib/calculations'
 import { usePrivacyStore, useUIStore } from '@/store'
+import { useDataStore } from '@/store/dataStore'
 import { CategoryIcon } from '@/components/common/CategoryIcon'
 import { format, parseISO, isToday, isYesterday } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -13,6 +14,7 @@ import { cn } from '@/lib/utils'
 interface TransactionItemProps {
   transaction: Transaction
   index?: number
+  accountId?: string
 }
 
 const categoryColors: Record<string, string> = {
@@ -27,10 +29,12 @@ function formatRelativeDate(dateStr: string): string {
   return format(date, 'd MMM', { locale: es })
 }
 
-export function TransactionItem({ transaction, index = 0 }: TransactionItemProps) {
+export function TransactionItem({ transaction, index = 0, accountId }: TransactionItemProps) {
   const navigate = useNavigate()
   const { isHidden } = usePrivacyStore()
   const { lastCreatedTransactionId, setLastCreatedTransactionId } = useUIStore()
+  const accounts = useDataStore((state) => state.accounts)
+  const transfer = useDataStore((state) => state.transfers.find((t) => t.id === transaction.transfer_id))
 
   const isNewlyCreated = lastCreatedTransactionId === transaction.id
 
@@ -55,9 +59,10 @@ export function TransactionItem({ transaction, index = 0 }: TransactionItemProps
     : isIncome
       ? 'text-secondary font-bold'
       : 'text-on-surface font-bold'
-  const amountPrefix = isTransfer ? '' : isIncome ? '+' : '-'
-  const title = isTransfer
-    ? transaction.description || 'Transferencia'
+  const amountPrefix = isTransfer ? (accountId ? (transaction.transfer_direction === 'in' ? '+' : '-') : '') : isIncome ? '+' : '-'
+  const title = isTransfer && transfer
+    ? `${accounts.find((a) => a.id === transfer.from_account_id)?.name ?? 'Origen'} → ${accounts.find((a) => a.id === transfer.to_account_id)?.name ?? 'Destino'}`
+    : isTransfer ? transaction.description || 'Transferencia'
     : transaction.description ?? transaction.category?.name ?? 'Movimiento'
   const meta = isTransfer
     ? `Transferencia · ${formatRelativeDate(transaction.date)}`

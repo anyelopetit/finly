@@ -223,6 +223,7 @@ export interface Transaction {
   // Exchange rate snapshot at movement creation
   exchange_rate?: number // VES per 1 USD, e.g. 919.8227
   market_rate?: number // VES per 1 USDT at creation (market / P2P)
+  eur_rate?: number
   exchange_rate_source?: RateSource
   exchange_rate_date?: string // effective date of the rate (YYYY-MM-DD)
   equivalent_amount?: number // converted amount in minor units (opposite currency)
@@ -276,8 +277,11 @@ export interface Transfer {
   amount_in: number // minor units in `currency_in`
   currency_in: Currency
   fee_amount: number // minor units in `currency_out`
+  fx_spread_minor?: number // signed difference in source currency
+  original_transactions?: [Transaction, Transaction]
   exchange_rate: number // VES per 1 USD snapshot
   market_rate: number // VES per 1 USDT snapshot
+  eur_rate?: number
   exchange_rate_source: RateSource
   exchange_rate_date: string
   note: string | null
@@ -287,17 +291,31 @@ export interface Transfer {
 }
 
 export interface CreateTransferInput {
+  request_id?: string
   from_account_id: string
   to_account_id: string
   /** Amount the destination should receive, in `to` account currency major units. */
   amount: number
+  /** Gross source debit in major units, including fee and exchange difference. */
+  source_total?: number
   fee?: number
   note?: string
   date: string
   exchange_rate?: number
   market_rate?: number
+  eur_rate?: number
   exchange_rate_source?: RateSource
   exchange_rate_date?: string
+}
+
+export interface LinkTransferOptions {
+  outTxId: string
+  inTxId: string
+  policy: 'fx_spread' | 'full_fee' | 'custom_fee'
+  feeMinor?: number
+  exchange_rate?: number
+  market_rate?: number
+  eur_rate?: number
 }
 
 // ----- Savings Goals -----

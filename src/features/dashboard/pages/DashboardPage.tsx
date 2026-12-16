@@ -355,7 +355,7 @@ export default function DashboardPage() {
           <motion.div layout className="space-y-1">
             <AnimatePresence initial={false}>
               {contextualMovements.map((t, i) => (
-                <TransactionItem key={t.id} transaction={t} index={i} />
+                <TransactionItem key={t.id} transaction={t} index={i} accountId={activeAccount?.id} />
               ))}
             </AnimatePresence>
           </motion.div>

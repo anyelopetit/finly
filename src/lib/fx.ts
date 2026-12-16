@@ -94,11 +94,12 @@ export const convertMajor = (
 
 /** The rate snapshot that belongs to a movement, with an app-level fallback. */
 export const fxForTransaction = (
-  transaction: Pick<Transaction, 'exchange_rate' | 'market_rate'> | null | undefined,
+  transaction: Pick<Transaction, 'exchange_rate' | 'market_rate' | 'eur_rate'> | null | undefined,
   fallback: FxSnapshot
 ): FxSnapshot => ({
   usd: normalizeRate(transaction?.exchange_rate) || fallback.usd,
   usdt: normalizeRate(transaction?.market_rate) || fallback.usdt,
+  eur: normalizeRate(transaction?.eur_rate) || fallback.eur,
 })
 
 /** Adds up entries that may live in different currencies. */

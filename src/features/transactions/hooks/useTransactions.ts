@@ -128,7 +128,7 @@ export function useTransactions() {
     return transactions.filter((transaction) => {
       const isTransfer = Boolean(transaction.transfer_id)
       // Each transfer renders once, from its outgoing leg.
-      if (transaction.transfer_direction === 'in') return false
+      if (transaction.transfer_direction === 'in' && filters.accountId === 'all') return false
       if (filterType === 'transfer') {
         if (!isTransfer) return false
       } else if (filterType === 'all') {

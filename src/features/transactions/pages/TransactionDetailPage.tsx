@@ -2,6 +2,8 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { useTransactions } from '../hooks/useTransactions'
 import { ReceiptCard } from '../components/ReceiptCard'
+import { TransferDetail } from '../components/TransferDetail'
+import { useDataStore } from '@/store/dataStore'
 import { Button } from '@/components/ui/Button'
 import { ArrowLeft, Trash2, Receipt } from 'lucide-react'
 
@@ -9,6 +11,7 @@ export default function TransactionDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { transactions, deleteTransaction } = useTransactions()
+  const transfers = useDataStore((state) => state.transfers)
   const [error, setError] = useState('')
 
   const transaction = transactions.find((t) => t.id === id)
@@ -25,16 +28,18 @@ export default function TransactionDetailPage() {
     )
   }
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (window.confirm('¿Seguro que deseas eliminar este movimiento?')) {
       try {
-        deleteTransaction(transaction.id)
+        await deleteTransaction(transaction.id)
         navigate('/movimientos')
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'No se pudo eliminar el movimiento')
       }
     }
   }
+
+  const transfer = transfers.find((t) => t.id === transaction.transfer_id)
 
   return (
     <div className="flex flex-col w-full max-w-md mx-auto pb-8 space-y-6 pt-2">
@@ -51,11 +56,11 @@ export default function TransactionDetailPage() {
       </div>
 
       {/* Main Receipt Card with layoutId */}
-      <ReceiptCard transaction={transaction} />
+      {transfer ? <TransferDetail key={transfer.id} transfer={transfer} /> : <ReceiptCard transaction={transaction} />}
       {error && <p role="alert" className="text-error">{error}</p>}
 
       {/* Actions */}
-      <div className="flex gap-3">
+      {!transfer && <div className="flex gap-3">
         <Button
           variant="outline"
           fullWidth
@@ -73,7 +78,7 @@ export default function TransactionDetailPage() {
         >
           Aceptar
         </Button>
-      </div>
+      </div>}
     </div>
   )
 }

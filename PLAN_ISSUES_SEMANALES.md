@@ -19,3 +19,13 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Mantener el libro original, validar antes de confirmar la migración y permitir respaldo JSON sin conexión. Las interfaces avanzadas quedan para sus issues. |
 | Responsabilidad | Un único responsable de los cambios del motor, almacenamiento, ajustes y pruebas. |
 | Prueba | Matriz parametrizada, migración y fallo de escritura, restauración y recarga offline en Chrome, lint y build. |
+
+## Issue #5 · Contrato de entrega
+
+| Punto | Acuerdo |
+|---|---|
+| Resultado | Registrar, conciliar, editar, desvincular y eliminar transferencias conservando el débito bruto. |
+| Entradas | Transfer, Transaction, cuentas, tasas históricas y políticas FX y de reversión. |
+| Restricciones | Conciliación manual, escritura atómica y protección entre pestañas. Detección automática aplazada. |
+| Responsabilidad | Un responsable del dominio, persistencia, UI y pruebas de este PR. |
+| Prueba | Fixture Banesco–Binance, reversión, errores y concurrencia; test, lint, build y navegador offline en ambos tamaños. |

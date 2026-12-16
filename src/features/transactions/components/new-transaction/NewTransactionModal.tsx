@@ -89,6 +89,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
     activeCurrency,
     exchangeRate,
     usdtRate,
+    eurRate,
     effectiveDate,
     source,
     isStale,
@@ -116,6 +117,11 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   const [fromAccountId, setFromAccountId] = useState(getLastAccountId)
   const [toAccountId, setToAccountId] = useState('')
   const [fee, setFee] = useState('')
+  const [sourceTotal, setSourceTotal] = useState('')
+  const [transferRates, setTransferRates] = useState({ usd: String(exchangeRate), usdt: String(usdtRate), eur: String(eurRate) })
+  const [savingTransfer, setSavingTransfer] = useState(false)
+  const transferSubmitting = useRef(false)
+  const transferRequestId = useRef(`tr-${crypto.randomUUID()}`)
   const [amountError, setAmountError] = useState('')
   const [categoryError, setCategoryError] = useState('')
   const [saved, setSaved] = useState(false)
@@ -149,7 +155,9 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   const hasAccounts = accounts.length > 0
   const transferPreview =
     isTransfer && fromAccount && toAccount
-      ? convertMinor(toMinor(amountValue), toAccount.currency, fromAccount.currency, fx)
+      ? convertMinor(toMinor(amountValue), toAccount.currency, fromAccount.currency, {
+          usd: Number(transferRates.usd), usdt: Number(transferRates.usdt), eur: Number(transferRates.eur),
+        })
       : 0
 
   useEffect(() => {
@@ -373,7 +381,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
     onClose()
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (saved) return
     if (accounts.length === 0 || !accounts.some((account) => account.id === accountId)) {
       setIsManageAccountsOpen(true)
@@ -403,6 +411,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
     }
 
     if (isTransfer) {
+      if (transferSubmitting.current) return
       if (accounts.length < 2) {
         setIsManageAccountsOpen(true)
         setAmountError('Necesitas dos cuentas para transferir')
@@ -414,21 +423,30 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
       }
 
       try {
-        addTransfer({
+        transferSubmitting.current = true
+        setSavingTransfer(true)
+        await addTransfer({
+          request_id: transferRequestId.current,
           from_account_id: fromAccount.id,
           to_account_id: toAccount.id,
           amount: value,
+          source_total: sourceTotal ? Number(sourceTotal) : undefined,
           fee: parseFloat(fee) || 0,
           note: description.trim() || undefined,
           date,
-          exchange_rate: roundToMicro(exchangeRate),
-          market_rate: roundToMicro(usdtRate),
-          exchange_rate_source: 'MANUAL',
+          exchange_rate: Number(transferRates.usd),
+          market_rate: Number(transferRates.usdt),
+          eur_rate: Number(transferRates.eur),
+          exchange_rate_source: transferRates.usd !== String(exchangeRate) || transferRates.usdt !== String(usdtRate) ||
+            transferRates.eur !== String(eurRate) ? 'MANUAL' : source,
           exchange_rate_date: effectiveDate,
         })
       } catch (error) {
         setAmountError(error instanceof Error ? error.message : 'No se pudo transferir')
         return
+      } finally {
+        transferSubmitting.current = false
+        setSavingTransfer(false)
       }
 
       haptics.success()
@@ -783,6 +801,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
+          {isTransfer && <p className="mt-3 text-center text-label-md font-semibold text-muted">Monto recibido en {toAccount.currency}</p>}
           <AmountDisplay
             currency={currency}
             entry={entry}
@@ -799,7 +818,23 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
 
           {isTransfer && (
             <div className="mt-1 space-y-2">
-              <div className="flex items-center justify-between rounded-[14px] border border-hairline bg-lav-tint px-3 py-2 text-[12px]">
+              <details className="rounded-[14px] border border-hairline bg-white px-3 py-2 text-[12px] text-muted">
+                <summary className="cursor-pointer font-semibold">Tasas congeladas</summary>
+                {(['usd', 'usdt', 'eur'] as const).map((key) => <label key={key} className="mt-2 flex items-center justify-between">
+                  {key.toUpperCase()} en VES
+                  <input type="number" min="0.000001" step="any" value={transferRates[key]}
+                    onChange={(event) => setTransferRates((rates) => ({ ...rates, [key]: event.target.value }))}
+                    className="w-28 rounded-lg bg-mist px-2 py-1 text-right text-ink" />
+                </label>)}
+              </details>
+              <label className="flex items-center justify-between rounded-[14px] border border-hairline bg-lav-tint px-3 py-2 text-[12px]">
+                <span className="text-muted">Débito bruto ({fromAccount.currency})</span>
+                <input type="number" inputMode="decimal" min="0" step="0.01" value={sourceTotal}
+                  onChange={(event) => setSourceTotal(event.target.value)}
+                  placeholder={((transferPreview + (Number(fee) || 0) * 100) / 100).toFixed(2)}
+                  className="w-28 rounded-lg bg-white px-2 py-1 text-right font-semibold text-ink outline-none tnum" />
+              </label>
+              <label className="flex items-center justify-between rounded-[14px] border border-hairline bg-lav-tint px-3 py-2 text-[12px]">
                 <span className="text-muted">Comisión (en {fromAccount.currency})</span>
                 <input
                   type="number"
@@ -811,13 +846,16 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
                   placeholder="0.00"
                   className="w-24 rounded-lg bg-white px-2 py-1 text-right font-semibold text-ink outline-none tnum"
                 />
-              </div>
+              </label>
               {amountValue > 0 && fromAccount.currency !== toAccount.currency && (
                 <p className="text-center text-[11.5px] font-medium text-muted">
-                  Salen {formatMoney(transferPreview / 100)} {fromAccount.currency} y llegan{' '}
+                  Capital de referencia {formatMoney(transferPreview / 100)} {fromAccount.currency} · llegan{' '}
                   {formatMoney(amountValue)} {currencyLabel(toAccount.currency)}
                 </p>
               )}
+              {amountValue > 0 && sourceTotal && <p className="text-center text-[11.5px] text-muted">
+                Brecha cambiaria {formatMoney((toMinor(Number(sourceTotal)) - transferPreview - toMinor(Number(fee) || 0)) / 100)} {fromAccount.currency}
+              </p>}
             </div>
           )}
 
@@ -1095,7 +1133,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
           <motion.button
             type="button"
             onClick={handleSave}
-            disabled={saved}
+            disabled={saved || savingTransfer}
             whileTap={saved ? undefined : { scale: 0.988 }}
             transition={{ type: 'spring', stiffness: 520, damping: 34 }}
             className={cn(
@@ -1117,9 +1155,9 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
                   className="flex items-center gap-2"
                 >
                   <Check className="h-[18px] w-[18px]" strokeWidth={2.6} />
-                  {type === 'expense' ? 'Gasto guardado' : 'Ingreso guardado'}
+                  {isTransfer ? 'Transferencia guardada' : type === 'expense' ? 'Gasto guardado' : 'Ingreso guardado'}
                 </motion.span>
-              ) : hasEnteredAmount && !categoryId ? (
+              ) : hasEnteredAmount && !categoryId && !isTransfer ? (
                 <motion.span
                   key="select-category"
                   initial={{ opacity: 0, y: 6 }}
@@ -1137,7 +1175,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: reducedMotion ? 0 : 0.18 }}
                 >
-                  {type === 'expense' ? 'Guardar gasto' : 'Guardar ingreso'}
+                  {isTransfer ? 'Guardar transferencia' : type === 'expense' ? 'Guardar gasto' : 'Guardar ingreso'}
                 </motion.span>
               )}
             </AnimatePresence>
