@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useDataStore } from '@/store/dataStore'
-import { useCurrencyStore, useEntitlementsStore, useUIStore } from '@/store'
+import { useCurrencyStore } from '@/store'
 import { Button } from '@/components/ui/Button'
 import { FinlyLogo } from '@/components/common/FinlyLogo'
 import { OnboardingStep3 } from '../components/OnboardingStep3'
 import { ACCOUNT_CURRENCIES, currencyMeta } from '@/lib/currency'
 import type { Currency } from '@/types'
-import { ArrowRight, Check, Lock, Wallet } from 'lucide-react'
+import { ArrowRight, Check, Wallet } from 'lucide-react'
 import { pilotTracker } from '@/lib/pilotMetrics'
 import { PilotConsent } from '@/features/profile/components/PilotConsent'
 import { MAX_AMOUNT } from '@/lib/money'
@@ -17,9 +17,6 @@ export default function OnboardingPage() {
   const navigate = useNavigate()
   const { profile, updateProfile, accounts, addAccount } = useDataStore()
   const { activeCurrency, setActiveCurrency } = useCurrencyStore()
-  const plan = useEntitlementsStore((state) => state.plan)
-  const openPlusSheet = useUIStore((state) => state.openPlusSheet)
-  const isPlus = plan === 'plus'
 
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [selectedCurrency, setSelectedCurrency] = useState<Currency>(activeCurrency)
@@ -28,10 +25,6 @@ export default function OnboardingPage() {
   const [balanceError, setBalanceError] = useState('')
 
   const chooseCurrency = (currency: Currency) => {
-    if (currency === 'USDT' && !isPlus) {
-      openPlusSheet('usdt')
-      return
-    }
     setSelectedCurrency(currency)
   }
 
@@ -129,13 +122,12 @@ export default function OnboardingPage() {
               <div className="space-y-1 text-center">
                 <h1 className="text-headline-md font-bold text-on-surface">¿En qué moneda vives?</h1>
                 <p className="text-body-sm text-on-surface-variant">
-                  Puedes cambiarla o tener cuentas en las dos.
+                  Puedes cambiarla o tener cuentas en distintas monedas.
                 </p>
               </div>
               <div className="space-y-2">
                 {ACCOUNT_CURRENCIES.map((currency) => {
                   const meta = currencyMeta(currency)
-                  const locked = currency === 'USDT' && !isPlus
                   const active = selectedCurrency === currency
                   return (
                     <button
@@ -159,12 +151,10 @@ export default function OnboardingPage() {
                             ? 'Dólares en efectivo, Zelle o billeteras'
                             : currency === 'VES'
                               ? 'Bolívares en bancos y pago móvil'
-                              : 'Stablecoin con tasa de mercado'}
+                              : currency === 'EUR' ? 'Euros en efectivo o cuentas' : 'USDT con tasa de mercado'}
                         </span>
                       </span>
-                      {locked ? (
-                        <Lock className="h-4 w-4 text-on-surface-variant/60" />
-                      ) : active ? (
+                      {active ? (
                         <Check className="h-5 w-5 text-primary" strokeWidth={3} />
                       ) : null}
                     </button>
@@ -183,8 +173,6 @@ export default function OnboardingPage() {
               initialBalance={initialBalance}
               setInitialBalance={(value) => { setInitialBalance(value); setBalanceError('') }}
               error={balanceError}
-              isPlus={isPlus}
-              onRequestPlus={() => openPlusSheet('usdt')}
             />
           )}
         </AnimatePresence>
