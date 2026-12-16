@@ -8,6 +8,7 @@ import type {
   Transaction,
 } from '@/types'
 import { convertMinor, fxForTransaction } from '@/lib/fx'
+import { matchesMovementFilter } from '@/lib/movementPresentation'
 
 export type TransactionKindFilter = 'all' | 'expense' | 'income' | 'transfer'
 
@@ -126,17 +127,9 @@ export function useTransactions() {
     const query = search.trim().toLowerCase()
 
     return transactions.filter((transaction) => {
-      const isTransfer = Boolean(transaction.transfer_id)
       // Each transfer renders once, from its outgoing leg.
       if (transaction.transfer_direction === 'in' && filters.accountId === 'all') return false
-      if (filterType === 'transfer') {
-        if (!isTransfer) return false
-      } else if (filterType === 'all') {
-        // Everything, including transfers.
-      } else {
-        if (isTransfer) return false
-        if (transaction.type !== filterType) return false
-      }
+      if (!matchesMovementFilter(transaction, filterType)) return false
       if (filters.currency !== 'all' && transaction.currency !== filters.currency) {
         return false
       }

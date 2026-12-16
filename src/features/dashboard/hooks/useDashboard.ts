@@ -70,10 +70,6 @@ export function useDashboard() {
     [accounts, accountBalances, activeCurrency, fxSnapshot]
   )
 
-  const netFlow = currentFinancials.total_income - currentFinancials.total_expenses
-  const previousBalance = currentBalance - netFlow
-  const changePercent = previousBalance > 0 ? (netFlow / previousBalance) * 100 : 0
-
   // 6-month spending rhythm
   const spendingData = useMemo(() => {
     return Array.from({ length: 6 }, (_, i) => {
@@ -115,7 +111,6 @@ export function useDashboard() {
     nativeTotals,
     accountBalances,
     accountPositions,
-    changePercent,
     spendingData,
     insights,
     recentTransactions,
