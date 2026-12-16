@@ -7,7 +7,10 @@ import { RefundResolutionDialog } from '../components/RefundResolutionDialog'
 import { EditExpenseDialog } from '../components/EditExpenseDialog'
 import { ExpenseNetBreakdown } from '../components/ExpenseNetBreakdown'
 import { PendingTransactionDialog } from '../components/PendingTransactionDialog'
-import { useUIStore } from '@/store'
+import { useUIStore, usePrivacyStore } from '@/store'
+import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
+import { calculateAccountPositions } from '@/lib/accounts'
+import { formatCurrency } from '@/lib/calculations'
 import { isRefundableExpense } from '@/lib/refunds'
 import { useDataStore } from '@/store/dataStore'
 import { Button } from '@/components/ui/Button'
@@ -18,8 +21,10 @@ export default function TransactionDetailPage() {
   const navigate = useNavigate()
   const { transactions, deleteTransaction } = useTransactions()
   const transfers = useDataStore((state) => state.transfers)
-  const [error, setError] = useState('')
-  const [dialog, setDialog] = useState<'resolve' | 'edit' | 'settle' | 'release' | null>(null)
+  const accounts = useDataStore((state) => state.accounts)
+  const hidden = usePrivacyStore((state) => state.isHidden)
+  const showNotice = useUIStore((state) => state.showNotice)
+  const [dialog, setDialog] = useState<'resolve' | 'edit' | 'settle' | 'release' | 'delete' | null>(null)
   const openRefund = useUIStore((s) => s.openRefund)
 
   const transaction = transactions.find((t) => t.id === id)
@@ -37,17 +42,12 @@ export default function TransactionDetailPage() {
   }
 
   const linkedRefunds = transactions.filter((t) => t.nature === 'refund' && t.linked_transaction_id === transaction.id)
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (linkedRefunds.length) { setDialog('resolve'); return }
-    if (window.confirm('¿Seguro que deseas eliminar este movimiento?')) {
-      try {
-        await deleteTransaction(transaction.id)
-        navigate('/movimientos')
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'No se pudo eliminar el movimiento')
-      }
-    }
+    setDialog('delete')
   }
+  const account = accounts.find((a) => a.id === transaction.account_id)
+  const afterDelete = account ? calculateAccountPositions(accounts, transactions.filter((t) => t.id !== transaction.id))[account.id]?.availableBalance : undefined
 
   const transfer = transfers.find((t) => t.id === transaction.transfer_id)
 
@@ -67,11 +67,10 @@ export default function TransactionDetailPage() {
 
       {/* Main Receipt Card with layoutId */}
       {transfer ? <TransferDetail key={transfer.id} transfer={transfer} /> : <ReceiptCard transaction={transaction} />}
-      {error && <p role="alert" className="text-error">{error}</p>}
 
       {!transfer && transaction.settlement_status === 'pending' && <div className="flex flex-wrap gap-2">
-        <Button variant="primary" onClick={() => setDialog('settle')}>Liquidar</Button>
-        <Button variant="outline" onClick={() => setDialog('release')}>Liberar / Cancelar</Button>
+        <Button variant="primary" onClick={() => setDialog('settle')}>Confirmar monto final</Button>
+        <Button variant="outline" onClick={() => setDialog('release')}>{transaction.type === 'expense' ? 'Anular (no se cobró)' : 'Anular (no se acreditó)'}</Button>
       </div>}
       {(dialog === 'settle' || dialog === 'release') && <PendingTransactionDialog transaction={transaction}
         action={dialog} onClose={() => setDialog(null)} />}
@@ -85,6 +84,13 @@ export default function TransactionDetailPage() {
         <Button variant="outline" onClick={() => setDialog('resolve')}>Desvincular</Button>
       </div>}
       {dialog === 'edit' && <EditExpenseDialog id={transaction.id} onClose={() => setDialog(null)} />}
+      {dialog === 'delete' && <ConfirmActionDialog title="Eliminar movimiento" confirmLabel="Eliminar movimiento"
+        description={account && afterDelete !== undefined ? `El movimiento se eliminará. El disponible de ${account.name} quedará en ${formatCurrency(afterDelete, account.currency, hidden)}.` : 'El movimiento se eliminará del libro.'}
+        onClose={() => setDialog(null)} onConfirm={async () => {
+          await deleteTransaction(transaction.id)
+          showNotice('Movimiento eliminado')
+          navigate('/movimientos')
+        }} />}
       {dialog === 'resolve' && <RefundResolutionDialog transactionId={transaction.id} deletingParent={linkedRefunds.length > 0}
         onClose={() => setDialog(null)} onDone={() => { setDialog(null); if (linkedRefunds.length) navigate('/movimientos') }} />}
       {/* Actions */}

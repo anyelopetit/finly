@@ -4,6 +4,8 @@ import { useCurrencyStore, usePrivacyStore } from '@/store'
 import { expenseNetBreakdown } from '@/lib/refunds'
 import { formatCurrency } from '@/lib/calculations'
 import type { Transaction } from '@/types'
+import { format, parseISO } from 'date-fns'
+import { es } from 'date-fns/locale'
 
 export function ExpenseNetBreakdown({ transaction }: { transaction: Transaction }) {
   const transactions = useDataStore((s) => s.transactions)
@@ -19,7 +21,7 @@ export function ExpenseNetBreakdown({ transaction }: { transaction: Transaction 
     <div className="space-y-2 border-t pt-2">
       {breakdown.refundTransactions.map((refund) => <Link key={refund.id} to={'/movimientos/' + refund.id}
         className="flex justify-between text-sm text-primary">
-        <span>{refund.date} · {refund.settlement_status === 'settled' ? 'Liquidado' : refund.settlement_status === 'pending' ? 'Pendiente' : 'Cancelado'}</span>
+        <span>{format(parseISO(refund.date), 'd MMM yyyy', { locale: es })} · {refund.settlement_status === 'settled' ? 'Recibido' : refund.settlement_status === 'pending' ? 'Por recibir' : 'Anulado'}</span>
         <span>{formatCurrency(refund.amount, refund.currency, hidden)}</span>
       </Link>)}
     </div>

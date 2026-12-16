@@ -40,7 +40,7 @@ export default function SavingsPage() {
   return (
     <div className="flex flex-col w-full pb-8 space-y-4 pt-1">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-headline-lg text-on-surface font-bold tracking-tight">
             Metas y Deudas
@@ -52,6 +52,7 @@ export default function SavingsPage() {
         <Button
           variant="secondary"
           size="sm"
+          className="shrink-0 whitespace-nowrap px-3"
           onClick={() => (activeTab === 'goals' ? setIsNewGoalOpen(true) : setIsNewDebtOpen(true))}
         >
           <Plus className="w-4 h-4 mr-0.5" />

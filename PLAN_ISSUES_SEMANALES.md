@@ -79,3 +79,13 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Registro local, selección manual prioritaria y sin reglas aprendidas ni servicios externos. |
 | Responsabilidad | Un responsable del parser, formulario y guardado idempotente. |
 | Prueba | Frases locales, doble toque, fallo de escritura y Chrome offline en móvil y escritorio. |
+
+## Issue #29 · Simplificación guiada
+
+| Punto | Acuerdo |
+|---|---|
+| Resultado | Formularios guiados con lenguaje cotidiano, vista previa y confirmaciones accesibles. |
+| Entradas | Transferencias, reembolsos, pendientes y deudas existentes. |
+| Restricciones | Sin cambios al motor financiero, esquema o almacenamiento. |
+| Responsabilidad | Un responsable de las interfaces y diálogos compartidos. |
+| Prueba | Flujos offline en móvil y escritorio, teclado, texto ampliado y fechas automáticas. |

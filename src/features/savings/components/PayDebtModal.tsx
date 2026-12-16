@@ -1,18 +1,21 @@
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { useCurrencyStore } from '@/store'
+import { useCurrencyStore, usePrivacyStore, useUIStore } from '@/store'
 import { useDataStore } from '@/store/dataStore'
 import { convertMinor } from '@/lib/fx'
 import { formatCurrency, todayISO } from '@/lib/calculations'
-import { fromMinor, toMinor } from '@/lib/money'
+import { fromMinor, sanitizeEntry, toMinor } from '@/lib/money'
 import { previewObligationPayment, type ObligationPosition } from '@/lib/obligations'
 import { ObligationDialog, selectClass } from './ObligationDialog'
+import { HumanDateInput } from '@/components/common/HumanDateInput'
 
 export function PayDebtModal({ obligation, onClose }: { obligation: ObligationPosition; onClose: () => void }) {
   const accounts = useDataStore((s) => s.accounts)
   const pay = useDataStore((s) => s.payObligation)
   const rates = useCurrencyStore()
+  const hidden = usePrivacyStore((s) => s.isHidden)
+  const showNotice = useUIStore((s) => s.showNotice)
   const fx = { usd: rates.exchangeRate, usdt: rates.usdtRate, eur: rates.eurRate }
   const open = obligation.installments.filter((i) => i.remainingMinor > 0)
   const [installmentId, setInstallmentId] = useState(open[0]?.id ?? '')
@@ -44,6 +47,7 @@ export function PayDebtModal({ obligation, onClose }: { obligation: ObligationPo
     try {
       await pay({ requestId: requestId.current, obligationId: obligation.id, installmentId, accountId,
         amountMinor: toMinor(Number(amount)), date, fx })
+      showNotice(obligation.kind === 'receivable' ? 'Cobro registrado' : 'Abono registrado')
       onClose()
     } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo registrar el abono') }
     finally { setBusy(false) }
@@ -51,7 +55,7 @@ export function PayDebtModal({ obligation, onClose }: { obligation: ObligationPo
   return <ObligationDialog title={obligation.kind === 'receivable' ? 'Registrar cobro' : 'Registrar abono'} onClose={onClose}>
     <form onSubmit={submit} className="space-y-3">
       <p className="text-body-sm">{obligation.counterparty}</p>
-      <label className="block text-label-md font-semibold">Cuota
+      {open.length > 1 && <label className="block text-label-md font-semibold">Cuota
         <select className={selectClass} value={installmentId} onChange={(e) => {
           setInstallmentId(e.target.value); setAmount(suggested(e.target.value, accountId))
         }} required>
@@ -59,7 +63,7 @@ export function PayDebtModal({ obligation, onClose }: { obligation: ObligationPo
             Cuota {obligation.installments.findIndex((row) => row.id === i.id) + 1} · {fromMinor(i.remainingMinor)} {obligation.currency}
           </option>)}
         </select>
-      </label>
+      </label>}
       <label className="block text-label-md font-semibold">Cuenta
         <select className={selectClass} value={accountId} onChange={(e) => {
           setAccountId(e.target.value); setAmount(suggested(installmentId, e.target.value))
@@ -70,18 +74,20 @@ export function PayDebtModal({ obligation, onClose }: { obligation: ObligationPo
       </label>
       {!accounts.length && <p className="text-body-sm text-error">Crea una cuenta para registrar dinero real.</p>}
       <Input label={`Monto del abono (${accounts.find((a) => a.id === accountId)?.currency ?? 'moneda de cuenta'})`}
-        type="number" min="0.01" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
-      <Input label="Fecha del abono" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+        inputMode="decimal" required value={amount} onChange={(e) => setAmount(sanitizeEntry(e.target.value))} />
+      <details><summary className="cursor-pointer font-bold text-primary">Ajustar fecha</summary>
+        <HumanDateInput label="Fecha del abono" value={date} onChange={setDate} required />
+      </details>
       {preview && !previewError && <div className="rounded-xl bg-surface-container-low p-3 text-body-sm space-y-1" aria-live="polite">
-        {account?.currency !== obligation.currency && <p>Equivale a {formatCurrency(preview.amountMinor, obligation.currency)} de la cuota</p>}
-        <p>{formatCurrency(preview.principalMinor, obligation.currency)} a capital</p>
-        {preview.interestMinor > 0 && <p>{formatCurrency(preview.interestMinor, obligation.currency)} a intereses</p>}
+        <p>{obligation.kind === 'receivable' ? 'Recibes en' : 'Pagas desde'} {account?.name} {formatCurrency(toMinor(Number(amount)), account?.currency ?? obligation.currency, hidden)}</p>
+        <p className="font-bold">Quedan {formatCurrency(Math.max(0, obligation.remainingMinor - preview.amountMinor), obligation.currency, hidden)} {obligation.kind === 'receivable' ? 'por cobrar' : 'por pagar'}</p>
+        {preview.interestMinor > 0 && <p>{formatCurrency(preview.interestMinor, obligation.currency, hidden)} corresponden a intereses</p>}
       </div>}
       {previewError && <p role="alert" className="text-error text-body-sm">{previewError}</p>}
       {error && <p role="alert" className="text-error">{error}</p>}
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" fullWidth onClick={onClose}>Cancelar</Button>
-        <Button type="submit" fullWidth className="!text-white" disabled={busy || !accountId || !installmentId || !preview || Boolean(previewError)}>{obligation.kind === 'receivable' ? 'Confirmar cobro' : 'Registrar abono'}</Button>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
+        <Button type="button" variant="outline" className="px-3" onClick={onClose}>Cancelar</Button>
+        <Button type="submit" fullWidth className="!text-white min-w-0 px-3" disabled={busy || !accountId || !installmentId || !preview || Boolean(previewError)}>{obligation.kind === 'receivable' ? 'Confirmar cobro' : 'Registrar abono'}</Button>
       </div>
     </form>
   </ObligationDialog>
