@@ -9,13 +9,17 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "android:assets": "node scripts/generate-android-assets.mjs",
+    "android:sync": "npm run build && cap sync android"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/status-bar": "^8.0.4",
+    "@fontsource/inter": "5.3.2",
     "@hookform/resolvers": "^3.10.0",
     "@supabase/supabase-js": "^2.119.0",
     "@tanstack/react-query": "^5.108.0",

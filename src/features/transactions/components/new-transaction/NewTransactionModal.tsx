@@ -51,6 +51,7 @@ import { RefundModal } from '../RefundModal'
 import { QuickLog } from './QuickLog'
 import { ReceiptScan } from './ReceiptScan'
 import { pilotTracker } from '@/lib/pilotMetrics'
+import { clearNativeDraft, isAndroid, readNativeDraft, saveNativeDraft } from '@/lib/nativeDraft'
 
 const EASE = [0.32, 0.72, 0, 1] as const
 
@@ -77,7 +78,7 @@ export function NewTransactionModal() {
 
   return (
     <>
-      {isOpen && <MovementSheet onClose={close} />}
+      {isOpen && <MovementSheet onClose={() => { clearNativeDraft(); close() }} />}
       {refundTarget && <RefundModal key={refundTarget.refundId ?? refundTarget.parentId ?? 'new'} target={refundTarget} onClose={closeRefund} />}
     </>
   )
@@ -108,19 +109,20 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
     syncRates,
   } = useCurrencyStore()
 
-  const [type, setType] = useState<MovementKind>('expense')
-  const [currency, setCurrency] = useState<Currency>(() => initialAccount?.currency ?? activeCurrency)
-  const [direction, setDirection] = useState<1 | -1>(1)
-  const [entry, setEntry] = useState('')
-  const [tokens, setTokens] = useState<string[]>([])
+  const [restored] = useState(readNativeDraft)
+  const [type, setType] = useState<MovementKind>(restored?.type ?? 'expense')
+  const [currency, setCurrency] = useState<Currency>(() => restored?.currency ?? initialAccount?.currency ?? activeCurrency)
+  const [direction, setDirection] = useState<1 | -1>(restored?.direction ?? 1)
+  const [entry, setEntry] = useState(restored?.entry ?? '')
+  const [tokens, setTokens] = useState<string[]>(restored?.tokens ?? [])
   const [editing, setEditing] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [quickLogOpen, setQuickLogOpen] = useState(false)
   const [scanOpen, setScanOpen] = useState(false)
-  const usedOcr = useRef(false)
+  const usedOcr = useRef(restored?.fromOcr ?? false)
   const [transferStep, setTransferStep] = useState(1)
-  const [pending, setPending] = useState(false)
-  const pendingRequestId = useRef(`tx-${crypto.randomUUID()}`)
+  const [pending, setPending] = useState(restored?.pending ?? false)
+  const pendingRequestId = useRef(restored?.requestId ?? `tx-${crypto.randomUUID()}`)
   const capture = useRef<ReturnType<typeof pilotTracker.startCapture>>(null)
   const mounted = useRef(false)
   useEffect(() => {
@@ -132,26 +134,38 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
       queueMicrotask(() => { if (!mounted.current) capture.current?.(false) })
     }
   }, [])
-  const [categoryId, setCategoryId] = useState('')
-  const [subcategory, setSubcategory] = useState<string | null>(null)
+  const [categoryId, setCategoryId] = useState(restored?.categoryId ?? '')
+  const [subcategory, setSubcategory] = useState<string | null>(restored?.subcategory ?? null)
   const [isManageAccountsOpen, setIsManageAccountsOpen] = useState(false)
   const [isCreateCategoryOpen, setIsCreateCategoryOpen] = useState(false)
-  const [description, setDescription] = useState('')
-  const [date, setDate] = useState(() => format(new Date(), 'yyyy-MM-dd'))
-  const [time, setTime] = useState<string | null>(null)
+  const [description, setDescription] = useState(restored?.description ?? '')
+  const [date, setDate] = useState(() => restored?.date ?? format(new Date(), 'yyyy-MM-dd'))
+  const [time, setTime] = useState<string | null>(restored?.time ?? null)
   const [panel, setPanel] = useState<'account' | 'date' | 'rate' | null>(null)
-  const [customRate, setCustomRate] = useState<number | null>(null)
-  const [accountId, setAccountId] = useState(() => initialAccount?.id ?? getLastAccountId())
-  const [fromAccountId, setFromAccountId] = useState(() => initialAccount?.id ?? getLastAccountId())
-  const [toAccountId, setToAccountId] = useState('')
-  const [fee, setFee] = useState('')
-  const [sourceTotal, setSourceTotal] = useState('')
-  const [transferRates, setTransferRates] = useState({ usd: String(exchangeRate), usdt: String(usdtRate), eur: String(eurRate) })
+  const [customRate, setCustomRate] = useState<number | null>(restored?.customRate ?? null)
+  const [accountId, setAccountId] = useState(() => restored?.accountId ?? initialAccount?.id ?? getLastAccountId())
+  const [fromAccountId, setFromAccountId] = useState(() => restored?.fromAccountId ?? initialAccount?.id ?? getLastAccountId())
+  const [toAccountId, setToAccountId] = useState(restored?.toAccountId ?? '')
+  const [fee, setFee] = useState(restored?.fee ?? '')
+  const [sourceTotal, setSourceTotal] = useState(restored?.sourceTotal ?? '')
+  const [transferRates, setTransferRates] = useState(restored?.transferRates ?? { usd: String(exchangeRate), usdt: String(usdtRate), eur: String(eurRate) })
   const [savingTransfer, setSavingTransfer] = useState(false)
   const transferSubmitting = useRef(false)
-  const transferRequestId = useRef(`tr-${crypto.randomUUID()}`)
+  const transferRequestId = useRef(restored?.transferRequestId ?? `tr-${crypto.randomUUID()}`)
   const [amountError, setAmountError] = useState('')
   const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    if (!isAndroid() || saved || useDataStore.getState().isDemoMode) return
+    if (!entry && !tokens.length && !description && !fee && !sourceTotal) {
+      if (restored) clearNativeDraft()
+      return
+    }
+    saveNativeDraft({ version: 1, type, currency, direction, entry, tokens, accountId, fromAccountId, toAccountId,
+      categoryId, subcategory, description, date, time, pending, fee, sourceTotal, transferRates, customRate,
+      requestId: pendingRequestId.current, transferRequestId: transferRequestId.current, fromOcr: usedOcr.current })
+  }, [saved, restored, type, currency, direction, entry, tokens, accountId, fromAccountId, toAccountId, categoryId,
+    subcategory, description, date, time, pending, fee, sourceTotal, transferRates, customRate])
 
   const sheetRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -485,6 +499,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
       }
 
       haptics.success()
+      clearNativeDraft()
       capture.current?.(true, firstCapture, usedOcr.current)
       setSaved(true)
       setEditing(false)
@@ -523,6 +538,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
     } finally { transferSubmitting.current = false; setSavingTransfer(false) }
 
     haptics.success()
+    clearNativeDraft()
     capture.current?.(true, firstCapture, usedOcr.current)
     setLastCreatedTransactionId(transaction.id)
     setTokens([])
@@ -545,6 +561,8 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
       event.preventDefault()
       if (scanOpen) setScanOpen(false)
       else if (quickLogOpen) setQuickLogOpen(false)
+      else if (isCreateCategoryOpen) setIsCreateCategoryOpen(false)
+      else if (isManageAccountsOpen) setIsManageAccountsOpen(false)
       else if (panel) setPanel(null)
       else if (editing) setEditing(false)
       else onClose()
@@ -702,6 +720,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
           }}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-1"
         >
+          {restored && <p role="status" className="mb-2 rounded-xl bg-lav-tint p-3 text-sm font-semibold text-primary">Borrador recuperado en este dispositivo.</p>}
           {!hasAccounts ? (
             <div className="flex flex-col items-center py-7 text-center">
               <div className="grid h-14 w-14 place-items-center rounded-[20px] bg-lav-soft text-ink">
@@ -844,7 +863,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
               Guardar como pendiente
             </label>}
             <button type="button" className="mt-2 rounded-full bg-mist px-4 py-2 font-semibold text-ink"
-              onClick={() => openRefund()}>Reembolso</button>
+              onClick={() => { clearNativeDraft(); openRefund() }}>Reembolso</button>
           </details>
 
           {isTransfer && <p className="mt-3 text-sm font-bold text-primary">Paso {transferStep} de 2 · {transferStep === 1 ? 'Cuentas y monto' : 'Revisar transferencia'}</p>}

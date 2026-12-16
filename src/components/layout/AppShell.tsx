@@ -29,7 +29,7 @@ export function AppShell({ children, hideNav = false }: AppShellProps) {
 
       <main
         className="flex flex-col relative w-full px-margin pb-28 bg-surface min-h-screen"
-        style={{ paddingTop: hideNav ? '0' : '4rem' }}
+        style={{ paddingTop: hideNav ? 'env(safe-area-inset-top, 0px)' : 'calc(4rem + env(safe-area-inset-top, 0px))' }}
       >
         <motion.div
           key={location.pathname}

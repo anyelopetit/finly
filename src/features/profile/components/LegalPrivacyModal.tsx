@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, ShieldCheck, FileText, AlertTriangle, ChevronRight, Lock } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -17,6 +17,14 @@ export function LegalPrivacyModal({
   initialTab = 'privacy',
 }: LegalPrivacyModalProps) {
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab)
+  useEffect(() => {
+    if (!isOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose() }
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [isOpen, onClose])
 
   if (!isOpen) return null
 

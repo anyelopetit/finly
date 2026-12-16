@@ -119,3 +119,13 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Imagen en memoria, sin envío ni retención. Sin servicio remoto. |
 | Responsabilidad | El fundador reúne muestras autorizadas y decide si el piloto continúa. |
 | Prueba | Tres formatos sintéticos, guardado único y segunda lectura offline. La evaluación con 100 comprobantes queda pendiente. |
+
+## Issue #11 · Beta Android
+
+| Punto | Acuerdo |
+|---|---|
+| Resultado | Proyecto Capacitor Android, recursos gráficos, borrador recuperable y navegación Atrás. |
+| Entradas | PWA, configuración Capacitor, logo y contratos de publicación. |
+| Restricciones | Android para M2. iOS queda condicionado al piloto según el plan de validación. |
+| Responsabilidad | CI compila artefactos internos. El fundador coordina dispositivo físico y publicación. |
+| Prueba | Build Android en CI, pruebas de borrador y flujo web. Mediana física y accesibilidad pendientes. |

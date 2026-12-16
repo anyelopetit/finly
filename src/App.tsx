@@ -4,6 +4,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { useCurrencyStore } from '@/store'
 import { useDataStore } from '@/store/dataStore'
 import { pilotTracker } from '@/lib/pilotMetrics'
+import { AndroidLifecycle } from '@/components/common/AndroidLifecycle'
 
 import { DashboardPage } from '@/features/dashboard'
 import {
@@ -57,6 +58,7 @@ export default function App() {
 
   return (
     <>
+      <AndroidLifecycle />
       <Routes>
         {/* Onboarding */}
         <Route path="/onboarding" element={<OnboardingPage />} />
