@@ -219,6 +219,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
               <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
                 <input
                   type="number"
+                  aria-label="Monto para convertir"
                   min="0"
                   step="any"
                   value={calcForeign}
@@ -227,6 +228,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                   className="w-full px-3 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/40 text-sm font-bold text-on-surface tabular-nums focus:outline-none focus:ring-1 focus:ring-primary"
                 />
                 <select
+                  aria-label="Moneda para convertir"
                   value={calcCurrency}
                   onChange={(e) => setCalcCurrency(e.target.value as 'USD' | 'EUR' | 'USDT')}
                   className="px-3 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/40 text-xs font-bold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
@@ -263,6 +265,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                 <form onSubmit={handleApplyManual} className="flex gap-2 pt-1">
                   <input
                     type="number"
+                    aria-label="Tasa manual en bolívares por dólar"
                     step="0.0001"
                     placeholder="Ej. 925.00"
                     value={manualInput}
@@ -281,7 +284,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
               <h4 className="text-label-md font-bold text-on-surface">
                 Historial de Actualizaciones por Fecha Valor
               </h4>
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              <div role="region" aria-label="Historial de tasas" tabIndex={0} className="space-y-2 max-h-60 overflow-y-auto pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                 {usdRates.map((record, idx) => {
                   const nextRecord = usdRates[idx + 1]
                   const diff = nextRecord ? record.price - nextRecord.price : 0

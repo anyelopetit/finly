@@ -333,7 +333,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                       <label className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
                         2. Método de pago o banco ({availablePresets.length})
                       </label>
-                      <span className="text-[10px] text-muted">Orden alfabético</span>
+                      <span className="text-xs text-on-surface-variant">Orden alfabético</span>
                     </div>
 
                     {/* Quick Search */}

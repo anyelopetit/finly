@@ -858,7 +858,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
                   key={label}
                   className="flex items-center justify-between gap-2 rounded-[14px] border border-hairline bg-white px-3 py-2"
                 >
-                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
+                  <span className="text-sm font-bold uppercase tracking-[0.08em] text-on-surface-variant">
                     {label}
                   </span>
                   <select
@@ -883,7 +883,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
             </div>
           )}
 
-          {isTransfer && transferStep === 1 && <p className="mt-3 text-center text-label-md font-semibold text-muted">Monto recibido en {toAccount.currency}</p>}
+          {isTransfer && transferStep === 1 && <p className="mt-3 text-center text-label-md font-semibold text-on-surface-variant">Monto recibido en {toAccount.currency}</p>}
           {!isTransfer && <p className="mt-4 text-center text-base font-semibold text-ink">
             {type === 'expense' ? '¿Cuánto pagaste?' : '¿Cuánto recibiste?'}
           </p>}
