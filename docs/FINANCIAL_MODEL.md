@@ -37,10 +37,10 @@ $$\text{Disponible} = \text{Contable} - \text{Retenciones (salidas pending)}$$
 
 ## 3. Obligaciones Financieras (`FinancialObligation` + `ObligationEvent`)
 
-No se mezclan préstamos otorgados ni deudas recibidas/compras a cuotas bajo contadores sueltos. Se modelan con una entidad común y eventos vinculados (las compras a cuotas —como Cashea, carro o hipoteca— se registran manualmente como **Deudas** `payable` con calendario editable, sin un tipo `bnpl` separado):
+No se mezclan préstamos otorgados, deudas recibidas ni compras financiadas (BNPL) bajo contadores sueltos. Se modelan con una entidad común y eventos vinculados:
 
 ```ts
-export type ObligationKind = 'receivable' | 'payable';
+export type ObligationKind = 'receivable' | 'payable' | 'bnpl';
 
 export interface FinancialObligation {
   id: string;
@@ -74,7 +74,7 @@ export interface ObligationEvent {
 ```
 
 - El saldo pendiente de toda obligación **se deriva** sumando sus `ObligationEvent` (`principalMinor - sum(capital_recuperado_o_pagado - write_off)`), nunca mediante contadores mutados manualmente.
-- **Política de deudas a cuotas (Cashea / Krece / financiamiento):** Toda compra a cuotas se registra manualmente dentro de **Deudas (`payable`)** con fechas editables. Si el consumo total se registró al momento de la compra, los abonos o pagos de cuotas posteriores amortizan la obligación (`payable_principal`) sin duplicar el gasto. En cuotas divididas (`$80 / 3`), **la última cuota absorbe el residuo de redondeo exacto** (`$26.67`, `$26.67`, `$26.66`).
+- **Política BNPL (Cashea / Krece):** El consumo total se registra al momento de la compra si se usa el método de reconocimiento en compra; los pagos de cuotas posteriores amortizan la obligación (`payable_principal`) sin duplicar el gasto. En cuotas divididas (`$80 / 3`), **la última cuota absorbe el residuo de redondeo exacto** (`$26.67`, `$26.67`, `$26.66`).
 
 ---
 
