@@ -1,4 +1,4 @@
-import type { Currency, ExchangeRateRecord, RateSource } from '@/types'
+import type { Currency, ExchangeRateRecord, RateQuote, RateSource } from '@/types'
 
 const LOCAL_API_URL = '/api/bcv-rate'
 const BCV_API_URL = 'https://bcv.today/api/v1/rate.json'
@@ -61,6 +61,32 @@ export const INITIAL_RATES_HISTORY: ExchangeRateRecord[] = [
 export const DEFAULT_USD_RATE = 919.8227
 export const DEFAULT_EUR_RATE = 1001.35
 export const DEFAULT_EFFECTIVE_DATE = '2026-11-24'
+
+/**
+ * Builds the canonical per-currency quote from a stored record.
+ * Each currency keeps its own status so a stale USDT quote never hides a fresh
+ * BCV USD rate.
+ */
+export function toRateQuote(record: ExchangeRateRecord): RateQuote {
+  const currency: Currency =
+    record.currency === 'CNY' ? 'USD' : (record.currency as Currency)
+  const source: RateQuote['source'] =
+    record.source === 'BANCO' ? 'MANUAL' : record.source
+
+  return {
+    currency,
+    rateToVES: record.price,
+    source,
+    effectiveAt: record.effective_date,
+    fetchedAt: record.fetched_at,
+    status:
+      source === 'MANUAL'
+        ? 'manual'
+        : record.is_stale
+          ? 'stale'
+          : 'fresh',
+  }
+}
 
 /**
  * Parses numeric rates which may arrive as numbers or strings with commas.

@@ -1,10 +1,29 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { bcvRateDevPlugin } from './server/bcv-rate-dev.js'
 
 export default defineConfig({
-  plugins: [react(), bcvRateDevPlugin()],
+  plugins: [react(), bcvRateDevPlugin(), {
+    name: 'finly-offline-shell',
+    apply: 'build',
+    closeBundle() {
+      const assets = readdirSync('dist/assets', { recursive: true })
+        .map(String)
+        .filter((name) => !name.endsWith('.map') && !name.startsWith('presentationPreview'))
+        .map((name) => `assets/${name}`)
+      const paths = ['index.html', 'manifest.webmanifest', 'finly-logo.svg', ...assets]
+      const hash = createHash('sha256')
+      for (const path of paths) hash.update(readFileSync(join('dist', path)))
+      const worker = readFileSync('dist/sw.js', 'utf8')
+        .replace('/* PRECACHE */ []', JSON.stringify(paths))
+        .replace('PRECACHE_VERSION', hash.digest('hex').slice(0, 16))
+      writeFileSync('dist/sw.js', worker)
+    },
+  }],
   base: process.env.VITE_BASE_PATH || '/',
   build: { rollupOptions: { input: { app: 'index.html', presentationPreview: 'presentation-app.html' } } },
   resolve: {

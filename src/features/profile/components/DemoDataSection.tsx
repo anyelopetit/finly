@@ -14,6 +14,8 @@ export function DemoDataSection({
   onToggleDemo,
   onClearAll,
 }: DemoDataSectionProps) {
+  const recoveryKeys = Object.keys(window.localStorage).filter((key) => key.startsWith('finly-storage-recovery-'))
+
   return (
     <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -85,6 +87,18 @@ export function DemoDataSection({
         respalda en este navegador (localStorage) y se restaura al apagarlos.
       </p>
 
+      {recoveryKeys.map((key) => (
+        <Button key={key} variant="outline" fullWidth onClick={() => {
+          const url = URL.createObjectURL(new Blob([localStorage.getItem(key) || ''], { type: 'application/json' }))
+          const link = document.createElement('a')
+          link.href = url
+          link.download = `${key}.json`
+          link.click()
+          URL.revokeObjectURL(url)
+        }}>
+          Descargar datos locales de recuperación
+        </Button>
+      ))}
       {hasMigrationBackup() && (
         <Button
           variant="outline"

@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { useCurrencyStore } from '@/store'
+import { useDataStore } from '@/store/dataStore'
 
 import { DashboardPage } from '@/features/dashboard'
 import {
@@ -17,8 +18,22 @@ import { PlusSheet } from '@/features/plus'
 
 export default function App() {
   const location = useLocation()
+  const navigate = useNavigate()
   const isOnboarding = location.pathname === '/onboarding'
   const syncRates = useCurrencyStore((s) => s.syncRates)
+  const accountsCount = useDataStore((s) => s.accounts.length)
+
+  // R7: a brand-new device starts in the empty state, so the first run is the
+  // three-step onboarding. Existing users already have an account and skip it.
+  useEffect(() => {
+    if (isOnboarding) return
+    const completed =
+      typeof window !== 'undefined' &&
+      window.localStorage.getItem('finly_onboarding_completed') === 'true'
+    if (!completed && accountsCount === 0) {
+      navigate('/onboarding', { replace: true })
+    }
+  }, [accountsCount, isOnboarding, navigate])
 
   useEffect(() => {
     // Sincronizar tasa BCV en background con cacheo inteligente de 15 minutos

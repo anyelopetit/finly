@@ -31,10 +31,10 @@ export default function OnboardingPage() {
     setSelectedCurrency(currency)
   }
 
-  const handleFinish = () => {
+  const handleFinish = (skipAccount = false) => {
     const balanceNum = parseFloat(initialBalance.replace(',', '.')) || 0
     updateProfile({ primary_currency: selectedCurrency })
-    if (accounts.length === 0) {
+    if (!skipAccount && accounts.length === 0) {
       const meta = currencyMeta(selectedCurrency)
       addAccount({
         name:
@@ -206,7 +206,7 @@ export default function OnboardingPage() {
             variant="secondary"
             fullWidth
             size="lg"
-            onClick={handleFinish}
+            onClick={() => handleFinish(false)}
             className="glow-lime shadow-fab"
           >
             Empezar
@@ -217,7 +217,7 @@ export default function OnboardingPage() {
         {step === 3 && (
           <button
             type="button"
-            onClick={handleFinish}
+            onClick={() => handleFinish(true)}
             className="mx-auto block text-[12px] font-medium text-on-surface-variant hover:text-on-surface"
           >
             Ahora no, quiero explorar primero

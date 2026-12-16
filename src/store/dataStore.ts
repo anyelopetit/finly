@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import type {
   Account,
   Category,
@@ -169,14 +169,10 @@ const clearWorkspaceStorageKeys = () => {
 export const useDataStore = create<DataState>()(
   persist(
     (set, get) => ({
-      profile: DEMO_PROFILE,
-      accounts: DEMO_ACCOUNTS,
-      categories: DEMO_CATEGORIES,
-      transactions: DEMO_TRANSACTIONS,
-      transfers: [],
-      goals: DEMO_GOALS,
-      debts: DEMO_DEBTS,
-      isDemoMode: true,
+      // R7: the default workspace is empty. Demo data is an explicit switch in
+      // Ajustes, never a silent first-run seed.
+      ...createEmptyWorkspace(),
+      isDemoMode: false,
 
       addAccount: (input) => {
         const nowIso = new Date().toISOString()
@@ -602,6 +598,21 @@ export const useDataStore = create<DataState>()(
     }),
     {
       name: 'finly-local-storage-data',
+      storage: createJSONStorage(() => ({
+        getItem: (key) => {
+          const raw = window.localStorage.getItem(key)
+          if (!raw) return null
+          try {
+            JSON.parse(raw)
+            return raw
+          } catch {
+            window.localStorage.setItem(`finly-storage-recovery-${Date.now()}`, raw)
+            return null
+          }
+        },
+        setItem: (key, value) => window.localStorage.setItem(key, value),
+        removeItem: (key) => window.localStorage.removeItem(key),
+      })),
       version: 4,
       migrate: (persistedState: any, version: number) => {
         if (!persistedState) return persistedState
