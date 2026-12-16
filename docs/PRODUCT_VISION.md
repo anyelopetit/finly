@@ -57,3 +57,19 @@ Las semanas, dependencias, compromisos de publicación y criterios de entrega qu
 - **Issue #10 (S10):** **Análisis v2** separando `Ingresos reales` / `Gastos netos` de `Otros movimientos de dinero`, sincronización automática cifrada E2E (`Argon2id` + `AES-GCM`), resolución de conflictos entre dispositivos, llave de recuperación y botón obligatorio de borrado de cuenta (Apple 5.1.1(v)).
 - **Issue #11 (S11):** Generación nativa `npx cap add android` e `ios`, generación de íconos adaptativos y splash screens desde `public/finly-logo.svg`, `ITSAppUsesNonExemptEncryption = false`, `PrivacyInfo.xcprivacy`, prueba cronometrada `< 5 s` en gama media y envío a Play Store / App Store.
 - **Issue #12 (S12):** Verificación de `Finly Plus` en servidor, **IAP nativo** en iOS/Android (cumpliendo Apple 3.1.1), checkout web USD/USDT (Binance Pay / Zelle) y **OCR de comprobantes de Pago Móvil / facturas** (5/mes gratis, ilimitado/cupo ampliado en Plus).
+
+---
+
+## Hoja de ruta Post-MVP y Backlog Opcional
+
+> Estos desarrollos respetan estrictamente la prioridad de [`VALIDATION_PLAN.md`](VALIDATION_PLAN.md): **ninguno entra en desarrollo mientras exista un bloqueante P0 abierto**, y las features marcadas como `futuro` quedan sujetas a validación previa (por ejemplo, el comparador asistido por OCR depende de los resultados del piloto OCR).
+
+| Issue | Bloque | Enfoque | Etiquetas |
+| :---: | :--- | :--- | :--- |
+| **[#16](https://github.com/anyelopetit/finly/issues/16)** | Post-MVP inmediato | Vista Calendario (`Lista \| Calendario`), gastos fijos programados con acción `Omitir` y planificación diaria/semanal/mensual | `post-mvp` |
+| **[#17](https://github.com/anyelopetit/finly/issues/17)** | Post-MVP inmediato | Gastos entre amigos multimoneda (`USD/VES/USDT/EUR`) y liquidación vinculada a Reembolsos (`#6`) y Por cobrar (`#8`) | `post-mvp` |
+| **[#18](https://github.com/anyelopetit/finly/issues/18)** | Post-MVP inmediato | **Finly Duo** (Modo Parejas / Hogar compartido en tiempo real con concurrencia optimista por `revision`) | `post-mvp` |
+| **[#19](https://github.com/anyelopetit/finly/issues/19)** | Backlog futuro | Lista de compras y comparador de precios por unidad (`$/kg`, `$/L` en USD/BCV) asistido por OCR | `futuro` |
+| **[#20](https://github.com/anyelopetit/finly/issues/20)** | Backlog futuro | Hábito de registro: racha discreta (`Hoy sin gastos`) y retos mensuales | `futuro` |
+| **[#21](https://github.com/anyelopetit/finly/issues/21)** | Backlog futuro | Resúmenes mensuales y anuales compartibles («Tu mes / año con Finly») con privacidad por defecto | `futuro` |
+| **[#22](https://github.com/anyelopetit/finly/issues/22)** | Backlog futuro | Bloqueo biométrico (Face ID / Huella), PIN local y Metas privadas con plan por quincena/día | `futuro` |

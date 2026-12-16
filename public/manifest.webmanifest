@@ -1,0 +1,27 @@
+{
+  "name": "Finly — Finanzas personales",
+  "short_name": "Finly",
+  "description": "Registra tus movimientos en dólares, bolívares, USDT y euros. Local-first, sin cuentas.",
+  "lang": "es",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8f8f2",
+  "theme_color": "#5d39ae",
+  "icons": [
+    {
+      "src": "./finly-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./finly-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

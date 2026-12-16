@@ -367,6 +367,19 @@ export interface ExchangeRateRecord {
   is_stale?: boolean
 }
 
+/**
+ * One independent quote per currency. A stale USDT quote must never invalidate
+ * a fresh BCV USD rate, and vice versa.
+ */
+export interface RateQuote {
+  currency: Currency
+  rateToVES: number
+  source: 'BCV' | 'BINANCE_P2P' | 'MANUAL' | 'SEED'
+  effectiveAt: string // YYYY-MM-DD
+  fetchedAt: string // ISO 8601
+  status: 'fresh' | 'stale' | 'manual' | 'unavailable'
+}
+
 export interface ExchangeRate {
   id: string
   from_currency: Currency

@@ -30,4 +30,4 @@ export interface RateQuote {
 ## 4. Redondeo
 
 - Todo cálculo intermedio se redondea a entero (`Math.round`) en el último paso hacia `minor units`.
-- En planes de cuotas (`BNPL`), la última cuota absorbe el residuo exacto para que `sum(cuotas) === totalFinanciado` al céntimo.
+- En planes de cuotas de deudas, la última cuota absorbe el residuo exacto para que `sum(cuotas) === totalFinanciado` al céntimo.

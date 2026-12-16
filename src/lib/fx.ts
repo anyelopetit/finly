@@ -27,7 +27,26 @@ export const DEFAULT_FX: FxSnapshot = {
 }
 
 export const normalizeRate = (value: unknown): number => {
-  const parsed = typeof value === 'string' ? Number(value.replace(',', '.')) : Number(value)
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? value : 0
+  }
+  if (typeof value !== 'string') return 0
+
+  let text = value.trim().replace(/\s/g, '').replace(/[^\d.,]/g, '')
+  if (!text) return 0
+
+  const hasComma = text.includes(',')
+  const hasDot = text.includes('.')
+  if (hasComma && hasDot) {
+    // Whichever separator comes last is the decimal one.
+    const decimalSep = text.lastIndexOf(',') > text.lastIndexOf('.') ? ',' : '.'
+    const thousandSep = decimalSep === ',' ? '.' : ','
+    text = text.split(thousandSep).join('').replace(decimalSep, '.')
+  } else if (hasComma) {
+    text = text.replace(',', '.')
+  }
+
+  const parsed = Number(text)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
 }
 

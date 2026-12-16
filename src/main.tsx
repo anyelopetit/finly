@@ -16,6 +16,18 @@ const queryClient = new QueryClient({
 
 const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
 
+// Offline shell. Registered only in production builds so dev reloads are never
+// served from a stale cache.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register(`${import.meta.env.BASE_URL}sw.js`)
+      .catch(() => {
+        // Offline support is progressive; the app still works online.
+      })
+  })
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
