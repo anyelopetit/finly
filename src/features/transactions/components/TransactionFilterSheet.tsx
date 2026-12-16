@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CalendarDays, Check, SlidersHorizontal, X } from 'lucide-react'
 import type { Account, Category, Currency } from '@/types'
 import { cn } from '@/lib/utils'
+import { useDialogFocus } from '@/components/common/useDialogFocus'
 import {
   DEFAULT_TRANSACTION_FILTERS,
   type TransactionFilters,
@@ -24,6 +25,7 @@ const CURRENCIES: Array<{ value: Currency | 'all'; label: string }> = [
   { value: 'USD', label: 'USD ($)' },
   { value: 'VES', label: 'VES (Bs.)' },
   { value: 'USDT', label: 'USDT (₮)' },
+  { value: 'EUR', label: 'EUR (€)' },
 ]
 
 const PERIODS: Array<{ value: TransactionPeriod; label: string }> = [
@@ -65,7 +67,7 @@ function FilterChip({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-medium transition-all',
+        'inline-flex min-h-12 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-all',
         active
           ? 'bg-primary text-on-primary font-semibold shadow-sm ring-2 ring-primary/20'
           : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
@@ -105,19 +107,11 @@ export function TransactionFilterSheet({
 }: TransactionFilterSheetProps) {
   const reducedMotion = useReducedMotion()
   const [draft, setDraft] = useState<TransactionFilters>(filters)
+  const dialog = useDialogFocus<HTMLDivElement>(onClose, isOpen)
 
   useEffect(() => {
     if (isOpen) setDraft(filters)
   }, [isOpen, filters])
-
-  useEffect(() => {
-    if (!isOpen) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
 
   const activeCount = useMemo(() => countActive(draft), [draft])
 
@@ -160,6 +154,7 @@ export function TransactionFilterSheet({
           />
 
           <motion.div
+            ref={dialog}
             role="dialog"
             aria-modal="true"
             aria-labelledby="filters-title"

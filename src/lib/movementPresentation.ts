@@ -1,4 +1,9 @@
-import type { Transaction } from '@/types'
+import type { Currency, Transaction } from '@/types'
+import { convertMinor, fxForTransaction, type FxSnapshot } from '@/lib/fx'
+
+export function movementAmountInCurrency(transaction: Transaction, currency: Currency, fallback: FxSnapshot) {
+  return convertMinor(transaction.amount, transaction.currency, currency, fxForTransaction(transaction, fallback))
+}
 
 export type MovementFilter = 'all' | 'expense' | 'income' | 'transfer'
 

@@ -13,7 +13,7 @@ import { Plus, SlidersHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export default function TransactionsPage() {
-  const { openAddTransaction } = useUIStore()
+  const { openAddTransaction, openAddTransactionAs } = useUIStore()
   const {
     transactions,
     categories,
@@ -48,7 +48,7 @@ export default function TransactionsPage() {
       )
     }
 
-    if (transactions.length === 0) {
+    if (transactions.length === 0 && filterType === 'all') {
       return (
         <EmptyState
           icon="receipt"
@@ -77,9 +77,9 @@ export default function TransactionsPage() {
         icon="search_x"
         title={
           filterType === 'expense'
-            ? 'No hay gastos este mes'
+            ? 'No hay gastos todavía'
             : filterType === 'income'
-              ? 'No hay ingresos este mes'
+              ? 'No hay ingresos todavía'
               : 'No hay transferencias todavía'
         }
         description={
@@ -90,7 +90,7 @@ export default function TransactionsPage() {
               : 'Mueve dinero entre tus cuentas sin que el saldo se duplique ni se pierda.'
         }
         actionLabel={filterType === 'expense' ? 'Registrar gasto' : filterType === 'income' ? 'Registrar ingreso' : 'Hacer una transferencia'}
-        onAction={openAddTransaction}
+        onAction={() => openAddTransactionAs(filterType === 'all' ? 'expense' : filterType)}
       />
     )
   }
@@ -188,8 +188,9 @@ export default function TransactionsPage() {
           return (
             <button
               key={tab}
+              aria-pressed={isSelected}
               onClick={() => setFilterType(tab)}
-              className={`flex-1 py-1.5 rounded-full text-label-sm font-bold transition-all cursor-pointer ${
+              className={`min-h-12 flex-1 px-1 rounded-full text-label-sm font-bold transition-all cursor-pointer ${
                 isSelected
                   ? 'bg-surface-container-lowest text-primary shadow-sm'
                   : 'text-on-surface-variant'

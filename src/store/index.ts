@@ -214,7 +214,9 @@ interface UIState {
   openRefund: (target?: { parentId?: string; refundId?: string }) => void
   closeRefund: () => void
   isAddTransactionOpen: boolean
+  addTransactionType: 'expense' | 'income' | 'transfer'
   openAddTransaction: () => void
+  openAddTransactionAs: (type: 'expense' | 'income' | 'transfer') => void
   closeAddTransaction: () => void
   isPlusSheetOpen: boolean
   plusSheetContext: string | null
@@ -236,7 +238,9 @@ export const useUIStore = create<UIState>()((set) => ({
   openRefund: (target = {}) => set({ refundTarget: target, isAddTransactionOpen: false, isPlusSheetOpen: false }),
   closeRefund: () => set({ refundTarget: null }),
   isAddTransactionOpen: false,
-  openAddTransaction: () => set({ isAddTransactionOpen: true }),
+  addTransactionType: 'expense',
+  openAddTransaction: () => set({ isAddTransactionOpen: true, addTransactionType: 'expense' }),
+  openAddTransactionAs: (addTransactionType) => set({ isAddTransactionOpen: true, addTransactionType }),
   closeAddTransaction: () => set({ isAddTransactionOpen: false }),
   isPlusSheetOpen: false,
   plusSheetContext: null,
