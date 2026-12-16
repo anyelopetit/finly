@@ -819,13 +819,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
             })}
           </div>}
 
-          {!isTransfer && <div className="mt-2">
-            {!quickLogOpen && !scanOpen && <button type="button" aria-expanded={false} onClick={() => { setQuickLogOpen(true); setEditing(false) }}
-              className="min-h-12 w-full rounded-xl text-sm font-bold text-primary">
-              Escribir movimiento rápido
-            </button>}
-            {!quickLogOpen && !scanOpen && <button type="button" onClick={() => { setScanOpen(true); setEditing(false) }}
-              className="min-h-12 w-full rounded-xl text-sm font-bold text-primary">Leer comprobante (piloto)</button>}
+          {!isTransfer && <div>
             {scanOpen && <ReceiptScan accounts={accounts} activeAccountId={accountId} kind={type === 'income' ? 'ingreso' : 'gasto'}
               onClose={() => setScanOpen(false)} onApply={(receipt) => {
                 usedOcr.current = true
@@ -856,16 +850,6 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
           </div>}
 
           {!quickLogOpen && !scanOpen && <>
-          <details className="mt-2 text-center text-[12px] text-muted">
-            <summary className="cursor-pointer font-semibold">Más opciones</summary>
-            {!isTransfer && <label className="mt-2 flex items-center justify-center gap-2 text-ink">
-              <input type="checkbox" checked={pending} onChange={(e) => setPending(e.target.checked)} />
-              Guardar como pendiente
-            </label>}
-            <button type="button" className="mt-2 rounded-full bg-mist px-4 py-2 font-semibold text-ink"
-              onClick={() => { clearNativeDraft(); openRefund() }}>Reembolso</button>
-          </details>
-
           {isTransfer && <p className="mt-3 text-sm font-bold text-primary">Paso {transferStep} de 2 · {transferStep === 1 ? 'Cuentas y monto' : 'Revisar transferencia'}</p>}
           {isTransfer && transferStep === 1 && (
             <div className="mt-3 space-y-2">
@@ -905,6 +889,9 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
           )}
 
           {isTransfer && transferStep === 1 && <p className="mt-3 text-center text-label-md font-semibold text-muted">Monto recibido en {toAccount.currency}</p>}
+          {!isTransfer && <p className="mt-4 text-center text-base font-semibold text-ink">
+            {type === 'expense' ? '¿Cuánto pagaste?' : '¿Cuánto recibiste?'}
+          </p>}
           {(!isTransfer || transferStep === 1) && <AmountDisplay
             currency={currency}
             entry={entry}
@@ -1183,6 +1170,21 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
               </motion.div>
             )}
           </AnimatePresence>
+          {!isTransfer && <details className="mt-2 rounded-xl border border-hairline px-3 text-sm text-ink">
+            <summary className="min-h-12 cursor-pointer content-center font-semibold text-primary">Más opciones</summary>
+            <div className="space-y-1 pb-2">
+              <button type="button" onClick={() => { setQuickLogOpen(true); setEditing(false) }}
+                className="min-h-12 w-full rounded-lg px-2 text-left font-semibold hover:bg-mist">Escribir movimiento rápido</button>
+              <button type="button" onClick={() => { setScanOpen(true); setEditing(false) }}
+                className="min-h-12 w-full rounded-lg px-2 text-left font-semibold hover:bg-mist">Leer comprobante (piloto)</button>
+              <label className="flex min-h-12 items-center gap-3 px-2">
+                <input type="checkbox" checked={pending} onChange={(e) => setPending(e.target.checked)} />
+                Guardar como pendiente
+              </label>
+              <button type="button" className="min-h-12 w-full rounded-lg px-2 text-left font-semibold hover:bg-mist"
+                onClick={() => { clearNativeDraft(); openRefund() }}>Reembolso</button>
+            </div>
+          </details>}
               </motion.div>
             )}
           </AnimatePresence>
