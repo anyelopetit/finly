@@ -24,7 +24,7 @@ const toCsv = (rows: CsvValue[][]): string =>
 const triggerDownload = (filename: string, content: string, mime = 'text/csv;charset=utf-8') => {
   if (typeof document === 'undefined') return
   // The BOM keeps accents readable when the file opens in Excel.
-  const blob = new Blob(['\uFEFF', content], { type: mime })
+  const blob = new Blob([...(mime.startsWith('text/csv') ? ['\uFEFF'] : []), content], { type: mime })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

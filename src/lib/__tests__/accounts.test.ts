@@ -20,6 +20,8 @@ const tx = (overrides: Partial<Transaction>): Transaction => ({
   id: `tx-${Math.random().toString(36).slice(2)}`,
   user_id: 'test-user',
   type: 'expense',
+  nature: 'consumption',
+  settlement_status: 'settled',
   amount: 0,
   currency: 'USD',
   category_id: 'cat-1',

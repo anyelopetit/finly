@@ -200,10 +200,20 @@ export interface CreateAccountInput {
 
 export type RateSource = 'BCV' | 'BINANCE_P2P' | 'BANCO' | 'MANUAL'
 
+export type TransactionNature = 'consumption' | 'earnings' | 'internal_transfer' | 'refund' |
+  'receivable_principal' | 'payable_principal' | 'interest_cost' | 'write_off'
+export type SettlementStatus = 'pending' | 'settled' | 'cancelled'
+
 export interface Transaction {
   id: string
   user_id: string
   type: TransactionType
+  nature: TransactionNature
+  settlement_status: SettlementStatus
+  linked_transaction_id?: string | null
+  obligation_id?: string | null
+  budget_pool?: 'operating' | 'emergency' | null
+  transfer_fee_minor?: number
   amount: number // minor units, always positive
   currency: Currency
   category_id: string
@@ -229,6 +239,11 @@ export interface Transaction {
 
 export interface CreateTransactionInput {
   type: TransactionType
+  nature?: TransactionNature
+  settlement_status?: SettlementStatus
+  linked_transaction_id?: string | null
+  obligation_id?: string | null
+  budget_pool?: 'operating' | 'emergency' | null
   amount: number // minor units
   currency: Currency
   category_id: string

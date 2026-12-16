@@ -1,4 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
 import { useTransactions } from '../hooks/useTransactions'
 import { ReceiptCard } from '../components/ReceiptCard'
 import { Button } from '@/components/ui/Button'
@@ -8,6 +9,7 @@ export default function TransactionDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { transactions, deleteTransaction } = useTransactions()
+  const [error, setError] = useState('')
 
   const transaction = transactions.find((t) => t.id === id)
 
@@ -25,8 +27,12 @@ export default function TransactionDetailPage() {
 
   const handleDelete = () => {
     if (window.confirm('¿Seguro que deseas eliminar este movimiento?')) {
-      deleteTransaction(transaction.id)
-      navigate('/movimientos')
+      try {
+        deleteTransaction(transaction.id)
+        navigate('/movimientos')
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'No se pudo eliminar el movimiento')
+      }
     }
   }
 
@@ -46,6 +52,7 @@ export default function TransactionDetailPage() {
 
       {/* Main Receipt Card with layoutId */}
       <ReceiptCard transaction={transaction} />
+      {error && <p role="alert" className="text-error">{error}</p>}
 
       {/* Actions */}
       <div className="flex gap-3">

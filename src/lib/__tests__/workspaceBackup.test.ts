@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import { parseWorkspaceBackup } from '@/lib/workspaceBackup'
+import { validateTransactionChange } from '@/lib/transactionNature'
+import type { Transaction } from '@/types'
+
+const stamp = '2026-01-01T00:00:00Z'
+const transaction: Transaction = {
+  id: 'expense', user_id: 'test', type: 'expense', nature: 'consumption', settlement_status: 'settled',
+  amount: 10000, currency: 'USD', account_id: 'a', category_id: 'cat', description: null,
+  date: '2026-01-01', exchange_rate: 930, market_rate: 1066.89, created_at: stamp, updated_at: stamp,
+}
+const backup = {
+  schemaVersion: 5, moneyUnit: 'minor', profile: { id: 'test', display_name: '', email: '', primary_currency: 'USD',
+    initial_balance_usd: 0, initial_balance_ves: 0, tracking_start_date: '2026-01-01', created_at: stamp, updated_at: stamp },
+  accounts: (['USD', 'USDT', 'VES'] as const).map((currency, i) => ({
+    id: ['a', 'b', 'c'][i], currency, initial_balance: i === 0 ? 50000 : 0, name: currency, user_id: 'test',
+    provider: 'Prueba', type: 'cash', icon: 'Wallet', color: '#000000', created_at: stamp, updated_at: stamp,
+  })),
+  categories: [{ id: 'cat', name: 'Prueba', group: 'expense', user_id: null, icon: 'Tag', color: '#000000', created_at: stamp }],
+  transactions: [transaction], transfers: [], goals: [], debts: [],
+}
+
+describe('respaldo y reglas de movimientos', () => {
+  it('restaura datos multimoneda y cotizaciones históricas, incluso con BOM legado', () => {
+    const restored = parseWorkspaceBackup('\uFEFF' + JSON.stringify(backup))
+    expect(restored.accounts).toHaveLength(3)
+    expect(restored.transactions[0]).toEqual(transaction)
+  })
+
+  it.each([
+    ['JSON truncado', '{'],
+    ['versión incompatible', JSON.stringify({ ...backup, schemaVersion: 6 })],
+    ['identificadores duplicados', JSON.stringify({ ...backup, transactions: [transaction, transaction] })],
+    ['cuenta inexistente', JSON.stringify({ ...backup, transactions: [{ ...transaction, account_id: 'missing' }] })],
+    ['reembolso huérfano', JSON.stringify({ ...backup, transactions: [{ ...transaction, type: 'income', nature: 'refund' }] })],
+  ])('rechaza %s antes de restaurar', (_name, raw) => {
+    expect(() => parseWorkspaceBackup(raw)).toThrow()
+  })
+
+  it('rechaza reembolsos huérfanos y transiciones terminales', () => {
+    const refund: Transaction = { ...transaction, id: 'refund', type: 'income', nature: 'refund', linked_transaction_id: 'expense' }
+    expect(() => validateTransactionChange(refund, [transaction])).not.toThrow()
+    expect(() => validateTransactionChange(refund, [])).toThrow()
+    expect(() => validateTransactionChange({ ...transaction, settlement_status: 'pending' }, [transaction], transaction)).toThrow()
+    const pending: Transaction = { ...transaction, settlement_status: 'pending' }
+    expect(() => validateTransactionChange({ ...pending, settlement_status: 'cancelled' }, [pending], pending)).not.toThrow()
+  })
+})

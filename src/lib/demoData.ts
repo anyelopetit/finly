@@ -39,7 +39,7 @@ const prevMonthNum = now.getMonth() === 0 ? 12 : now.getMonth()
 const prevYearNum = now.getMonth() === 0 ? currentYear - 1 : currentYear
 const prevMonth = String(prevMonthNum).padStart(2, '0')
 
-const RAW_TRANSACTIONS: Transaction[] = [
+const RAW_TRANSACTIONS: Omit<Transaction, 'nature' | 'settlement_status'>[] = [
   // Current month transactions
   {
     id: 'tx-1',
@@ -309,6 +309,8 @@ const toMinor = (value: number | undefined): number =>
 
 export const DEMO_TRANSACTIONS: Transaction[] = RAW_TRANSACTIONS.map((tx) => ({
   ...tx,
+  nature: tx.transfer_id ? 'internal_transfer' : tx.type === 'income' ? 'earnings' : 'consumption',
+  settlement_status: 'settled',
   amount: toMinor(tx.amount),
   equivalent_amount:
     tx.equivalent_amount === undefined ? undefined : toMinor(tx.equivalent_amount),

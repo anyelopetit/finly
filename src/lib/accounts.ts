@@ -767,6 +767,8 @@ export function calculateAccountBalances(
   const fallbackAccountId = accounts[0]?.id ?? ''
 
   transactions.forEach((tx) => {
+    if (tx.settlement_status === 'cancelled' || tx.nature === 'write_off') return
+    if (tx.settlement_status === 'pending' && tx.type === 'income') return
     // Legacy movements without an account fall back to the first account in the
     // same currency, so a VES movement never lands in a USD account.
     const accId =
@@ -802,6 +804,23 @@ export function calculateAccountBalances(
   })
 
   return balances
+}
+
+/** Separa el saldo liquidado de las retenciones y entradas pendientes. */
+export function calculateAccountPositions(accounts: Account[], transactions: Transaction[]) {
+  const ledger = calculateAccountBalances(accounts, transactions.filter((t) => (t.settlement_status ?? 'settled') === 'settled'))
+  const available = calculateAccountBalances(accounts, transactions)
+  const pending = calculateAccountBalances(
+    accounts.map((account) => ({ ...account, initial_balance: 0 })),
+    transactions.filter((t) => t.settlement_status === 'pending' && t.type === 'income')
+      .map((t) => ({ ...t, settlement_status: 'settled' }))
+  )
+  return Object.fromEntries(accounts.map(({ id }) => [id, {
+    ledgerBalance: ledger[id],
+    availableBalance: available[id],
+    pendingOutflow: ledger[id] - available[id],
+    pendingInflow: pending[id],
+  }])) as Record<string, { ledgerBalance: number; availableBalance: number; pendingOutflow: number; pendingInflow: number }>
 }
 
 export function getSortedAccountPresets(currency: Currency): AccountPreset[] {

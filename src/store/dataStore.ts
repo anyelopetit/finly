@@ -14,10 +14,13 @@ import type {
   Profile,
   Transaction,
   Transfer,
+  ExchangeRateRecord,
 } from '@/types'
 import { useCurrencyStore } from '@/store'
 import { toMinor } from '@/lib/money'
 import { convertMinor, normalizeRate } from '@/lib/fx'
+import { defaultNature, normalizeTransaction, validateTransactionChange } from '@/lib/transactionNature'
+import { replaceStoredWorkspace, workspaceStorage } from '@/store/workspaceStorage'
 import {
   DEMO_ACCOUNTS,
   DEMO_CATEGORIES,
@@ -36,6 +39,25 @@ import {
 const REAL_DATA_BACKUP_KEY = 'finly-real-data-backup'
 const LAST_ACCOUNT_KEY = 'finly-last-account'
 const TRANSFER_CATEGORY_ID = 'transfer'
+let realWorkspaceInDemo: WorkspaceData | null = null
+
+function restoreRateHistory(rateHistory: ExchangeRateRecord[]) {
+  const latest = (currency: ExchangeRateRecord['currency']) => rateHistory
+    .filter((rate) => rate.currency === currency)
+    .reduce<ExchangeRateRecord | undefined>((best, rate) => !best || rate.fetched_at > best.fetched_at ? rate : best, undefined)
+  const usd = latest('USD')
+  const eur = latest('EUR')
+  const usdt = latest('USDT')
+  useCurrencyStore.setState({
+    ratesHistory: rateHistory,
+    ...(usd ? {
+      exchangeRate: usd.price, effectiveDate: usd.effective_date,
+      source: usd.source === 'MANUAL' ? 'MANUAL' : 'BCV',
+    } : {}),
+    ...(eur ? { eurRate: eur.price } : {}),
+    ...(usdt ? { usdtRate: usdt.price } : {}),
+  })
+}
 
 interface DataState {
   profile: Profile
@@ -45,6 +67,7 @@ interface DataState {
   transfers: Transfer[]
   goals: Goal[]
   debts: Debt[]
+  rateHistory?: ExchangeRateRecord[]
   isDemoMode: boolean
 
   // Account Actions
@@ -99,6 +122,7 @@ const snapshotWorkspace = (state: DataState): WorkspaceData => ({
   transfers: state.transfers,
   goals: state.goals,
   debts: state.debts,
+  rateHistory: useCurrencyStore.getState().ratesHistory,
 })
 
 /** Converts a legacy (major units) workspace into the current minor-unit model. */
@@ -268,6 +292,11 @@ export const useDataStore = create<DataState>()(
           id: `tx-${Date.now()}`,
           user_id: get().profile.id,
           type: input.type,
+          nature: input.nature ?? defaultNature(input.type),
+          settlement_status: input.settlement_status ?? 'settled',
+          linked_transaction_id: input.linked_transaction_id,
+          obligation_id: input.obligation_id,
+          budget_pool: input.budget_pool,
           amount: amountMinor,
           currency: input.currency,
           account_id: input.account_id || null,
@@ -286,6 +315,7 @@ export const useDataStore = create<DataState>()(
           updated_at: nowIso,
         }
 
+        validateTransactionChange(newTx, get().transactions)
         set((state) => ({
           transactions: [newTx, ...state.transactions],
         }))
@@ -296,6 +326,9 @@ export const useDataStore = create<DataState>()(
       deleteTransaction: (id) => {
         const target = get().transactions.find((transaction) => transaction.id === id)
         if (!target) return
+        if (get().transactions.some((t) => t.nature === 'refund' && t.linked_transaction_id === id)) {
+          throw new Error('Reasigna los reembolsos antes de eliminar el gasto original')
+        }
 
         // Deleting one leg of a transfer must remove the whole operation.
         if (target.transfer_id) {
@@ -312,6 +345,8 @@ export const useDataStore = create<DataState>()(
         const current = get().transactions.find((t) => t.id === id)
         // Transfer legs are immutable: editing one side would break the pair.
         if (!current || current.transfer_id) return
+
+        validateTransactionChange({ ...current, ...updates }, get().transactions, current)
 
         const categories = get().categories
         set((state) => ({
@@ -392,6 +427,9 @@ export const useDataStore = create<DataState>()(
           ...base,
           id: `tx-${transferId}-out`,
           type: 'expense',
+          nature: 'internal_transfer',
+          settlement_status: 'settled',
+          transfer_fee_minor: feeMinor,
           amount: sourceTotal,
           currency: from.currency,
           account_id: from.id,
@@ -404,6 +442,8 @@ export const useDataStore = create<DataState>()(
           ...base,
           id: `tx-${transferId}-in`,
           type: 'income',
+          nature: 'internal_transfer',
+          settlement_status: 'settled',
           amount: amountIn,
           currency: to.currency,
           account_id: to.id,
@@ -557,25 +597,14 @@ export const useDataStore = create<DataState>()(
         if (enabled === state.isDemoMode) return
 
         if (enabled) {
-          if (typeof window !== 'undefined') {
-            try {
-              window.localStorage.setItem(
-                REAL_DATA_BACKUP_KEY,
-                JSON.stringify({ ...snapshotWorkspace(state), moneyUnit: 'minor' })
-              )
-            } catch {
-              // Si el backup falla, seguimos: la sesión demo no debe bloquearse.
-            }
-          }
+          realWorkspaceInDemo = snapshotWorkspace(state)
           clearWorkspaceStorageKeys()
           set({ ...demoWorkspace(), isDemoMode: true })
           return
         }
 
-        const backup = readWorkspaceBackup()
-        if (typeof window !== 'undefined') {
-          window.localStorage.removeItem(REAL_DATA_BACKUP_KEY)
-        }
+        const backup = realWorkspaceInDemo ?? readWorkspaceBackup()
+        realWorkspaceInDemo = null
         clearWorkspaceStorageKeys()
         set({ ...(backup ?? createEmptyWorkspace()), isDemoMode: false })
       },
@@ -593,27 +622,25 @@ export const useDataStore = create<DataState>()(
           window.localStorage.removeItem(REAL_DATA_BACKUP_KEY)
         }
         clearWorkspaceStorageKeys()
+        realWorkspaceInDemo = null
         set({ ...createEmptyWorkspace(), isDemoMode: false })
       },
     }),
     {
       name: 'finly-local-storage-data',
-      storage: createJSONStorage(() => ({
-        getItem: (key) => {
-          const raw = window.localStorage.getItem(key)
-          if (!raw) return null
-          try {
-            JSON.parse(raw)
-            return raw
-          } catch {
-            window.localStorage.setItem(`finly-storage-recovery-${Date.now()}`, raw)
-            return null
-          }
-        },
-        setItem: (key, value) => window.localStorage.setItem(key, value),
-        removeItem: (key) => window.localStorage.removeItem(key),
-      })),
-      version: 4,
+      storage: createJSONStorage(() => workspaceStorage),
+      skipHydration: true,
+      version: 5,
+      partialize: (state) => ({
+        ...state,
+        ...(state.isDemoMode && realWorkspaceInDemo ? realWorkspaceInDemo : {}),
+        isDemoMode: state.isDemoMode && realWorkspaceInDemo ? false : state.isDemoMode,
+        rateHistory: useCurrencyStore.getState().ratesHistory,
+      }),
+      onRehydrateStorage: () => (state, error) => {
+        if (!error && state?.rateHistory) restoreRateHistory(state.rateHistory)
+        if (!error && state?.isDemoMode) realWorkspaceInDemo = readWorkspaceBackup()
+      },
       migrate: (persistedState: any, version: number) => {
         if (!persistedState) return persistedState
 
@@ -643,7 +670,7 @@ export const useDataStore = create<DataState>()(
         }
 
         // v3 → v4: monetary fields moved from major units to integer minor units.
-        if (persistedState.moneyUnit !== 'minor') {
+        if (version < 4 && persistedState.moneyUnit !== 'minor') {
           const migrated = migrateWorkspaceToMinor({
             profile: persistedState.profile,
             accounts: persistedState.accounts,
@@ -659,6 +686,16 @@ export const useDataStore = create<DataState>()(
           persistedState.debts = migrated.debts
           persistedState.moneyUnit = 'minor'
         }
+
+        persistedState.transactions = (persistedState.transactions || []).map((transaction: Transaction) => {
+          const normalized = normalizeTransaction(transaction)
+          if (normalized.transfer_direction === 'out') {
+            const transfer = persistedState.transfers.find((item: Transfer) => item.id === normalized.transfer_id)
+            return { ...normalized, transfer_fee_minor: transfer?.fee_amount || 0 }
+          }
+          return normalized
+        })
+        persistedState.moneyUnit = 'minor'
 
         if (
           !Array.isArray(persistedState.categories) ||
@@ -716,12 +753,12 @@ const readMigrationBackup = (): { version: number; raw: Record<string, unknown> 
 
 export const hasMigrationBackup = (): boolean => readMigrationBackup() !== null
 
-export const restoreMigrationBackup = (): boolean => {
+export const restoreMigrationBackup = async (): Promise<boolean> => {
   const backup = readMigrationBackup()
   if (!backup) return false
 
   const persisted = backup.raw as Record<string, any>
-  const workspace = migrateWorkspaceToMinor({
+  const originalWorkspace: WorkspaceData = {
     profile: persisted.profile ?? createEmptyProfile(),
     accounts: Array.isArray(persisted.accounts) ? persisted.accounts : [],
     categories:
@@ -732,12 +769,28 @@ export const restoreMigrationBackup = (): boolean => {
     transfers: Array.isArray(persisted.transfers) ? persisted.transfers : [],
     goals: Array.isArray(persisted.goals) ? persisted.goals : [],
     debts: Array.isArray(persisted.debts) ? persisted.debts : [],
-  })
+  }
+  const workspace = backup.version >= 4 || persisted.moneyUnit === 'minor'
+    ? originalWorkspace
+    : migrateWorkspaceToMinor(originalWorkspace)
+  workspace.transactions = workspace.transactions.map(normalizeTransaction)
 
-  useDataStore.setState({
-    ...workspace,
-    isDemoMode: Boolean(persisted.isDemoMode),
-  })
+  await replaceWorkspace(workspace, Boolean(persisted.isDemoMode))
 
   return true
+}
+
+export async function replaceWorkspace(workspace: WorkspaceData, isDemoMode = false) {
+  const state = { ...workspace, moneyUnit: 'minor', isDemoMode }
+  await replaceStoredWorkspace('finly-local-storage-data', JSON.stringify({ state, version: 5 }))
+  if (workspace.rateHistory) restoreRateHistory(workspace.rateHistory)
+  useDataStore.setState(state as Partial<DataState>)
+}
+
+export function subscribeToRateHistory() {
+  return useCurrencyStore.subscribe((state, previous) => {
+    if (state.ratesHistory !== previous.ratesHistory && useDataStore.persist.hasHydrated()) {
+      useDataStore.setState({ rateHistory: state.ratesHistory })
+    }
+  })
 }
