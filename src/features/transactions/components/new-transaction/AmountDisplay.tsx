@@ -128,19 +128,19 @@ export function AmountDisplay({
           transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
           className={cn(
             'tnum inline-flex items-baseline justify-center pb-1 font-semibold leading-[1.06] tracking-[-0.045em]',
-            empty ? 'text-ink/55' : 'text-ink'
+            empty ? 'text-muted' : 'text-ink'
           )}
           style={{ fontSize: `${fontSize}px` }}
         >
           <span>{parts.integer}</span>
-          <span className={empty ? 'text-ink/30' : 'text-muted/70'}>,</span>
+          <span className="text-muted">,</span>
           <span
             className={cn(
               empty
-                ? 'text-ink/30'
+                  ? 'text-muted'
                 : parts.hasFraction || editing
                   ? 'text-ink'
-                  : 'text-muted/55'
+                  : 'text-muted'
             )}
           >
             {parts.fraction}
@@ -159,13 +159,13 @@ export function AmountDisplay({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: direction * -10 }}
             transition={swap}
-            className="flex items-baseline gap-1.5 whitespace-nowrap text-[16px] font-medium text-muted tnum"
+            className="flex items-baseline gap-1.5 whitespace-nowrap text-[16px] font-medium text-on-surface-variant tnum"
           >
-            <span className="text-[13px] text-muted/70">≈</span>
-            <span className="text-[10px] font-semibold tracking-[0.12em] text-muted/70">
+            <span className="text-[13px]">≈</span>
+            <span className="text-xs font-semibold tracking-[0.12em]">
               {other}
             </span>
-            <span className={cn('tracking-[-0.01em]', equivalent <= 0 && 'opacity-45')}>
+            <span className="tracking-[-0.01em]">
               {formatMoney(fromMinor(equivalent))}
             </span>
           </motion.p>

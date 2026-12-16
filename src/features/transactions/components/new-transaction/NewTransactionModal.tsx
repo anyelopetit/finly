@@ -955,8 +955,8 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
               aria-expanded={panel === 'rate'}
               title={`Fuente: ${customRate ? 'tasa editada' : isStale ? 'última tasa guardada' : 'BCV'} · ${effectiveDate}`}
               className={cn(
-                'group inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-medium text-muted transition-colors hover:bg-mist/80 hover:text-ink/70',
-                panel === 'rate' && 'bg-mist/80 text-ink/70'
+                'group inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-on-surface-variant transition-colors hover:bg-mist/80 hover:text-ink',
+                panel === 'rate' && 'bg-mist/80 text-ink'
               )}
             >
               <span
@@ -972,7 +972,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
               <span>{customRate || source === 'MANUAL' || currency === 'EUR' || currency === 'USDT' ? 'Tasa' : 'BCV'}:</span>
               <span>
                 1 {currency === 'USDT' || currency === 'EUR' ? currency : 'USD'} ={' '}
-                <span className="tnum text-ink/60">{formatRate(rate)}</span> VES
+                <span className="tnum">{formatRate(rate)}</span> VES
               </span>
               <Pencil className="h-3 w-3 opacity-40 transition-opacity group-hover:opacity-80" />
             </button>
@@ -1123,7 +1123,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
                 setEditing(false)
               }}
               aria-expanded={detailsOpen}
-              className="flex items-center gap-1 rounded-full px-3 py-2 text-[12.5px] font-medium text-muted transition-colors hover:bg-mist hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lav/60"
+              className="flex min-h-12 items-center gap-1 rounded-full px-3 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:bg-mist hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lav/60"
             >
               {detailsOpen ? 'Ocultar detalles' : 'Agregar detalles'}
               <ChevronDown

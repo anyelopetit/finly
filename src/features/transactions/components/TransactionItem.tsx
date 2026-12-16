@@ -151,7 +151,7 @@ export function TransactionItem({ transaction, index = 0, accountId }: Transacti
             ≈ {formatCurrency(transaction.equivalent_amount, transaction.currency === 'VES' ? 'USD' : 'VES')}
           </p>
         )}
-        <span className="text-[10px] uppercase font-semibold text-on-surface-variant/70">
+        <span className="text-xs uppercase font-semibold text-on-surface-variant">
           {transaction.currency}
         </span>
       </span>
