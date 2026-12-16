@@ -5,9 +5,10 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bcvRateDevPlugin } from './server/bcv-rate-dev.js'
+import { ocrAssetsPlugin } from './server/ocr-assets.js'
 
 export default defineConfig({
-  plugins: [react(), bcvRateDevPlugin(), {
+  plugins: [react(), bcvRateDevPlugin(), ocrAssetsPlugin(), {
     name: 'finly-offline-shell',
     apply: 'build',
     closeBundle() {
@@ -16,10 +17,12 @@ export default defineConfig({
         .filter((name) => !name.endsWith('.map') && !name.startsWith('presentationPreview'))
         .map((name) => `assets/${name}`)
       const paths = ['index.html', 'manifest.webmanifest', 'finly-logo.svg', ...assets]
+      const ocr = readdirSync('dist/ocr').filter((name) => name.endsWith('.js') || name.endsWith('.gz')).map((name) => 'ocr/' + name)
       const hash = createHash('sha256')
-      for (const path of paths) hash.update(readFileSync(join('dist', path)))
+      for (const path of [...paths, ...ocr]) hash.update(readFileSync(join('dist', path)))
       const worker = readFileSync('dist/sw.js', 'utf8')
         .replace('/* PRECACHE */ []', JSON.stringify(paths))
+        .replace('/* OCR_ASSETS */ []', JSON.stringify(ocr))
         .replace('PRECACHE_VERSION', hash.digest('hex').slice(0, 16))
       writeFileSync('dist/sw.js', worker)
     },

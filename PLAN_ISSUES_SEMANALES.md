@@ -109,3 +109,13 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Registro local y exportación manual. Sin datos financieros ni envío automático. |
 | Responsabilidad | El fundador reúne muestras consentidas y registra resultados agregados. |
 | Prueba | Conteos, reintentos, pausa, borrado de resumen y Chrome offline en dos tamaños. |
+
+## Issue de GitHub #14 · OCR local de Pago Móvil
+
+| Punto | Acuerdo |
+|---|---|
+| Resultado | Leer una captura local, revisar campos y guardar mediante el formulario existente. |
+| Entradas | Motor OCR en dispositivo, modelo español y cuentas del libro. |
+| Restricciones | Imagen en memoria, sin envío ni retención. Sin servicio remoto. |
+| Responsabilidad | El fundador reúne muestras autorizadas y decide si el piloto continúa. |
+| Prueba | Tres formatos sintéticos, guardado único y segunda lectura offline. La evaluación con 100 comprobantes queda pendiente. |
