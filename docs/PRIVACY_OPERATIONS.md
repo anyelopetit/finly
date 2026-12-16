@@ -4,7 +4,7 @@
 
 | Función | Datos y destino | Propósito y conservación |
 | --- | --- | --- |
-| Libro y preferencias | IndexedDB y almacenamiento local del dispositivo | Registrar y consultar sin conexión. Permanecen hasta que el usuario los borra o el navegador elimina el almacenamiento. |
+| Libro y preferencias | IndexedDB y almacenamiento local del dispositivo | Registrar y consultar sin conexión. Permanecen hasta que el usuario los borra o el navegador elimina el almacenamiento. Android configura el respaldo automático como desactivado. |
 | Respaldo JSON/CSV | Archivo descargado por el usuario | Recuperación o exportación. El usuario controla sus copias y su eliminación. |
 | Tasas públicas | Solicitud al proxy local y, si falla, a bcv.today | Actualizar referencias. El proveedor recibe datos técnicos de conexión, como la IP. Finly conserva el historial de tasas localmente. La retención del proveedor debe revisarse antes de publicar. |
 | Diagnóstico voluntario | Código de fallo permitido y minuto aproximado al destino HTTPS configurado | Detectar fallos durante el piloto. Desactivado por defecto. Sin destino configurado no se envía nada. El destino también recibe datos técnicos de conexión. |

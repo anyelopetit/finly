@@ -6,6 +6,11 @@ import App from './App'
 import { subscribeToRateHistory, useDataStore } from '@/store/dataStore'
 import { readStoredRecovery } from '@/store/workspaceStorage'
 import { installDiagnosticListeners } from '@/lib/diagnostics'
+import { Capacitor } from '@capacitor/core'
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/inter/latin-600.css'
+import '@fontsource/inter/latin-700.css'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -21,7 +26,7 @@ const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
 
 // Offline shell. Registered only in production builds so dev reloads are never
 // served from a stale cache.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && !Capacitor.isNativePlatform()) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`)
