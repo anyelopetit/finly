@@ -23,6 +23,7 @@ const backupSchema = z.object({
   schemaVersion: z.literal(5).optional(),
   moneyUnit: z.literal('minor'),
   profile: entry.extend({ display_name: z.string(), email: z.string(), primary_currency: currency,
+    financial_profile_currency: currency.optional(),
     initial_balance_usd: minor, initial_balance_ves: minor, tracking_start_date: z.string(), ...timestamps }),
   accounts: z.array(entry.extend({ ...named, ...timestamps, provider: z.string(), icon: z.string(), color: z.string(),
     type: z.enum(['cash', 'bank_ve', 'bank_us', 'p2p_crypto', 'digital_wallet', 'other']), initial_balance: minor, currency })),

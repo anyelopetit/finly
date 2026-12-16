@@ -510,6 +510,7 @@ export interface Profile {
   // Financial diagnosis calibration
   monthly_estimated_income?: number
   monthly_fixed_expenses?: number
+  financial_profile_currency?: Currency
   financial_priority?: FinancialPriority
   is_financial_profile_calibrated?: boolean
   created_at: string

@@ -19,37 +19,37 @@ export function EmergencyFundCard({ fund, currency }: EmergencyFundProps) {
     switch (fund.status) {
       case 'optimal':
         return {
-          label: 'Fondo Blindado (+6 meses)',
+          label: 'Más de 6 meses',
           color: 'bg-secondary-fixed/40 text-secondary border-secondary/30',
           icon: ShieldCheck,
-          text: 'Tienes una excelente protección. Tu excedente ya puede destinarse a inversiones de mayor rendimiento.',
+          text: 'La estimación usa el saldo disponible de todas tus cuentas y el gasto mensual de referencia.',
         }
       case 'healthy':
         return {
           label: 'Saludable (3 a 6 meses)',
           color: 'bg-secondary-container/30 text-secondary border-secondary/30',
           icon: ShieldCheck,
-          text: 'Cumples con la cobertura recomendada ante imprevistos laborales o emergencias médicas en Venezuela.',
+          text: 'La estimación compara el saldo disponible de todas tus cuentas con el gasto mensual de referencia.',
         }
       case 'building':
         return {
           label: 'En Construcción (1 a 3 meses)',
           color: 'bg-amber-100 text-amber-800 border-amber-300',
           icon: Shield,
-          text: 'Vas por buen camino, pero un imprevisto mediano consumiría tu liquidez. Sigue sumando aportes.',
+          text: 'La estimación compara el saldo disponible de todas tus cuentas con el gasto mensual de referencia.',
         }
       default:
         return {
           label: 'Vulnerable (< 1 mes)',
           color: 'bg-error-container/40 text-error border-error/30',
           icon: ShieldAlert,
-          text: 'Tus ahorros actuales cubren menos de un mes de gastos. Tu prioridad número 1 debe ser acumular este colchón.',
+          text: 'La estimación compara el saldo disponible de todas tus cuentas con el gasto mensual de referencia.',
         }
     }
   }
 
   const badge = getStatusBadge()
-  const progressTo3Months = Math.min(100, Math.round((fund.currentBalance / (fund.targetFund3Months || 1)) * 100))
+  const progressTo3Months = Math.max(0, Math.min(100, Math.round((fund.currentBalance / (fund.targetFund3Months || 1)) * 100)))
 
   return (
     <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm space-y-5">
@@ -60,7 +60,7 @@ export function EmergencyFundCard({ fund, currency }: EmergencyFundProps) {
           </div>
           <div>
             <h2 className="text-headline-sm font-bold text-on-surface">Fondo de Emergencia</h2>
-            <p className="text-body-sm text-on-surface-variant">Meses de supervivencia cubiertos</p>
+            <p className="text-body-sm text-on-surface-variant">Cobertura estimada con el saldo disponible</p>
           </div>
         </div>
         <span className={`text-[11px] font-bold px-3 py-1 rounded-full border self-start sm:self-auto ${badge.color}`}>
@@ -74,7 +74,7 @@ export function EmergencyFundCard({ fund, currency }: EmergencyFundProps) {
             <div className="flex items-center gap-1.5 text-xs text-on-surface-variant font-medium">
               <span>Costo básico indispensable:</span>
               <span className="text-[10px] bg-secondary-fixed/40 text-secondary-fixed-variant px-1.5 py-0.2 rounded font-bold">
-                Calibrado
+                Referencia
               </span>
             </div>
             <p className="text-label-lg font-bold text-on-surface font-numeric mt-0.5">
