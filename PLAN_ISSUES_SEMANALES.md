@@ -59,3 +59,13 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Calendario sin efecto en liquidez, capital primero, tasas congeladas, operaciones atómicas. |
 | Responsabilidad | Un responsable de dominio, almacenamiento, interfaz y pruebas. |
 | Prueba | Cashea, carro, hipoteca, cobros y pérdidas; fallos de escritura, CI y Chrome offline. |
+
+## M0 · Análisis v2 y respaldo local
+
+| Punto | Acuerdo |
+|---|---|
+| Resultado | Analizar por mes o todo el libro y restaurar un respaldo JSON completo. |
+| Entradas | Cálculos, libro IndexedDB, Perfil, Análisis y tasas históricas. |
+| Restricciones | Sin nube ni sincronización; conservar reglas de movimientos y privacidad. |
+| Responsabilidad | Un responsable de cálculos, interfaz, respaldo y pruebas. |
+| Prueba | Libro mixto, restauración íntegra y fallida, CI y Chrome offline en dos tamaños. |

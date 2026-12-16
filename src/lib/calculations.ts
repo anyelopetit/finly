@@ -16,6 +16,7 @@ import type {
   Insight,
   Currency,
   Transfer,
+  ObligationEvent,
 } from '@/types'
 import { normalizeTransaction } from '@/lib/transactionNature'
 import { convertMinor, fxForTransaction, type FxSnapshot } from '@/lib/fx'
@@ -173,6 +174,41 @@ export const getMonthlyFinancials = (
   return { year, month, total_income, total_expenses, balance, savings_rate, currency }
 }
 
+/** Period totals use each movement's frozen exchange rates. */
+export function getAnalyticsFinancials(transactions: Transaction[], currency: Currency, fx: FxSnapshot) {
+  const reported = reportingCurrency(transactions, currency, fx)
+  const total_income = sumIncome(reported)
+  const total_expenses = sumExpenses(reported)
+  const balance = total_income - total_expenses
+  return { total_income, total_expenses, balance, currency,
+    savings_rate: total_income > 0 ? round2(balance / total_income * 100) : 0 }
+}
+
+/** Informational amounts. These are never added to income or expenses again. */
+export function getOtherMoneyMovements(transactions: Transaction[], obligationEvents: ObligationEvent[],
+  currency: Currency, fx: FxSnapshot, transfers: Transfer[] = []) {
+  const totals = { internalTransfers: 0, refunds: 0, principalIn: 0, principalOut: 0, writeOffs: 0 }
+  for (const raw of transactions) {
+    const t = normalizeTransaction(raw)
+    if (t.settlement_status !== 'settled') continue
+    const rates = fxForTransaction(t, fx)
+    const amount = convertMinor(t.amount, t.currency, currency, rates)
+    if (t.nature === 'internal_transfer' && t.transfer_direction === 'out') {
+      const transfer = transfers.find((item) => item.id === t.transfer_id)
+      const capital = transfer?.amount_out ?? Math.max(0, t.amount - (t.transfer_fee_minor ?? 0))
+      totals.internalTransfers += convertMinor(capital, t.currency, currency, rates)
+    } else if (t.nature === 'refund') totals.refunds += amount
+    else if (t.nature === 'payable_principal' || t.nature === 'receivable_principal') {
+      if (t.type === 'income') totals.principalIn += amount
+      else totals.principalOut += amount
+    }
+  }
+  for (const event of obligationEvents) {
+    if (event.type === 'write_off') totals.writeOffs += convertMinor(event.amountMinor, event.currency, currency, event.fx)
+  }
+  return totals
+}
+
 /**
  * Breakdown of expenses by category for a period
  */
@@ -184,22 +220,26 @@ export const getCategoryBreakdown = (
 ): CategoryBreakdown[] => {
   const expenses = reportingCurrency(transactions, currency, fx).filter((t) => expenseContribution(t) !== 0)
   const total = sumExpenses(expenses)
-  if (total === 0) return []
-
-  const grouped = new Map<string, number>()
+  const grouped = new Map<string, { category: Category; total: number; count: number }>()
   for (const t of expenses) {
-    grouped.set(t.category_id, (grouped.get(t.category_id) ?? 0) + expenseContribution(t))
+    const fee = t.nature === 'internal_transfer' && t.transfer_direction === 'out'
+    const category = fee ? { id: 'transfer-fees', name: 'Comisiones de transferencias', group: 'expense' as const,
+      user_id: null, icon: 'Tag', color: '#7653C8', created_at: t.created_at }
+      : categories.find((c) => c.id === t.category_id) ?? {
+        id: 'uncategorized', name: t.nature === 'interest_cost' ? 'Intereses' : 'Sin categoría',
+        group: 'expense' as const, user_id: null, icon: 'Tag', color: '#7653C8', created_at: t.created_at,
+      }
+    const group = grouped.get(category.id) ?? { category, total: 0, count: 0 }
+    grouped.set(category.id, { ...group, total: group.total + expenseContribution(t), count: group.count + 1 })
   }
 
   const result: CategoryBreakdown[] = []
-  for (const [catId, catTotal] of grouped.entries()) {
-    const category = categories.find((c) => c.id === catId)
-    if (!category) continue
-    const count = expenses.filter((t) => t.category_id === catId).length
+  for (const { category, total: catTotal, count } of grouped.values()) {
+    if (catTotal === 0) continue
     result.push({
       category,
       total: Math.round(catTotal),
-      percentage: round2((catTotal / total) * 100),
+      percentage: total === 0 ? 0 : round2((catTotal / total) * 100),
       count,
     })
   }
