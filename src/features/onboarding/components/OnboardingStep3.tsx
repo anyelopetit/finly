@@ -2,7 +2,6 @@ import { motion } from 'framer-motion'
 import { Input } from '@/components/ui/Input'
 import type { Currency } from '@/types'
 import { currencyMeta } from '@/lib/currency'
-import { Lock } from 'lucide-react'
 
 interface OnboardingStep3Props {
   selectedCurrency: Currency
@@ -10,8 +9,6 @@ interface OnboardingStep3Props {
   setAccountName: (value: string) => void
   initialBalance: string
   setInitialBalance: (value: string) => void
-  onRequestPlus: () => void
-  isPlus: boolean
   error?: string
 }
 
@@ -21,8 +18,6 @@ export function OnboardingStep3({
   setAccountName,
   initialBalance,
   setInitialBalance,
-  onRequestPlus,
-  isPlus,
   error,
 }: OnboardingStep3Props) {
   const meta = currencyMeta(selectedCurrency)
@@ -63,16 +58,6 @@ export function OnboardingStep3({
         error={error}
       />
 
-      {selectedCurrency === 'USDT' && !isPlus && (
-        <button
-          type="button"
-          onClick={onRequestPlus}
-          className="flex w-full items-center gap-2 rounded-2xl border border-hairline bg-surface-container-low px-4 py-3 text-left text-[12px] font-semibold text-on-surface-variant"
-        >
-          <Lock className="h-4 w-4 text-primary" />
-          USDT es parte de Plus. Puedes activarlo ahora o continuar en USD/VES.
-        </button>
-      )}
     </motion.div>
   )
 }

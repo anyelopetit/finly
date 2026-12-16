@@ -5,7 +5,7 @@ import { replaceWorkspace, useDataStore } from '@/store/dataStore'
 import { createWorkspaceBackup, parseWorkspaceBackup } from '@/lib/workspaceBackup'
 import type { WorkspaceData } from '@/lib/emptyData'
 import { readPreviousWorkspaceBackup } from '@/store/workspaceStorage'
-import { useCurrencyStore, useUIStore, useEntitlementsStore } from '@/store'
+import { useCurrencyStore } from '@/store'
 import { calculateAccountBalances } from '@/lib/accounts'
 import { exportAccountsCsv, exportTransactionsCsv, exportWorkspaceJson } from '@/lib/csv'
 import { ProfileForm } from '../components/ProfileForm'
@@ -15,7 +15,7 @@ import { PilotConsent } from '../components/PilotConsent'
 import { DemoDataSection } from '../components/DemoDataSection'
 import { LegalPrivacyModal } from '../components/LegalPrivacyModal'
 import type { Profile } from '@/types'
-import { Crown, ChevronDown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
 
 const countLabel = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`
@@ -37,8 +37,6 @@ export default function ProfilePage() {
     obligationEvents,
   } = useDataStore()
   const { exchangeRate, setManualRate, ratesHistory } = useCurrencyStore()
-  const openPlusSheet = useUIStore((state) => state.openPlusSheet)
-  const plan = useEntitlementsStore((state) => state.plan)
   const [savedNotice, setSavedNotice] = useState(false)
   const [importNotice, setImportNotice] = useState('')
   const [pendingBackup, setPendingBackup] = useState<WorkspaceData | null>(null)
@@ -205,32 +203,6 @@ export default function ProfilePage() {
           Descargar copia anterior
         </button>}
         {importNotice && <p role="status" className="text-body-sm text-on-surface">{importNotice}</p>}
-      </div>
-
-      {/* Plan */}
-      <div className="flex items-center justify-between gap-3 rounded-3xl border border-outline-variant/30 bg-surface-container p-5">
-        <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-full bg-primary-fixed/40 text-primary">
-            <Crown className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-title-medium font-bold text-on-surface">
-              {plan === 'plus' ? 'Finly Plus' : 'Plan gratis'}
-            </h2>
-            <p className="text-body-sm text-on-surface-variant">
-              {plan === 'plus'
-                ? 'USDT y cuentas ilimitadas activos en este dispositivo.'
-                : 'Lo esencial es gratis. Plus agrega USDT y cuentas ilimitadas.'}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => openPlusSheet()}
-          className="shrink-0 rounded-full bg-primary px-3.5 py-2 text-label-sm font-bold text-white transition-transform active:scale-95"
-        >
-          {plan === 'plus' ? 'Ver plan' : 'Activar Plus'}
-        </button>
       </div>
 
       <details className="group rounded-3xl bg-surface-container-lowest p-5 shadow-sm">

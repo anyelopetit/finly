@@ -26,6 +26,16 @@ export interface AccountPreset {
 }
 
 export const ACCOUNT_PRESETS: AccountPreset[] = [
+  {
+    id: 'preset-cash-eur',
+    name: 'Efectivo EUR (€)',
+    provider: 'Efectivo',
+    type: 'cash',
+    currency: 'EUR',
+    color: '#5D39AE',
+    iconName: 'Banknote',
+    description: 'Billetes en euros',
+  },
   // ==========================================
   // DÓLARES (USD)
   // ==========================================

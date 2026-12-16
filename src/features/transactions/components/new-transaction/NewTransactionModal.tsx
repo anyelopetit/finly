@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import type { Currency, TransactionType } from '@/types'
-import { useCurrencyStore, useUIStore, useEntitlementsStore } from '@/store'
+import { useCurrencyStore, useUIStore } from '@/store'
 import { useDataStore } from '@/store/dataStore'
 import { cn } from '@/lib/utils'
 import {
@@ -95,7 +95,6 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   const initialAccount = accounts.find((account) => account.id === dashboardAccountId) ??
     accounts.find((account) => account.id === getLastAccountId()) ?? accounts[0]
   const setLastCreatedTransactionId = useUIStore((state) => state.setLastCreatedTransactionId)
-  const openPlusSheet = useUIStore((state) => state.openPlusSheet)
   const openRefund = useUIStore((state) => state.openRefund)
   const {
     activeCurrency,
@@ -368,11 +367,6 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
 
   const changeCurrency = (next: Currency) => {
     if (next === currency) return
-    // USDT is a Plus currency: preview the benefit instead of an error.
-    if (next === 'USDT' && !useEntitlementsStore.getState().isPlus()) {
-      openPlusSheet('usdt')
-      return
-    }
     const result = resolveExpression()
     if ('error' in result) {
       setAmountError(result.error)
