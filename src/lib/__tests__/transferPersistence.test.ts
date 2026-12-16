@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it, vi } from 'vitest'
 import Dexie from 'dexie'
 import { createEmptyWorkspace } from '@/lib/emptyData'
+import { calculateAccountPositions } from '@/lib/accounts'
+import { sumExpenses, sumIncome } from '@/lib/calculations'
 import type { Account, CreateTransferInput } from '@/types'
 
 const date = '2026-01-10'
@@ -15,6 +17,38 @@ const input: CreateTransferInput = {
 }
 
 describe('persistencia atómica de transferencias', () => {
+  it('mantiene saldos y comisiones bajo una ráfaga de reintentos, ediciones y eliminaciones', async () => {
+    const { useDataStore, replaceWorkspace } = await import('@/store/dataStore')
+    await useDataStore.persist.rehydrate()
+    const accounts = [{ ...account('a', 'USD'), initial_balance: 2000000 }, { ...account('b', 'USD'), initial_balance: 0 }]
+    await replaceWorkspace({ ...createEmptyWorkspace(), accounts })
+    const store = useDataStore.getState
+    const requests = Array.from({ length: 60 }, (_, i) => ({ ...input, request_id: `burst-${i}`, amount: 100, source_total: 105, fee: 5 }))
+    const results = await Promise.all([...requests, ...requests].map((request) => store().addTransfer(request)))
+    expect(new Set(results.map((transfer) => transfer.id)).size).toBe(60)
+    await Promise.all(results.slice(30, 60).map((transfer) => store().editTransfer(transfer.id, {
+      ...input, request_id: undefined, amount: 110, source_total: 120, fee: 10,
+    })))
+    const remove = (ids: string[]) => Promise.all(ids.map((id) => {
+      const leg = store().transactions.find((transaction) => transaction.transfer_id === id)!
+      return store().deleteTransaction(leg.id)
+    }))
+    await remove(results.slice(0, 30).map((transfer) => transfer.id))
+    await useDataStore.persist.rehydrate()
+    expect(store().transfers).toHaveLength(30)
+    expect(store().transactions).toHaveLength(60)
+    expect(calculateAccountPositions(accounts, store().transactions)).toMatchObject({
+      a: { ledgerBalance: 1640000, availableBalance: 1640000 },
+      b: { ledgerBalance: 330000, availableBalance: 330000 },
+    })
+    expect(sumExpenses(store().transactions)).toBe(30000)
+    expect(sumIncome(store().transactions)).toBe(0)
+    await remove(store().transfers.map((transfer) => transfer.id))
+    expect(store().transactions).toHaveLength(0)
+    expect(calculateAccountPositions(accounts, store().transactions).a.availableBalance).toBe(2000000)
+    expect(calculateAccountPositions(accounts, store().transactions).b.availableBalance).toBe(0)
+  }, 60000)
+
   it('reintenta sin duplicar, edita, revierte y rechaza fallos o conflictos', async () => {
     const { useDataStore, replaceWorkspace } = await import('@/store/dataStore')
     await useDataStore.persist.rehydrate()
