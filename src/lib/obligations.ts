@@ -90,6 +90,22 @@ export function obligationPosition(obligation: FinancialObligation, events: Obli
 
 export type ObligationPosition = ReturnType<typeof obligationPosition>
 
+/** The preview and the recorded payment share the same allocation and rounding. */
+export function previewObligationPayment(obligation: FinancialObligation, events: ObligationEvent[],
+  sourceMinor: number, sourceCurrency: Currency, fx: ObligationEvent['fx']) {
+  if (!positiveMinor(sourceMinor) || !validFx(fx)) throw new Error('Ingresa un monto y una tasa válidos')
+  const amountMinor = convertMinor(sourceMinor, sourceCurrency, obligation.currency, fx)
+  if (!positiveMinor(amountMinor)) throw new Error('El monto convertido es demasiado pequeño')
+  const principalMinor = Math.min(amountMinor, obligationPosition(obligation, events).principalRemaining)
+  const interestMinor = amountMinor - principalMinor
+  if (principalMinor && interestMinor && sourceMinor < 2) {
+    throw new Error('El monto es demasiado pequeño para separar capital e interés en esta moneda')
+  }
+  const principalSource = !interestMinor ? sourceMinor : !principalMinor ? 0 :
+    Math.min(sourceMinor - 1, Math.max(1, convertMinor(principalMinor, obligation.currency, sourceCurrency, fx)))
+  return { amountMinor, principalMinor, interestMinor, principalSource, interestSource: sourceMinor - principalSource }
+}
+
 export function applyObligationPayment(
   obligation: FinancialObligation, events: ObligationEvent[], input: ObligationPaymentInput,
   account: Account, categories: Category[], userId: string,
@@ -100,13 +116,9 @@ export function applyObligationPayment(
   const installment = position.installments.find((i) => i.id === input.installmentId)
   if (!installment) throw new Error('Selecciona una cuota válida')
   const fx = fxForTransaction({ exchange_rate: input.fx.usd, market_rate: input.fx.usdt, eur_rate: input.fx.eur }, input.fx)
-  const amount = convertMinor(input.amountMinor, account.currency, obligation.currency, fx)
-  if (!positiveMinor(amount) || amount > installment.remainingMinor) throw new Error('El abono supera el pendiente de la cuota')
-  const principal = Math.min(amount, position.principalRemaining)
-  const interest = amount - principal
-  const principalSource = interest === 0 ? input.amountMinor :
-    convertMinor(principal, obligation.currency, account.currency, fx)
-  if (interest > 0 && (principalSource < 0 || principalSource >= input.amountMinor)) throw new Error('El abono es demasiado pequeño para separar el interés')
+  const allocation = previewObligationPayment(obligation, events, input.amountMinor, account.currency, { ...fx, eur: fx.eur ?? input.fx.eur })
+  const { amountMinor: amount, principalMinor: principal, interestMinor: interest, principalSource, interestSource } = allocation
+  if (amount > installment.remainingMinor) throw new Error('El abono supera el pendiente de la cuota')
   const receiving = obligation.kind === 'receivable'
   const now = new Date().toISOString()
   const newEvents: ObligationEvent[] = []
@@ -115,10 +127,9 @@ export function applyObligationPayment(
     if (!amountMinor) return
     if (!positiveMinor(sourceMinor)) throw new Error('El abono es demasiado pequeño para separar el capital')
     const type = receiving ? 'income' : 'expense'
-    const preferred = receiving ? 'Otros ingresos' : 'Deudas'
+    const preferred = receiving ? 'Otros ingresos' : part === 'principal' ? 'Deudas' : 'Otros gastos'
     const category = categories.find((c) => c.group === type && c.name === preferred) ??
-      categories.find((c) => c.group === type && c.name.startsWith('Otros')) ??
-      categories.find((c) => c.group === type)
+      categories.find((c) => c.group === type && c.name.startsWith('Otros'))
     const transactionId = `tx-${input.requestId}-${part}`
     const tx: Transaction = {
       id: transactionId, user_id: userId, type,
@@ -137,7 +148,7 @@ export function applyObligationPayment(
       amountMinor, currency: obligation.currency, transactionId, date: input.date, fx: { ...input.fx } })
   }
   add('principal', principal, principalSource)
-  add('interest', interest, input.amountMinor - principalSource)
+  add('interest', interest, interestSource)
   return { events: newEvents, transactions }
 }
 

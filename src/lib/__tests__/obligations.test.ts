@@ -58,6 +58,17 @@ describe('obligaciones financieras', () => {
     expect(() => validateObligationBook([o], [...events, ...loss], [...first.transactions, ...second.transactions])).not.toThrow()
   })
 
+  it('separa capital e interés cuando la conversión redondea el capital al abono completo', () => {
+    const o = createObligationRecord({ ...input, principalMinor: 3, expectedTotalMinor: 4,
+      installments: [{ amountMinor: 4, dueDate: null }] }, 'u')
+    const payment = applyObligationPayment(o, [], { requestId: 'mixed', obligationId: o.id,
+      installmentId: o.installments[0].id, amountMinor: 2, accountId: 'VES', date,
+      fx: { usd: 0.5, usdt: 1, eur: 1 } }, account('VES'), [], 'u')
+    expect(payment.events.map((e) => e.amountMinor)).toEqual([3, 1])
+    expect(payment.transactions.map((t) => t.amount)).toEqual([1, 1])
+    expect(() => validateObligationBook([o], payment.events, payment.transactions)).not.toThrow()
+  })
+
   it('conserva deudas anteriores sin duplicar pagos ni crear movimientos', () => {
     const debt = { id: 'd', user_id: 'u', name: 'Préstamo', initial_amount: 10000, currency: 'USD' as const,
       creditor: null, due_date: null, created_at: date, updated_at: date,
