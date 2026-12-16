@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { useCurrencyStore } from '@/store'
+import { selectRateQuotes, useCurrencyStore } from '@/store'
 import { Bell, User, TrendingUp } from 'lucide-react'
 import { RateHistoryModal } from '@/features/rates/components/RateHistoryModal'
 import { FinlyLogo } from '@/components/common/FinlyLogo'
@@ -11,7 +11,10 @@ interface TopBarProps {
 }
 
 export function TopBar({ showLogo = true }: TopBarProps) {
-  const { activeCurrency, setActiveCurrency, exchangeRate, isStale } = useCurrencyStore()
+  const currencyState = useCurrencyStore()
+  const { activeCurrency, setActiveCurrency, exchangeRate } = currencyState
+  const quote = selectRateQuotes(currencyState).USD
+  const rateLabel = quote.source === 'BCV' ? 'BCV' : quote.status === 'manual' ? 'Manual' : 'Referencia'
   const [isRateModalOpen, setIsRateModalOpen] = useState(false)
 
   return (
@@ -36,16 +39,16 @@ export function TopBar({ showLogo = true }: TopBarProps) {
           <motion.button
             whileTap={{ scale: 0.95 }}
             onClick={() => setIsRateModalOpen(true)}
-            title="Ver tasa de cambio oficial BCV e historial"
+            title="Ver tasas de cambio e historial"
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/30 hover:bg-surface-container transition-all cursor-pointer shadow-xs min-h-[36px]"
           >
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
-                isStale ? 'bg-amber-500' : 'bg-secondary animate-pulse'
+                quote.status === 'stale' || quote.status === 'unavailable' ? 'bg-amber-500' : 'bg-secondary'
               }`}
             />
             <span className="text-label-sm font-extrabold text-on-surface whitespace-nowrap">
-              BCV {exchangeRate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.
+              {rateLabel} {exchangeRate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.
             </span>
             <TrendingUp className="w-3.5 h-3.5 text-primary shrink-0" />
           </motion.button>
