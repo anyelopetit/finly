@@ -2,47 +2,89 @@ import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useDataStore } from '@/store/dataStore'
+import { formatCurrency, todayISO } from '@/lib/calculations'
 import { fromMinor, toMinor } from '@/lib/money'
 import { splitInstallments, type ObligationPosition } from '@/lib/obligations'
-import type { Currency, ObligationKind } from '@/types'
+import type { Currency } from '@/types'
 import { ObligationDialog, selectClass } from './ObligationDialog'
+import { installmentDate } from './obligationDates'
 
 interface Props {
   onClose: () => void
   activeCurrency: Currency
   obligation?: ObligationPosition
 }
-type DraftInstallment = { id: string; amount: string; date: string }
+type Draft = { id: string; amount: string; date: string; paid: number }
+const PAGE_SIZE = 4
 
 export function NewDebtModal({ onClose, activeCurrency, obligation }: Props) {
   const create = useDataStore((s) => s.createObligation)
   const update = useDataStore((s) => s.updateObligationSchedule)
   const requestId = useRef(crypto.randomUUID())
   const [name, setName] = useState(obligation?.counterparty ?? '')
-  const [kind, setKind] = useState<ObligationKind>(obligation?.kind ?? 'payable')
+  const [receivable, setReceivable] = useState(obligation?.kind === 'receivable')
   const [currency, setCurrency] = useState<Currency>(obligation?.currency ?? activeCurrency)
   const [principal, setPrincipal] = useState(obligation ? String(fromMinor(obligation.principalMinor)) : '')
-  const [total, setTotal] = useState(obligation ? String(fromMinor(obligation.expectedTotalMinor)) : '')
-  const [count, setCount] = useState(obligation?.installments.length ?? 1)
-  const [rows, setRows] = useState<DraftInstallment[]>(obligation
-    ? obligation.installments.map((i) => ({ id: i.id, amount: String(fromMinor(i.amountMinor)), date: i.dueDate ?? '' }))
-    : [{ id: 'i1', amount: '', date: '' }])
+  const [hasInterest, setHasInterest] = useState(false)
+  const [interest, setInterest] = useState('')
+  const [inInstallments, setInInstallments] = useState((obligation?.installments.length ?? 1) > 1)
+  const [count, setCount] = useState(String(obligation?.installments.length ?? 1))
+  const [frequency, setFrequency] = useState<'monthly' | 'fortnightly'>('monthly')
+  const [start, setStart] = useState(obligation?.installments[0]?.dueDate ?? '')
+  const [custom, setCustom] = useState(Boolean(obligation))
+  const [page, setPage] = useState(0)
+  const [rows, setRows] = useState<Draft[]>(obligation
+    ? obligation.installments.map((i) => ({ id: i.id, amount: String(fromMinor(i.amountMinor)), date: i.dueDate ?? '', paid: i.paidMinor }))
+    : [{ id: 'i1', amount: '', date: '', paid: 0 }])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const distribute = (nextTotal: string, nextCount: number) => {
-    setCount(nextCount)
+  const total = obligation?.expectedTotalMinor ?? (toMinor(Number(principal)) + (hasInterest ? toMinor(Number(interest)) : 0))
+  const sum = rows.reduce((n, row) => n + toMinor(Number(row.amount)), 0)
+  const valid = total > 0 && sum === total && rows.every((r) => toMinor(Number(r.amount)) > 0 && toMinor(Number(r.amount)) >= r.paid) &&
+    (!hasInterest || toMinor(Number(interest)) > 0)
+
+  const rebuild = (nextTotal: number, nextCount: number, generate = false, firstDate = start) => {
     if (!Number.isInteger(nextCount) || nextCount < 1 || nextCount > 360) return
-    let amounts: number[]
-    try { amounts = splitInstallments(toMinor(Number(nextTotal)), nextCount) } catch { amounts = Array<number>(nextCount).fill(0) }
-    setRows((previous) => amounts.map((amount, index) => ({
-      id: previous[index]?.id ?? `i${index + 1}`,
-      amount: amount ? String(fromMinor(amount)) : '', date: previous[index]?.date ?? '',
-    })))
+    if (rows.some((r, index) => r.paid > 0 && index >= nextCount)) {
+      setError('Las cuotas con abonos deben conservarse')
+      return
+    }
+    const protectedTotal = rows.filter((r) => r.paid > 0).reduce((n, r) => n + toMinor(Number(r.amount)), 0)
+    const freeCount = nextCount - rows.slice(0, nextCount).filter((r) => r.paid > 0).length
+    let amounts: number[] = []
+    if (nextTotal > 0) {
+      try {
+        if (freeCount) amounts = splitInstallments(nextTotal - protectedTotal, freeCount)
+        else if (nextTotal !== protectedTotal) throw new Error()
+      } catch {
+        setError('El total debe cubrir las cuotas con abonos y las cuotas restantes')
+        return
+      }
+    }
+    let free = 0
+    setRows(Array.from({ length: nextCount }, (_, index) => {
+      const previous = rows[index]
+      const amount = previous?.paid ? previous.amount : String(fromMinor(amounts[free++] ?? 0))
+      return { id: previous?.id ?? `i${index + 1}`, paid: previous?.paid ?? 0,
+        amount: nextTotal ? amount : '', date: generate ? installmentDate(firstDate, index, frequency) : previous?.date ?? '' }
+    }))
+    setPage(0)
+    setError('')
+  }
+  const generateDates = (first: string, interval = frequency) => {
+    setStart(first)
+    setRows((previous) => previous.map((row, index) => ({ ...row, date: installmentDate(first, index, interval) })))
   }
   const changeRow = (index: number, field: 'amount' | 'date', value: string) =>
     setRows((previous) => previous.map((row, i) => i === index ? { ...row, [field]: value } : row))
+  const changeCount = (value: string) => {
+    setCount(value)
+    const n = Number(value)
+    if (n >= (obligation ? 1 : 2)) rebuild(total, n, !obligation && Boolean(start))
+  }
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
+    if (!valid || ((inInstallments || Boolean(obligation)) && Number(count) !== rows.length)) return
     setError('')
     setBusy(true)
     try {
@@ -52,55 +94,110 @@ export function NewDebtModal({ onClose, activeCurrency, obligation }: Props) {
           ...i, id: obligation.installments.find((old) => old.id === rows[index].id)?.id ?? `${obligation.id}-${requestId.current}-${index}`,
         })), requestId.current)
       } else {
-        await create({ requestId: requestId.current, kind, counterparty: name, currency,
-          principalMinor: toMinor(Number(principal)), expectedTotalMinor: toMinor(Number(total || principal)), installments })
+        await create({ requestId: requestId.current, kind: receivable ? 'receivable' : 'payable',
+          counterparty: name, currency, principalMinor: toMinor(Number(principal)), expectedTotalMinor: total, installments })
       }
       onClose()
     } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo guardar') }
     finally { setBusy(false) }
   }
-  return (
-    <ObligationDialog title={obligation ? 'Editar cuotas' : 'Registrar obligación'} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-3">
-        {!obligation && <>
-          <label className="block text-label-md font-semibold">Tipo de obligación
-            <select className={selectClass} value={kind} onChange={(e) => setKind(e.target.value as ObligationKind)}>
-              <option value="payable">Por pagar</option><option value="receivable">Por cobrar</option><option value="bnpl">Compra en cuotas</option>
-            </select>
-          </label>
-          <Input label="Nombre de la obligación" value={name} onChange={(e) => setName(e.target.value)} required />
-          <label className="block text-label-md font-semibold">Moneda
+  const choosePlan = (multiple: boolean) => {
+    setInInstallments(multiple)
+    setCount(multiple ? '3' : '1')
+    const first = multiple ? start || todayISO() : start
+    setStart(first)
+    rebuild(total, multiple ? 3 : 1, multiple, first)
+    setCustom(false)
+  }
+  const visible = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+  return <ObligationDialog title={obligation ? 'Editar cuotas' : 'Registrar deuda'} onClose={onClose}>
+    <form onSubmit={submit} className="space-y-3">
+      {!obligation && <>
+        <fieldset className="space-y-2">
+          <legend className="text-label-md font-semibold">¿Debes dinero o te deben?</legend>
+          <div className="flex gap-2">
+            <Button type="button" fullWidth className={!receivable ? '!text-white' : undefined} variant={!receivable ? 'primary' : 'outline'} aria-pressed={!receivable} onClick={() => setReceivable(false)}>Debo</Button>
+            <Button type="button" fullWidth className={receivable ? '!text-white' : undefined} variant={receivable ? 'primary' : 'outline'} aria-pressed={receivable} onClick={() => setReceivable(true)}>Me deben</Button>
+          </div>
+        </fieldset>
+        <Input label="Nombre" placeholder="Ej. Préstamo del carro" required value={name} onChange={(e) => setName(e.target.value)} />
+        <div className="flex gap-2 items-end">
+          <Input label="Monto" type="number" min="0.01" step="0.01" required value={principal} onChange={(e) => {
+            setPrincipal(e.target.value)
+            rebuild(toMinor(Number(e.target.value)) + (hasInterest ? toMinor(Number(interest)) : 0), inInstallments ? Number(count) : 1)
+          }} />
+          <label className="text-label-md font-semibold">Moneda
             <select className={selectClass} value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
               {(['USD', 'VES', 'USDT', 'EUR'] as const).map((c) => <option key={c}>{c}</option>)}
             </select>
           </label>
-          <Input label="Capital pendiente" type="number" min="0.01" step="0.01" required value={principal}
-            onChange={(e) => { setPrincipal(e.target.value); if (!total) distribute(e.target.value, count) }} />
-          <Input label="Total previsto con intereses (opcional)" type="number" min="0.01" step="0.01" value={total}
-            onChange={(e) => { setTotal(e.target.value); distribute(e.target.value || principal, count) }} />
-        </>}
-        <Input label="Cantidad de cuotas" type="number" min="1" max="360" step="1" value={count}
-          onChange={(e) => distribute(total || principal || String(fromMinor(obligation?.expectedTotalMinor ?? 0)), Number(e.target.value))} required />
-        <button type="button" className="text-primary text-label-md font-bold"
-          onClick={() => distribute(total || principal || String(fromMinor(obligation?.expectedTotalMinor ?? 0)), count)}>
-          Distribuir en cuotas
-        </button>
-        <div className="space-y-3">
-          {rows.map((row, index) => <div key={row.id} className="rounded-xl bg-surface-container-low p-3 space-y-2">
-            <p className="text-label-md font-bold">Cuota {index + 1}</p>
-            <Input label={`Monto cuota ${index + 1}`} type="number" min="0.01" step="0.01" required value={row.amount}
+        </div>
+        <label className="flex gap-2 items-center text-label-md font-semibold">
+          <input type="checkbox" checked={hasInterest} onChange={(e) => {
+            setHasInterest(e.target.checked)
+            rebuild(toMinor(Number(principal)) + (e.target.checked ? toMinor(Number(interest)) : 0), inInstallments ? Number(count) : 1)
+          }} /> ¿Tiene intereses?
+        </label>
+        {hasInterest && <Input label="Intereses previstos" type="number" min="0.01" step="0.01" required value={interest} onChange={(e) => {
+          setInterest(e.target.value)
+          rebuild(toMinor(Number(principal)) + toMinor(Number(e.target.value)), inInstallments ? Number(count) : 1)
+        }} />}
+        <fieldset className="space-y-2">
+          <legend className="text-label-md font-semibold">¿Cómo se paga?</legend>
+          <div className="flex gap-2">
+            <Button type="button" fullWidth className={!inInstallments ? '!text-white' : undefined} variant={!inInstallments ? 'primary' : 'outline'} aria-pressed={!inInstallments} onClick={() => choosePlan(false)}>Un pago</Button>
+            <Button type="button" fullWidth className={inInstallments ? '!text-white' : undefined} variant={inInstallments ? 'primary' : 'outline'} aria-pressed={inInstallments} onClick={() => choosePlan(true)}>En cuotas</Button>
+          </div>
+        </fieldset>
+      </>}
+      {(inInstallments || obligation) && <Input label="Cantidad de cuotas" type="number" min={!obligation && inInstallments ? 2 : 1} max="360" step="1" required value={count} onChange={(e) => changeCount(e.target.value)} />}
+      {!obligation && <Input label={inInstallments ? 'Primer vencimiento (opcional)' : 'Vencimiento (opcional)'} type="date" value={start} onChange={(e) => {
+        setStart(e.target.value)
+        if (inInstallments) generateDates(e.target.value)
+        else changeRow(0, 'date', e.target.value)
+      }} />}
+      {inInstallments && <div className="space-y-2">
+        <label className="block text-label-md font-semibold">Frecuencia
+          <select className={selectClass} value={frequency} onChange={(e) => {
+            const next = e.target.value as typeof frequency
+            setFrequency(next)
+            generateDates(start || todayISO(), next)
+          }}>
+            <option value="monthly">Mensual</option><option value="fortnightly">Quincenal</option>
+          </select>
+        </label>
+        {obligation && <Input label="Primer vencimiento" type="date" value={start} onChange={(e) => setStart(e.target.value)} />}
+        <button type="button" className="text-primary text-label-md font-bold" onClick={() => generateDates(start || todayISO())}>Generar fechas</button>
+      </div>}
+      {(inInstallments || obligation) && <button type="button" className="text-primary text-label-md font-bold" onClick={() => setCustom(!custom)}>
+        {custom ? 'Ocultar detalle de cuotas' : 'Ajustar cada cuota'}
+      </button>}
+      {custom && <div className="space-y-3">
+        {visible.map((row, offset) => {
+          const index = page * PAGE_SIZE + offset
+          return <div key={row.id} className="rounded-xl bg-surface-container-low p-3 space-y-2">
+            <p className="text-label-md font-bold">Cuota {index + 1}{row.paid > 0 ? ' · Con abonos' : ''}</p>
+            {row.paid > 0 && <p className="text-body-sm">Abonado: {formatCurrency(row.paid, currency)}</p>}
+            <Input label={`Monto cuota ${index + 1}`} type="number" min={Math.max(0.01, fromMinor(row.paid))} step="0.01" required value={row.amount}
               onChange={(e) => changeRow(index, 'amount', e.target.value)} />
-            <Input label={`Vencimiento cuota ${index + 1}`} type="date" value={row.date}
-              onChange={(e) => changeRow(index, 'date', e.target.value)} />
-          </div>)}
-        </div>
-        <p className="text-body-sm text-on-surface-variant">El calendario no modifica el saldo de tus cuentas.</p>
-        {error && <p role="alert" className="text-error">{error}</p>}
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" fullWidth onClick={onClose}>Cancelar</Button>
-          <Button type="submit" fullWidth disabled={busy}>Guardar</Button>
-        </div>
-      </form>
-    </ObligationDialog>
-  )
+            <Input label={`Vencimiento cuota ${index + 1}`} type="date" value={row.date} onChange={(e) => changeRow(index, 'date', e.target.value)} />
+          </div>
+        })}
+        {rows.length > PAGE_SIZE && <div className="flex justify-between items-center text-label-md">
+          <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</button>
+          <span>{page + 1} / {Math.ceil(rows.length / PAGE_SIZE)}</span>
+          <button type="button" disabled={(page + 1) * PAGE_SIZE >= rows.length} onClick={() => setPage(page + 1)}>Siguiente</button>
+        </div>}
+        <button type="button" className="text-primary text-label-md font-bold" onClick={() => rebuild(total, rows.length)}>Redistribuir cuotas</button>
+      </div>}
+      {total > 0 && <p className={sum === total ? 'text-body-sm text-on-surface-variant' : 'text-body-sm text-error'} aria-live="polite">
+        Calendario: {formatCurrency(sum, currency)} de {formatCurrency(total, currency)}
+      </p>}
+      {error && <p role="alert" className="text-error">{error}</p>}
+      <div className="sticky bottom-0 bg-surface-container-lowest py-2 flex gap-2">
+        <Button type="button" variant="outline" fullWidth onClick={onClose}>Cancelar</Button>
+        <Button type="submit" fullWidth className="!text-white" disabled={busy || !valid || ((inInstallments || Boolean(obligation)) && Number(count) !== rows.length)}>Guardar</Button>
+      </div>
+    </form>
+  </ObligationDialog>
 }

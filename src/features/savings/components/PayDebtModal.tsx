@@ -4,9 +4,9 @@ import { Input } from '@/components/ui/Input'
 import { useCurrencyStore } from '@/store'
 import { useDataStore } from '@/store/dataStore'
 import { convertMinor } from '@/lib/fx'
-import { todayISO } from '@/lib/calculations'
+import { formatCurrency, todayISO } from '@/lib/calculations'
 import { fromMinor, toMinor } from '@/lib/money'
-import type { ObligationPosition } from '@/lib/obligations'
+import { previewObligationPayment, type ObligationPosition } from '@/lib/obligations'
 import { ObligationDialog, selectClass } from './ObligationDialog'
 
 export function PayDebtModal({ obligation, onClose }: { obligation: ObligationPosition; onClose: () => void }) {
@@ -27,6 +27,16 @@ export function PayDebtModal({ obligation, onClose }: { obligation: ObligationPo
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const requestId = useRef(crypto.randomUUID())
+  const account = accounts.find((a) => a.id === accountId)
+  const installment = open.find((i) => i.id === installmentId)
+  let preview: ReturnType<typeof previewObligationPayment> | undefined
+  let previewError = ''
+  if (account && Number(amount) > 0) {
+    try {
+      preview = previewObligationPayment(obligation, obligation.events, toMinor(Number(amount)), account.currency, fx)
+      if (installment && preview.amountMinor > installment.remainingMinor) previewError = 'El abono supera el pendiente de la cuota'
+    } catch (err) { previewError = err instanceof Error ? err.message : 'Revisa el monto' }
+  }
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     setBusy(true)
@@ -62,11 +72,16 @@ export function PayDebtModal({ obligation, onClose }: { obligation: ObligationPo
       <Input label={`Monto del abono (${accounts.find((a) => a.id === accountId)?.currency ?? 'moneda de cuenta'})`}
         type="number" min="0.01" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
       <Input label="Fecha del abono" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
-      <p className="text-body-sm text-on-surface-variant">Se guardará la tasa vigente al registrar el abono. El capital se aplica primero.</p>
+      {preview && !previewError && <div className="rounded-xl bg-surface-container-low p-3 text-body-sm space-y-1" aria-live="polite">
+        {account?.currency !== obligation.currency && <p>Equivale a {formatCurrency(preview.amountMinor, obligation.currency)} de la cuota</p>}
+        <p>{formatCurrency(preview.principalMinor, obligation.currency)} a capital</p>
+        {preview.interestMinor > 0 && <p>{formatCurrency(preview.interestMinor, obligation.currency)} a intereses</p>}
+      </div>}
+      {previewError && <p role="alert" className="text-error text-body-sm">{previewError}</p>}
       {error && <p role="alert" className="text-error">{error}</p>}
       <div className="flex gap-2">
         <Button type="button" variant="outline" fullWidth onClick={onClose}>Cancelar</Button>
-        <Button type="submit" fullWidth disabled={busy || !accountId || !installmentId}>Registrar abono</Button>
+        <Button type="submit" fullWidth className="!text-white" disabled={busy || !accountId || !installmentId || !preview || Boolean(previewError)}>{obligation.kind === 'receivable' ? 'Confirmar cobro' : 'Registrar abono'}</Button>
       </div>
     </form>
   </ObligationDialog>
