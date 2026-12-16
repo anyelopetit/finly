@@ -10,6 +10,13 @@ const nature = z.enum(['consumption', 'earnings', 'internal_transfer', 'refund',
 const status = z.enum(['pending', 'settled', 'cancelled'])
 const timestamps = { created_at: z.string().min(1), updated_at: z.string().min(1) }
 const named = { name: z.string().min(1), user_id: id }
+const transactionSchema = entry.extend({ type: z.enum(['income', 'expense']), amount: minor.nonnegative(), currency,
+  user_id: id, category_id: id, description: z.string().nullable(), date: z.string(), ...timestamps,
+  nature: nature.optional(), settlement_status: status.optional(),
+  account_id: id.nullish(), transfer_id: id.nullish(), linked_transaction_id: id.nullish(),
+  transfer_fee_minor: minor.nonnegative().optional(),
+  exchange_rate: z.number().positive().optional(), market_rate: z.number().positive().optional(), eur_rate: z.number().positive().optional(),
+})
 const backupSchema = z.object({
   schemaVersion: z.literal(5).optional(),
   moneyUnit: z.literal('minor'),
@@ -19,14 +26,11 @@ const backupSchema = z.object({
     type: z.enum(['cash', 'bank_ve', 'bank_us', 'p2p_crypto', 'digital_wallet', 'other']), initial_balance: minor, currency })),
   categories: z.array(entry.extend({ name: z.string().min(1), group: z.enum(['income', 'expense']),
     user_id: id.nullable(), icon: z.string(), color: z.string(), created_at: z.string() })),
-  transactions: z.array(entry.extend({ type: z.enum(['income', 'expense']), amount: minor.nonnegative(), currency,
-    user_id: id, category_id: id, description: z.string().nullable(), date: z.string(), ...timestamps,
-    nature: nature.optional(), settlement_status: status.optional(),
-    account_id: id.nullish(), transfer_id: id.nullish(), linked_transaction_id: id.nullish(),
-    exchange_rate: z.number().positive().optional(), market_rate: z.number().positive().optional(),
-  })),
+  transactions: z.array(transactionSchema),
   transfers: z.array(entry.extend({ from_account_id: id, to_account_id: id, amount_out: minor.nonnegative(),
     amount_in: minor.nonnegative(), fee_amount: minor.nonnegative(), currency_out: currency, currency_in: currency,
+    fx_spread_minor: minor.optional(), original_transactions: z.tuple([transactionSchema, transactionSchema]).optional(),
+    eur_rate: z.number().positive().optional(),
   })),
   goals: z.array(entry.extend({ ...named, ...timestamps, emoji: z.string(), target_amount: minor.nonnegative(), currency, deadline: z.string().nullable(),
     contributions: z.array(entry.extend({ goal_id: id, user_id: id, amount: minor.nonnegative(), currency, date: z.string(), created_at: z.string(), note: z.string().nullable() })).optional(),
@@ -60,6 +64,14 @@ export function parseWorkspaceBackup(raw: string): WorkspaceData {
     const legs = parsed.transactions.filter((t) => t.transfer_id === transfer.id)
     if (legs.length !== 2 || !legs.some((t) => t.account_id === transfer.from_account_id && t.transfer_direction === 'out') ||
       !legs.some((t) => t.account_id === transfer.to_account_id && t.transfer_direction === 'in')) throw new Error('Hay transferencias incompletas')
+    const out = legs.find((t) => t.transfer_direction === 'out')!
+    const incoming = legs.find((t) => t.transfer_direction === 'in')!
+    if (out.amount !== transfer.amount_out + (transfer.fx_spread_minor ?? 0) + transfer.fee_amount ||
+      incoming.amount !== transfer.amount_in || out.currency !== transfer.currency_out || incoming.currency !== transfer.currency_in ||
+      (incoming.transfer_fee_minor ?? 0) !== 0 ||
+      (transfer.original_transactions && (transfer.original_transactions[0].id !== out.id || transfer.original_transactions[1].id !== incoming.id))) {
+      throw new Error('Los importes de la transferencia no coinciden')
+    }
   }
   const workspace = parsed as unknown as WorkspaceData
   workspace.transactions = workspace.transactions.map(normalizeTransaction)

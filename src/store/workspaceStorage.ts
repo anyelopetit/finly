@@ -7,6 +7,7 @@ import type { Account, Transaction } from '@/types'
 interface StoredBook {
   key: string
   value: string
+  revision?: number
 }
 
 class BookDatabase extends Dexie {
@@ -21,6 +22,49 @@ class BookDatabase extends Dexie {
 const database = new BookDatabase()
 let recoveryRequired = false
 let migrationPending = false
+let revision = 0
+let pendingWrite: Promise<unknown> = Promise.resolve()
+let skipWrite = false
+let readCurrentSnapshot: (() => string) | undefined
+
+export function setWorkspaceSnapshotReader(reader: () => string) {
+  readCurrentSnapshot = reader
+}
+
+function enqueueWrite<T>(operation: () => Promise<T>): Promise<T> {
+  const result = pendingWrite.then(operation)
+  pendingWrite = result.catch(() => {})
+  return result
+}
+
+function checkRevision(current?: StoredBook) {
+  if ((current?.revision ?? 0) !== revision) throw new Error('El libro cambió en otra pestaña. Recarga antes de continuar.')
+}
+
+async function writeBook(key: string, value: string, backupCurrent = false) {
+  await database.transaction('rw', database.books, async () => {
+    const current = await database.books.get(key)
+    checkRevision(current)
+    const backup = await database.books.get(`${key}-legacy-backup`)
+    if (!current && backup) verifyMigration(JSON.parse(backup.value), JSON.parse(value))
+    if (backupCurrent && current) await database.books.put({ key: `${key}-backup-${Date.now()}`, value: current.value })
+    await database.books.put({ key, value, revision: revision + 1 })
+  })
+  revision += 1
+  migrationPending = false
+  window.dispatchEvent(new Event('finly-book-saved'))
+}
+
+export function commitStoredWorkspace(key: string, value: string, onCommitted?: () => void) {
+  return enqueueWrite(async () => {
+    await writeBook(key, value)
+    onCommitted?.()
+  })
+}
+
+export function skipNextWorkspaceWrite() {
+  skipWrite = true
+}
 
 async function openBookDatabase() {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -90,6 +134,7 @@ export const workspaceStorage: StateStorage = {
     const stored = await database.books.get(key)
     if (stored) {
       JSON.parse(stored.value)
+      revision = stored.revision ?? 0
       return stored.value
     }
 
@@ -113,28 +158,12 @@ export const workspaceStorage: StateStorage = {
     }
   },
   async setItem(key, value) {
+    if (skipWrite) { skipWrite = false; return }
     if (recoveryRequired) return
-    let migrating = false
     try {
-      await database.transaction('rw', database.books, async () => {
-      const backup = await database.books.get(`${key}-legacy-backup`)
-      const current = await database.books.get(key)
-      const next = JSON.parse(value)
-      if (!current && backup) {
-        migrating = true
-        try {
-          verifyMigration(JSON.parse(backup.value), next)
-        } catch (error) {
-          recoveryRequired = true
-          throw error
-        }
-      }
-      await database.books.put({ key, value })
-      })
-      migrationPending = false
-      window.dispatchEvent(new Event('finly-book-saved'))
+      await enqueueWrite(() => writeBook(key, !migrationPending && readCurrentSnapshot ? readCurrentSnapshot() : value))
     } catch (error) {
-      if (migrating || migrationPending) throw error
+      if (migrationPending) { recoveryRequired = true; throw error }
       window.dispatchEvent(new Event('finly-book-save-failed'))
     }
   },
@@ -158,9 +187,5 @@ export async function readPreviousWorkspaceBackup(): Promise<unknown | null> {
 }
 
 export async function replaceStoredWorkspace(key: string, value: string) {
-  await database.transaction('rw', database.books, async () => {
-    const current = await database.books.get(key)
-    if (current) await database.books.put({ key: `${key}-backup-${Date.now()}`, value: current.value })
-    await database.books.put({ key, value })
-  })
+  await enqueueWrite(() => writeBook(key, value, true))
 }

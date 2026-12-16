@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTransactions } from '../hooks/useTransactions'
 import { TransactionItem } from '../components/TransactionItem'
+import { LinkTransferModal } from '../components/LinkTransferModal'
 import { TransactionFilterSheet } from '../components/TransactionFilterSheet'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Input } from '@/components/ui/Input'
@@ -32,6 +33,7 @@ export default function TransactionsPage() {
   } = useTransactions()
 
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [linkOpen, setLinkOpen] = useState(false)
 
   const renderEmptyState = () => {
     if (search.trim()) {
@@ -110,6 +112,10 @@ export default function TransactionsPage() {
           Nuevo
         </Button>
       </div>
+
+      <button type="button" className="self-start rounded-xl border border-hairline bg-surface-container-lowest px-4 py-2 text-label-md font-bold text-primary"
+        onClick={() => setLinkOpen(true)}>Conciliar transferencia</button>
+      {linkOpen && <LinkTransferModal onClose={() => setLinkOpen(false)} />}
 
       {/* Search + filters */}
       <div className="flex items-stretch gap-2.5">
@@ -208,6 +214,7 @@ export default function TransactionsPage() {
                     <TransactionItem
                       key={t.id}
                       transaction={t}
+                      accountId={filters.accountId === 'all' ? undefined : filters.accountId}
                       index={groupIdx * 3 + idx}
                     />
                   ))}
@@ -219,7 +226,7 @@ export default function TransactionsPage() {
       ) : (
         <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-sm space-y-1">
           {sortedTransactions.map((t, idx) => (
-            <TransactionItem key={t.id} transaction={t} index={idx} />
+            <TransactionItem key={t.id} transaction={t} index={idx} accountId={filters.accountId === 'all' ? undefined : filters.accountId} />
           ))}
         </div>
       )}
