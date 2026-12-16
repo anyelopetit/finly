@@ -3,6 +3,11 @@ import { useState } from 'react'
 import { useTransactions } from '../hooks/useTransactions'
 import { ReceiptCard } from '../components/ReceiptCard'
 import { TransferDetail } from '../components/TransferDetail'
+import { RefundResolutionDialog } from '../components/RefundResolutionDialog'
+import { EditExpenseDialog } from '../components/EditExpenseDialog'
+import { ExpenseNetBreakdown } from '../components/ExpenseNetBreakdown'
+import { useUIStore } from '@/store'
+import { isRefundableExpense } from '@/lib/refunds'
 import { useDataStore } from '@/store/dataStore'
 import { Button } from '@/components/ui/Button'
 import { ArrowLeft, Trash2, Receipt } from 'lucide-react'
@@ -13,6 +18,8 @@ export default function TransactionDetailPage() {
   const { transactions, deleteTransaction } = useTransactions()
   const transfers = useDataStore((state) => state.transfers)
   const [error, setError] = useState('')
+  const [dialog, setDialog] = useState<'resolve' | 'edit' | null>(null)
+  const openRefund = useUIStore((s) => s.openRefund)
 
   const transaction = transactions.find((t) => t.id === id)
 
@@ -28,7 +35,9 @@ export default function TransactionDetailPage() {
     )
   }
 
+  const linkedRefunds = transactions.filter((t) => t.nature === 'refund' && t.linked_transaction_id === transaction.id)
   const handleDelete = async () => {
+    if (linkedRefunds.length) { setDialog('resolve'); return }
     if (window.confirm('¿Seguro que deseas eliminar este movimiento?')) {
       try {
         await deleteTransaction(transaction.id)
@@ -59,6 +68,18 @@ export default function TransactionDetailPage() {
       {transfer ? <TransferDetail key={transfer.id} transfer={transfer} /> : <ReceiptCard transaction={transaction} />}
       {error && <p role="alert" className="text-error">{error}</p>}
 
+      {isRefundableExpense(transaction) && <ExpenseNetBreakdown transaction={transaction} />}
+      {!transfer && isRefundableExpense(transaction) && <div className="flex flex-wrap gap-2">
+        <Button variant="primary" onClick={() => openRefund({ parentId: transaction.id })}>Registrar reembolso</Button>
+        <Button variant="secondary" onClick={() => setDialog('edit')}>Editar gasto</Button>
+      </div>}
+      {transaction.nature === 'refund' && <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => openRefund({ refundId: transaction.id })}>Editar reembolso</Button>
+        <Button variant="outline" onClick={() => setDialog('resolve')}>Desvincular</Button>
+      </div>}
+      {dialog === 'edit' && <EditExpenseDialog id={transaction.id} onClose={() => setDialog(null)} />}
+      {dialog === 'resolve' && <RefundResolutionDialog transactionId={transaction.id} deletingParent={linkedRefunds.length > 0}
+        onClose={() => setDialog(null)} onDone={() => { setDialog(null); if (linkedRefunds.length) navigate('/movimientos') }} />}
       {/* Actions */}
       {!transfer && <div className="flex gap-3">
         <Button

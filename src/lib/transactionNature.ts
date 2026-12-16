@@ -21,12 +21,13 @@ export function validateTransactionChange(transaction: Transaction, transactions
   if (transaction.nature === 'refund') {
     const parent = transactions.find((t) => t.id === transaction.linked_transaction_id)
     if (transaction.type !== 'income' || !parent || parent.id === transaction.id ||
-      parent.type !== 'expense' || normalizeTransaction(parent).nature !== 'consumption') {
+      parent.type !== 'expense' || normalizeTransaction(parent).nature !== 'consumption' ||
+      normalizeTransaction(parent).settlement_status !== 'settled' || parent.transfer_id) {
       throw new Error('El reembolso requiere un gasto original válido')
     }
   }
   if (transactions.some((t) => t.id !== transaction.id && t.nature === 'refund' && t.linked_transaction_id === transaction.id) &&
-    (transaction.type !== 'expense' || transaction.nature !== 'consumption')) {
+    (transaction.type !== 'expense' || transaction.nature !== 'consumption' || transaction.settlement_status !== 'settled')) {
     throw new Error('Reasigna los reembolsos antes de cambiar el gasto original')
   }
 }

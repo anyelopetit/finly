@@ -47,6 +47,7 @@ import { RateEditor } from './RateEditor'
 import { ManageAccountsModal } from '@/features/accounts/components/ManageAccountsModal'
 import { CreateCategoryModal } from '@/features/categories/components/CreateCategoryModal'
 import { haptics } from '@/lib/haptics'
+import { RefundModal } from '../RefundModal'
 
 const EASE = [0.32, 0.72, 0, 1] as const
 
@@ -68,11 +69,16 @@ const useIsDesktop = () => {
 export function NewTransactionModal() {
   const isOpen = useUIStore((state) => state.isAddTransactionOpen)
   const close = useUIStore((state) => state.closeAddTransaction)
+  const refundTarget = useUIStore((state) => state.refundTarget)
+  const closeRefund = useUIStore((state) => state.closeRefund)
 
   return (
-    <AnimatePresence>
-      {isOpen && <MovementSheet key="movement-sheet" onClose={close} />}
-    </AnimatePresence>
+    <>
+      <AnimatePresence>
+        {isOpen && <MovementSheet key="movement-sheet" onClose={close} />}
+      </AnimatePresence>
+      {refundTarget && <RefundModal key={refundTarget.refundId ?? refundTarget.parentId ?? 'new'} target={refundTarget} onClose={closeRefund} />}
+    </>
   )
 }
 
@@ -85,6 +91,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   const { categories, addTransaction, addTransfer, accounts } = useDataStore()
   const setLastCreatedTransactionId = useUIStore((state) => state.setLastCreatedTransactionId)
   const openPlusSheet = useUIStore((state) => state.openPlusSheet)
+  const openRefund = useUIStore((state) => state.openRefund)
   const {
     activeCurrency,
     exchangeRate,
@@ -763,6 +770,12 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
               )
             })}
           </div>
+
+          <details className="mt-2 text-center text-[12px] text-muted">
+            <summary className="cursor-pointer font-semibold">Más opciones</summary>
+            <button type="button" className="mt-2 rounded-full bg-mist px-4 py-2 font-semibold text-ink"
+              onClick={() => openRefund()}>Reembolso</button>
+          </details>
 
           {isTransfer && (
             <div className="mt-3 space-y-2">

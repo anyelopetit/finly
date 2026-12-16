@@ -23,6 +23,7 @@ import { convertMinor, normalizeRate } from '@/lib/fx'
 import { defaultNature, normalizeTransaction, validateTransactionChange } from '@/lib/transactionNature'
 import { commitStoredWorkspace, replaceStoredWorkspace, setWorkspaceSnapshotReader, skipNextWorkspaceWrite, workspaceStorage } from '@/store/workspaceStorage'
 import { buildTransfer, linkTransfer, unlinkTransferRecords } from '@/lib/transfers'
+import { buildRefund, expenseNetBreakdown, isRefundableExpense, resolveRefunds, validateRefundAmount, type RefundInput, type RefundResolution } from '@/lib/refunds'
 import {
   DEMO_ACCOUNTS,
   DEMO_CATEGORIES,
@@ -82,7 +83,11 @@ interface DataState {
   // Transaction Actions
   addTransaction: (input: CreateTransactionInput) => Transaction
   deleteTransaction: (id: string) => void | Promise<void>
-  updateTransaction: (id: string, updates: Partial<Transaction>) => void
+  updateTransaction: (id: string, updates: Partial<Transaction>, confirmExcess?: boolean) => Promise<void>
+  addRefund: (input: RefundInput) => Promise<Transaction>
+  editRefund: (id: string, input: RefundInput) => Promise<Transaction>
+  resolveRefund: (id: string, resolution: RefundResolution, confirmed?: boolean) => Promise<void>
+  deleteExpenseWithRefunds: (id: string, resolution: RefundResolution, confirmed?: boolean) => Promise<void>
 
   // Transfer Actions
   addTransfer: (input: CreateTransferInput) => Promise<Transfer>
@@ -129,7 +134,7 @@ const snapshotWorkspace = (state: DataState): WorkspaceData => ({
   rateHistory: useCurrencyStore.getState().ratesHistory,
 })
 
-let transferChanges: Promise<unknown> = Promise.resolve()
+let financialChanges: Promise<unknown> = Promise.resolve()
 function mergeChanges<T extends { id: string }>(before: T[], after: T[], current: T[]): T[] {
   const previous = new Map(before.map((item) => [item.id, item]))
   const latest = new Map(current.map((item) => [item.id, item]))
@@ -147,10 +152,10 @@ function serializeCurrentWorkspace() {
   return JSON.stringify({ state: { ...workspace, moneyUnit: 'minor', isDemoMode: state.isDemoMode && !realWorkspaceInDemo }, version: 5 })
 }
 
-function changeTransfers<T>(change: (state: DataState) => {
+function changeFinancialRecords<T>(change: (state: DataState) => {
   patch: Pick<DataState, 'transactions' | 'transfers'>; result: T
 }): Promise<T> {
-  const operation = transferChanges.then(async () => {
+  const operation = financialChanges.then(async () => {
     const state = useDataStore.getState()
     const { patch, result } = change(state)
     const apply = () => {
@@ -167,7 +172,7 @@ function changeTransfers<T>(change: (state: DataState) => {
     } else apply()
     return result
   })
-  transferChanges = operation.catch(() => {})
+  financialChanges = operation.catch(() => {})
   return operation
 }
 
@@ -284,6 +289,9 @@ export const useDataStore = create<DataState>()(
       },
 
       deleteAccount: (id) => {
+        if (get().transactions.some((t) => t.account_id === id)) {
+          throw new Error('Esta cuenta tiene movimientos vinculados y debe conservarse para mantener el historial.')
+        }
         set((state) => ({
           accounts: state.accounts.filter((acc) => acc.id !== id),
         }))
@@ -314,6 +322,7 @@ export const useDataStore = create<DataState>()(
       },
 
       addTransaction: (input) => {
+        if (input.nature === 'refund') throw new Error('Usa el registro de reembolsos vinculados')
         const categories = get().categories
         const category = categories.find((c) => c.id === input.category_id)
         const nowIso = new Date().toISOString()
@@ -359,6 +368,7 @@ export const useDataStore = create<DataState>()(
           date: input.date,
           exchange_rate: appliedRate,
           market_rate: appliedMarketRate,
+          eur_rate: input.eur_rate ?? currencyState.eurRate,
           exchange_rate_source: appliedSource,
           exchange_rate_date: appliedDate,
           equivalent_amount: equivalentAmount,
@@ -375,59 +385,82 @@ export const useDataStore = create<DataState>()(
       },
 
       deleteTransaction: (id) => {
-        const target = get().transactions.find((transaction) => transaction.id === id)
-        if (!target) return
-        if (get().transactions.some((t) => t.nature === 'refund' && t.linked_transaction_id === id)) {
-          throw new Error('Reasigna los reembolsos antes de eliminar el gasto original')
-        }
-
-        // Deleting one leg of a transfer must remove the whole operation.
-        if (target.transfer_id) {
-          return get().deleteTransfer(target.transfer_id)
-        }
-
-        set((state) => ({
-          transactions: state.transactions.filter((t) => t.id !== id),
-        }))
+        const target = get().transactions.find((t) => t.id === id)
+        if (target?.transfer_id) return get().deleteTransfer(target.transfer_id)
+        return changeFinancialRecords((state) => {
+          if (state.transactions.some((t) => t.nature === 'refund' && t.linked_transaction_id === id)) {
+            throw new Error('Elige qué hacer con los reembolsos antes de eliminar el gasto')
+          }
+          return { patch: { transfers: state.transfers, transactions: state.transactions.filter((t) => t.id !== id) }, result: undefined }
+        })
       },
 
-      updateTransaction: (id, updates) => {
-        const current = get().transactions.find((t) => t.id === id)
-        // Transfer legs are immutable: editing one side would break the pair.
-        if (!current || current.transfer_id) return
+      updateTransaction: (id, updates, confirmExcess = false) => changeFinancialRecords((state) => {
+        const current = state.transactions.find((t) => t.id === id)
+        if (!current || current.transfer_id || current.nature === 'refund' || updates.nature === 'refund') {
+          throw new Error('Usa la operación vinculada para modificar este movimiento')
+        }
+        const updated = { ...current, ...updates, id, updated_at: new Date().toISOString() }
+        if (updates.category_id) updated.category = state.categories.find((c) => c.id === updates.category_id)
+        validateTransactionChange(updated, state.transactions, current)
+        const refunds = state.transactions.filter((t) => t.nature === 'refund' && t.linked_transaction_id === id)
+        if (refunds.length && expenseNetBreakdown(updated, state.transactions, transferFx()).netMinor < 0 && !confirmExcess) {
+          throw new Error('El monto es menor que los reembolsos recibidos. Confirma el exceso para continuar.')
+        }
+        const transactions = state.transactions.map((t) => t.id === id ? updated :
+          t.nature === 'refund' && t.linked_transaction_id === id
+            ? { ...t, category_id: updated.category_id, category: updated.category, updated_at: updated.updated_at } : t)
+        return { patch: { transfers: state.transfers, transactions }, result: undefined }
+      }),
 
-        validateTransactionChange({ ...current, ...updates }, get().transactions, current)
+      addRefund: (input) => changeFinancialRecords((state) => {
+        const existing = input.request_id && state.transactions.find((t) => t.id === input.request_id)
+        if (existing) {
+          if (existing.nature !== 'refund') throw new Error('Identificador de operación duplicado')
+          return { patch: { transfers: state.transfers, transactions: state.transactions }, result: existing }
+        }
+        const refund = buildRefund(input, state.transactions, state.accounts, state.profile.id, transferFx())
+        return { patch: { transfers: state.transfers, transactions: [refund, ...state.transactions] }, result: refund }
+      }),
 
-        const categories = get().categories
-        set((state) => ({
-          transactions: state.transactions.map((t) => {
-            if (t.id === id) {
-              const updated = { ...t, ...updates, updated_at: new Date().toISOString() }
-              if (updates.category_id) {
-                updated.category = categories.find((c) => c.id === updates.category_id)
-              }
-              return updated
-            }
-            return t
-          }),
-        }))
-      },
+      editRefund: (id, input) => changeFinancialRecords((state) => {
+        const previous = state.transactions.find((t) => t.id === id && t.nature === 'refund')
+        if (!previous) throw new Error('El reembolso no existe')
+        const built = buildRefund({ ...input, request_id: id }, state.transactions, state.accounts, state.profile.id, transferFx())
+        const refund = { ...built, created_at: previous.created_at }
+        validateTransactionChange(refund, state.transactions, previous)
+        validateRefundAmount(refund, state.transactions, transferFx(), input.confirm_excess)
+        return { patch: { transfers: state.transfers, transactions: state.transactions.map((t) => t.id === id ? refund : t) }, result: refund }
+      }),
 
-      addTransfer: (input) => changeTransfers((state) => {
+      resolveRefund: (id, resolution, confirmed = false) => changeFinancialRecords((state) => ({
+        patch: { transfers: state.transfers, transactions: resolveRefunds(state.transactions, [id], resolution, transferFx(), confirmed, state.categories) },
+        result: undefined,
+      })),
+
+      deleteExpenseWithRefunds: (id, resolution, confirmed = false) => changeFinancialRecords((state) => {
+        const parent = state.transactions.find((t) => t.id === id)
+        if (!parent || !isRefundableExpense(parent)) throw new Error('El gasto original no existe')
+        const ids = state.transactions.filter((t) => t.nature === 'refund' && t.linked_transaction_id === id).map((t) => t.id)
+        const transactions = resolveRefunds(state.transactions, ids, resolution, transferFx(), confirmed, state.categories).filter((t) => t.id !== id)
+        return { patch: { transfers: state.transfers, transactions }, result: undefined }
+      }),
+
+      addTransfer: (input) => changeFinancialRecords((state) => {
         const existing = input.request_id && state.transfers.find((t) => t.id === input.request_id)
         if (existing) return { patch: { transfers: state.transfers, transactions: state.transactions }, result: existing }
         const { transfer, legs } = buildTransfer(input, state.accounts, state.profile.id, transferFx())
         return { patch: { transfers: [transfer, ...state.transfers], transactions: [...legs, ...state.transactions] }, result: transfer }
       }),
 
-      linkAsTransfer: (options) => changeTransfers((state) => {
+      linkAsTransfer: (options) => changeFinancialRecords((state) => {
         const { transfer, legs } = linkTransfer(options, state.transactions, state.accounts, transferFx())
         const byId = new Map(legs.map((leg) => [leg.id, leg]))
         return { patch: { transfers: [transfer, ...state.transfers],
           transactions: state.transactions.map((t) => byId.get(t.id) ?? t) }, result: transfer }
       }),
 
-      editTransfer: (id, input) => changeTransfers((state) => {
+      editTransfer: (id, input) => changeFinancialRecords((state) => {
         const current = state.transfers.find((t) => t.id === id)
         const oldLegs = state.transactions.filter((t) => t.transfer_id === id)
         const out = oldLegs.find((t) => t.transfer_direction === 'out')
@@ -445,7 +478,7 @@ export const useDataStore = create<DataState>()(
           transactions: state.transactions.map((t) => replacements.get(t.id) ?? t) }, result: undefined }
       }),
 
-      unlinkTransfer: (id) => changeTransfers((state) => {
+      unlinkTransfer: (id) => changeFinancialRecords((state) => {
         const transfer = state.transfers.find((t) => t.id === id)
         if (!transfer) throw new Error('La transferencia no existe')
         const restored = unlinkTransferRecords(transfer, state.transactions.filter((t) => t.transfer_id === id))
@@ -454,7 +487,7 @@ export const useDataStore = create<DataState>()(
           transactions: state.transactions.map((t) => byId.get(t.id) ?? t) }, result: undefined }
       }),
 
-      deleteTransfer: (id) => changeTransfers((state) => {
+      deleteTransfer: (id) => changeFinancialRecords((state) => {
         if (!state.transfers.some((t) => t.id === id)) throw new Error('La transferencia no existe')
         return { patch: { transfers: state.transfers.filter((t) => t.id !== id),
           transactions: state.transactions.filter((t) => t.transfer_id !== id) }, result: undefined }

@@ -55,7 +55,7 @@ export function parseWorkspaceBackup(raw: string): WorkspaceData {
     if (transaction.transfer_id && !parsed.transfers.some((transfer) => transfer.id === transaction.transfer_id)) throw new Error('Hay transferencias incompletas')
     if (transaction.nature === 'refund' && (transaction.type !== 'income' || !parsed.transactions.some((parent) =>
       parent.id === transaction.linked_transaction_id && parent.id !== transaction.id && parent.type === 'expense' &&
-      (!parent.nature || parent.nature === 'consumption')))) throw new Error('Hay reembolsos sin gasto original')
+      (!parent.nature || parent.nature === 'consumption') && (!parent.settlement_status || parent.settlement_status === 'settled') && !parent.transfer_id))) throw new Error('Hay reembolsos sin gasto original')
   }
   for (const transfer of parsed.transfers) {
     if (transfer.from_account_id === transfer.to_account_id ||

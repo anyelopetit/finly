@@ -29,3 +29,13 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Conciliación manual, escritura atómica y protección entre pestañas. Detección automática aplazada. |
 | Responsabilidad | Un responsable del dominio, persistencia, UI y pruebas de este PR. |
 | Prueba | Fixture Banesco–Binance, reversión, errores y concurrencia; test, lint, build y navegador offline en ambos tamaños. |
+
+## Issue #6 · Contrato de entrega
+
+| Punto | Acuerdo |
+|---|---|
+| Resultado | Registrar, editar y revertir reembolsos vinculados con neto acumulado y reconocimiento en la fecha del cobro. |
+| Entradas | Transaction, tasas históricas, libro IndexedDB, detalle y formulario de movimientos. |
+| Restricciones | Escritura atómica con revisión, confirmación de excesos, sin vínculos huérfanos ni sugerencias automáticas. |
+| Responsabilidad | Un responsable de dominio, persistencia, interfaz y pruebas. |
+| Prueba | Casos de meses, monedas, estados y reversión; fallos de escritura, concurrencia, CI y Chrome offline en dos tamaños. |

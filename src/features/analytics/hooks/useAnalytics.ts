@@ -11,7 +11,7 @@ import { toMinor } from '@/lib/money'
 
 export function useAnalytics() {
   const { transactions, categories, profile, accounts } = useDataStore()
-  const { activeCurrency, exchangeRate, usdtRate } = useCurrencyStore()
+  const { activeCurrency, exchangeRate, usdtRate, eurRate } = useCurrencyStore()
   const { isHidden } = usePrivacyStore()
 
   const [timeframe, setTimeframe] = useState<'month' | 'all'>('month')
@@ -29,8 +29,8 @@ export function useAnalytics() {
   }, [transactions, timeframe, currentYear, currentMonth])
 
   const breakdown = useMemo(() => {
-    return getCategoryBreakdown(filteredTransactions, categories, activeCurrency)
-  }, [filteredTransactions, categories, activeCurrency])
+    return getCategoryBreakdown(filteredTransactions, categories, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate })
+  }, [filteredTransactions, categories, activeCurrency, exchangeRate, usdtRate, eurRate])
 
   const chartData = useMemo(() => {
     return breakdown.map((b) => ({
@@ -48,18 +48,18 @@ export function useAnalytics() {
     return Array.from({ length: 6 }, (_, i) => {
       const m = ((currentMonth - 6 + i + 12) % 12) + 1
       const y = m > currentMonth ? currentYear - 1 : currentYear
-      const f = getMonthlyFinancials(transactions, y, m, activeCurrency)
+      const f = getMonthlyFinancials(transactions, y, m, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate })
       return {
         month: monthNames[m - 1],
         Ingresos: f.total_income,
         Gastos: f.total_expenses,
       }
     })
-  }, [transactions, currentMonth, currentYear, activeCurrency])
+  }, [transactions, currentMonth, currentYear, activeCurrency, exchangeRate, usdtRate, eurRate])
 
   const financials = useMemo(() => {
-    return getMonthlyFinancials(transactions, currentYear, currentMonth, activeCurrency)
-  }, [transactions, currentYear, currentMonth, activeCurrency])
+    return getMonthlyFinancials(transactions, currentYear, currentMonth, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate })
+  }, [transactions, currentYear, currentMonth, activeCurrency, exchangeRate, usdtRate, eurRate])
 
   // Current global balance, converted account by account.
   const currentBalance = useMemo(() => {

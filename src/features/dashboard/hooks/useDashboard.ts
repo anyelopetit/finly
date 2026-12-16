@@ -26,18 +26,18 @@ export function useDashboard() {
   const prevYear = month === 1 ? year - 1 : year
 
   const currentFinancials = useMemo(
-    () => getMonthlyFinancials(transactions, year, month, activeCurrency),
-    [transactions, year, month, activeCurrency]
+    () => getMonthlyFinancials(transactions, year, month, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate }),
+    [transactions, year, month, activeCurrency, exchangeRate, usdtRate, eurRate]
   )
 
   const prevFinancials = useMemo(
-    () => getMonthlyFinancials(transactions, prevYear, prevMonth, activeCurrency),
-    [transactions, prevYear, prevMonth, activeCurrency]
+    () => getMonthlyFinancials(transactions, prevYear, prevMonth, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate }),
+    [transactions, prevYear, prevMonth, activeCurrency, exchangeRate, usdtRate, eurRate]
   )
 
   const breakdown = useMemo(
-    () => getCategoryBreakdown(transactions, categories, activeCurrency),
-    [transactions, categories, activeCurrency]
+    () => getCategoryBreakdown(transactions, categories, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate }),
+    [transactions, categories, activeCurrency, exchangeRate, usdtRate, eurRate]
   )
 
   // Balances are computed per account in its own currency (minor units) and
@@ -79,10 +79,10 @@ export function useDashboard() {
     return Array.from({ length: 6 }, (_, i) => {
       const m = ((month - 6 + i + 12) % 12) + 1
       const y = m > month ? year - 1 : year
-      const f = getMonthlyFinancials(transactions, y, m, activeCurrency)
+      const f = getMonthlyFinancials(transactions, y, m, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate })
       return f.total_expenses
     })
-  }, [transactions, month, year, activeCurrency])
+  }, [transactions, month, year, activeCurrency, exchangeRate, usdtRate, eurRate])
 
   const insights = useMemo(
     () => generateInsights(currentFinancials, prevFinancials, breakdown, goals),

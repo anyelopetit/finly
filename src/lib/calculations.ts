@@ -18,6 +18,7 @@ import type {
   Transfer,
 } from '@/types'
 import { normalizeTransaction } from '@/lib/transactionNature'
+import { convertMinor, fxForTransaction, type FxSnapshot } from '@/lib/fx'
 import { format, startOfMonth, endOfMonth, parseISO, isWithinInterval } from 'date-fns'
 import { formatMinor } from '@/lib/currency'
 
@@ -146,13 +147,24 @@ export const calculateSavingsRate = (income: number, expenses: number): number =
 /**
  * Monthly financials for a given month/year and currency
  */
+/** Convert each movement using its own historical snapshot before aggregation. */
+function reportingCurrency(transactions: Transaction[], currency: Currency, fx?: FxSnapshot): Transaction[] {
+  if (!fx) return filterByCurrency(transactions, currency)
+  return transactions.map((t) => {
+    const rates = fxForTransaction(t, fx)
+    return { ...t, currency, amount: convertMinor(t.amount, t.currency, currency, rates),
+      transfer_fee_minor: t.transfer_fee_minor === undefined ? undefined : convertMinor(t.transfer_fee_minor, t.currency, currency, rates) }
+  })
+}
+
 export const getMonthlyFinancials = (
   transactions: Transaction[],
   year: number,
   month: number,
-  currency: Currency
+  currency: Currency,
+  fx?: FxSnapshot
 ): MonthlyFinancials => {
-  const monthly = filterByCurrency(filterTransactionsByMonth(transactions, year, month), currency)
+  const monthly = reportingCurrency(filterTransactionsByMonth(transactions, year, month), currency, fx)
   const total_income = sumIncome(monthly)
   const total_expenses = sumExpenses(monthly)
   const balance = total_income - total_expenses
@@ -167,9 +179,10 @@ export const getMonthlyFinancials = (
 export const getCategoryBreakdown = (
   transactions: Transaction[],
   categories: Category[],
-  currency: Currency
+  currency: Currency,
+  fx?: FxSnapshot
 ): CategoryBreakdown[] => {
-  const expenses = filterByCurrency(transactions, currency).filter((t) => expenseContribution(t) !== 0)
+  const expenses = reportingCurrency(transactions, currency, fx).filter((t) => expenseContribution(t) !== 0)
   const total = sumExpenses(expenses)
   if (total === 0) return []
 

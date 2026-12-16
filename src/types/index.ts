@@ -252,6 +252,7 @@ export interface CreateTransactionInput {
   date: string
   exchange_rate?: number
   market_rate?: number
+  eur_rate?: number
   exchange_rate_source?: RateSource
   exchange_rate_date?: string
   equivalent_amount?: number
