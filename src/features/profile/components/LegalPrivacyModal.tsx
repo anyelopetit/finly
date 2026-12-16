@@ -22,8 +22,11 @@ export function LegalPrivacyModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm">
+      <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm">
         <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Transparencia y Legal"
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 40 }}
@@ -96,27 +99,27 @@ export function LegalPrivacyModal({
             {activeTab === 'privacy' && (
               <div className="space-y-3">
                 <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 text-primary-fixed text-xs font-medium">
-                  <strong>Política de Privacidad 100% Local:</strong> Tus datos financieros son exclusivamente tuyos. Finly no vende, no transfiere y no rastrea tu actividad con terceros.
+                  <strong>Tu libro financiero es local.</strong> Los movimientos, cuentas y respaldos se guardan en tu dispositivo. El diagnóstico voluntario se puede activar desde Ajustes.
                 </div>
 
                 <section className="space-y-1.5">
                   <h3 className="font-bold text-white text-sm">1. Recopilación y almacenamiento de datos</h3>
                   <p>
-                    Finly opera bajo un modelo prioritariamente local (Offline-first / Local Storage). Todos los movimientos, cuentas registradas, metas de ahorro y perfiles se almacenan de forma local en tu dispositivo mediante almacenamiento seguro del navegador o app.
+                    Finly guarda el libro en el almacenamiento local del navegador o la app. Para conservar una copia fuera de este dispositivo, exporta un respaldo JSON y guárdalo en un lugar seguro.
                   </p>
                 </section>
 
                 <section className="space-y-1.5">
                   <h3 className="font-bold text-white text-sm">2. Ausencia de rastreadores y publicidad</h3>
                   <p>
-                    No integramos SDKs de publicidad invasiva, brokers de datos ni rastreadores de comportamiento entre aplicaciones. No recopilamos identidades bancarias reales ni credenciales de acceso a tus cuentas.
+                    Finly consulta un servicio público de tasas cuando hay conexión. Esa solicitud puede compartir datos técnicos de conexión con el proveedor. Si activas el diagnóstico y hay un servicio configurado, se envían códigos de fallos y la hora aproximada. El envío excluye montos, notas y datos de tus cuentas.
                   </p>
                 </section>
 
                 <section className="space-y-1.5">
                   <h3 className="font-bold text-white text-sm">3. Control total y eliminación</h3>
                   <p>
-                    Puedes borrar toda la información guardada en cualquier momento desde la sección de Ajustes mediante el botón «Borrar todos los datos». Al desinstalar la app o limpiar el almacenamiento, tus registros se eliminan definitivamente.
+                    Puedes desactivar el diagnóstico en Ajustes. También puedes borrar los datos locales desde «Borrar todos los datos». Las copias que hayas exportado se conservan donde las guardaste.
                   </p>
                 </section>
               </div>

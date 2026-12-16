@@ -89,3 +89,13 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Sin cambios al motor financiero, esquema o almacenamiento. |
 | Responsabilidad | Un responsable de las interfaces y diálogos compartidos. |
 | Prueba | Flujos offline en móvil y escritorio, teclado, texto ampliado y fechas automáticas. |
+
+## Issue de GitHub #15 · Privacidad y diagnóstico
+
+| Punto | Acuerdo |
+|---|---|
+| Resultado | Inventario de datos y diagnóstico voluntario con códigos permitidos. |
+| Entradas | Ajustes, política de privacidad, errores de interfaz y guardado. |
+| Restricciones | Libro local sin dependencia de red. Sin montos, notas, cuentas ni credenciales en diagnósticos. |
+| Responsabilidad | Fundador para salida y soporte; operador del destino pendiente antes de activar staging. |
+| Prueba | Consentimiento, revocación, deduplicación y alerta simulada en móvil y escritorio. La recepción real requiere staging. |

@@ -186,8 +186,7 @@ export const useCurrencyStore = create<CurrencyState>()(
             lastSyncAt: new Date().toISOString(),
             ratesHistory: updatedHistory,
           })
-        } catch (err) {
-          console.warn('[BCV Rate Sync] Could not fetch latest rate, using fallback cached value:', err)
+        } catch {
           // Keep last good value and mark as stale
           set({
             isStale: true,

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { subscribeToRateHistory, useDataStore } from '@/store/dataStore'
 import { readStoredRecovery } from '@/store/workspaceStorage'
+import { installDiagnosticListeners } from '@/lib/diagnostics'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -47,6 +48,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 }
 
 const root = ReactDOM.createRoot(document.getElementById('root')!)
+installDiagnosticListeners()
 
 function SaveNotice() {
   const [failed, setFailed] = React.useState(false)
