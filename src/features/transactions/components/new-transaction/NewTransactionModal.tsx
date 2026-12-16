@@ -49,6 +49,7 @@ import { CreateCategoryModal } from '@/features/categories/components/CreateCate
 import { haptics } from '@/lib/haptics'
 import { RefundModal } from '../RefundModal'
 import { QuickLog } from './QuickLog'
+import { ReceiptScan } from './ReceiptScan'
 import { pilotTracker } from '@/lib/pilotMetrics'
 
 const EASE = [0.32, 0.72, 0, 1] as const
@@ -115,6 +116,8 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   const [editing, setEditing] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [quickLogOpen, setQuickLogOpen] = useState(false)
+  const [scanOpen, setScanOpen] = useState(false)
+  const usedOcr = useRef(false)
   const [transferStep, setTransferStep] = useState(1)
   const [pending, setPending] = useState(false)
   const pendingRequestId = useRef(`tx-${crypto.randomUUID()}`)
@@ -372,6 +375,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
 
   const changeType = (next: MovementKind) => {
     if (next === type) return
+    usedOcr.current = false
     haptics.selection()
     setType(next)
     setTransferStep(1)
@@ -387,6 +391,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
 
   const handleBackdrop = () => {
     if (saved) return
+    if (scanOpen) { setScanOpen(false); return }
     if (panel) {
       setPanel(null)
       return
@@ -480,7 +485,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
       }
 
       haptics.success()
-      capture.current?.(true, firstCapture)
+      capture.current?.(true, firstCapture, usedOcr.current)
       setSaved(true)
       setEditing(false)
       window.setTimeout(onClose, reducedMotion ? 100 : 280)
@@ -518,7 +523,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
     } finally { transferSubmitting.current = false; setSavingTransfer(false) }
 
     haptics.success()
-    capture.current?.(true, firstCapture)
+    capture.current?.(true, firstCapture, usedOcr.current)
     setLastCreatedTransactionId(transaction.id)
     setTokens([])
     setEntry(toEntryValue(value))
@@ -538,13 +543,14 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
 
     if (event.key === 'Escape') {
       event.preventDefault()
-      if (quickLogOpen) setQuickLogOpen(false)
+      if (scanOpen) setScanOpen(false)
+      else if (quickLogOpen) setQuickLogOpen(false)
       else if (panel) setPanel(null)
       else if (editing) setEditing(false)
       else onClose()
       return
     }
-    if (isTypingField || quickLogOpen) return
+    if (isTypingField || quickLogOpen || scanOpen) return
     if (saved) return
 
     if (/^\d$/.test(event.key)) {
@@ -737,7 +743,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
           ) : (
             <>
           {/* Gasto / Ingreso / Transferencia */}
-          {!quickLogOpen && <div
+          {!quickLogOpen && !scanOpen && <div
             className="relative grid grid-cols-3 rounded-full bg-surface-container-low p-1"
             role="tablist"
             aria-label="Tipo de movimiento"
@@ -795,10 +801,20 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
           </div>}
 
           {!isTransfer && <div className="mt-2">
-            {!quickLogOpen && <button type="button" aria-expanded={false} onClick={() => { setQuickLogOpen(true); setEditing(false) }}
+            {!quickLogOpen && !scanOpen && <button type="button" aria-expanded={false} onClick={() => { setQuickLogOpen(true); setEditing(false) }}
               className="min-h-12 w-full rounded-xl text-sm font-bold text-primary">
               Escribir movimiento rápido
             </button>}
+            {!quickLogOpen && !scanOpen && <button type="button" onClick={() => { setScanOpen(true); setEditing(false) }}
+              className="min-h-12 w-full rounded-xl text-sm font-bold text-primary">Leer comprobante (piloto)</button>}
+            {scanOpen && <ReceiptScan accounts={accounts} activeAccountId={accountId} kind={type === 'income' ? 'ingreso' : 'gasto'}
+              onClose={() => setScanOpen(false)} onApply={(receipt) => {
+                usedOcr.current = true
+                setEntry(toEntryValue(fromMinor(receipt.amountMinor)))
+                setTokens([]); setCurrency(receipt.currency); setAccountId(receipt.accountId); setDate(receipt.date)
+                setDescription(receipt.reference ? `Pago Móvil · Ref. ${receipt.reference}` : 'Pago Móvil')
+                setScanOpen(false); setEditing(false)
+              }} />}
             {quickLogOpen && <QuickLog accounts={accounts} activeAccountId={accountId}
               onClose={() => setQuickLogOpen(false)}
               onApply={(selection, text) => {
@@ -820,7 +836,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
               }} />}
           </div>}
 
-          {!quickLogOpen && <>
+          {!quickLogOpen && !scanOpen && <>
           <details className="mt-2 text-center text-[12px] text-muted">
             <summary className="cursor-pointer font-semibold">Más opciones</summary>
             {!isTransfer && <label className="mt-2 flex items-center justify-center gap-2 text-ink">
@@ -1185,7 +1201,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
         </div>
 
         <footer
-          className={cn('shrink-0 bg-white px-5 pt-2', (!hasAccounts || quickLogOpen) && 'hidden')}
+          className={cn('shrink-0 bg-white px-5 pt-2', (!hasAccounts || quickLogOpen || scanOpen) && 'hidden')}
           style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
         >
           <motion.button

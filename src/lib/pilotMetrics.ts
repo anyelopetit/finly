@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 const KEY = 'finly-pilot-metrics-v1'
 const events = ['onboarding_completed', 'first_transaction_saved', 'transaction_capture_started',
-  'transaction_capture_completed', 'transaction_capture_abandoned', 'app_opened'] as const
+  'transaction_capture_completed', 'transaction_capture_abandoned', 'app_opened', 'ocr_completed', 'ocr_corrected'] as const
 type PilotEvent = typeof events[number]
 const buckets = ['under_5s', '5_to_15s', '15_to_60s', 'over_60s'] as const
 type Bucket = typeof buckets[number]
@@ -11,6 +11,7 @@ const daySchema = z.object({
   counts: z.record(z.enum(events), count),
   durations: z.record(z.enum(buckets), count),
   firstCaptureSeconds: z.number().nonnegative().finite().optional(),
+  ocrConfirmed: count.optional(),
 }).strict()
 const stateSchema = z.object({
   version: z.literal(1), consent: z.boolean(), studyId: z.string().uuid(),
@@ -51,7 +52,7 @@ export function createPilotTracker(options: {
       return saved
     } catch { return false }
   }
-  const record = (event: PilotEvent, duration?: Bucket, firstCaptureSeconds?: number) => {
+  const record = (event: PilotEvent, duration?: Bucket, firstCaptureSeconds?: number, fromOcr = false) => {
     const state = read()
     if (stopped || !state?.consent || !events.includes(event)) return
     const day = date()
@@ -62,6 +63,7 @@ export function createPilotTracker(options: {
     entry.counts[event] = (entry.counts[event] ?? 0) + 1
     if (duration) entry.durations[duration] = (entry.durations[duration] ?? 0) + 1
     if (firstCaptureSeconds !== undefined) entry.firstCaptureSeconds = firstCaptureSeconds
+    if (fromOcr) entry.ocrConfirmed = (entry.ocrConfirmed ?? 0) + 1
     state.days[day] = entry
     write(state)
   }
@@ -72,18 +74,20 @@ export function createPilotTracker(options: {
     setConsent,
     opened: () => record('app_opened'),
     onboardingCompleted: () => record('onboarding_completed'),
+    ocrCompleted: () => record('ocr_completed'),
+    ocrCorrected: () => record('ocr_corrected'),
     startCapture: () => {
       if (stopped || !read()?.consent) return null
       const started = options.now()
       record('transaction_capture_started')
       let finished = false
-      return (completed: boolean, first = false) => {
+      return (completed: boolean, first = false, fromOcr = false) => {
         if (finished) return
         finished = true
         if (!completed) { record('transaction_capture_abandoned'); return }
         const seconds = Math.max(0, (options.now() - started) / 1000)
         const bucket: Bucket = seconds < 5 ? 'under_5s' : seconds < 15 ? '5_to_15s' : seconds < 60 ? '15_to_60s' : 'over_60s'
-        record('transaction_capture_completed', bucket)
+        record('transaction_capture_completed', bucket, undefined, fromOcr)
         if (first) record('first_transaction_saved', undefined, Math.round(seconds * 10) / 10)
       }
     },

@@ -8,6 +8,8 @@ El resumen JSON v1 contiene un identificador aleatorio por dispositivo, día de 
 
 Las fechas usan días UTC. Una apertura cuenta una vez por día. La captura mide desde abrir el formulario de movimiento hasta guardar o cerrar sin guardar. Los reintentos del mismo formulario no suman otro resultado. La duración del primer registro se mide desde ese formulario cuando el libro aún no tenía movimientos. La demostración queda excluida. Cerrar el navegador abruptamente puede dejar una captura iniciada sin resultado. Los flujos independientes de reembolso y deuda aún no cuentan como captura rápida.
 
+Las lecturas locales añaden conteos `ocr_completed` y `ocr_corrected`. `ocrConfirmed` cuenta guardados del formulario que utilizaron datos revisados del lector.
+
 ## Lectura de resultados
 
 Para cada cohorte, deduplicar por identificador y conservar la entrega más reciente de cada dispositivo. La tasa de finalización divide capturas completadas entre iniciadas. Revisar también abandonos y capturas sin resultado. La mediana de primer registro se obtiene de los segundos disponibles y debe indicar el tamaño de muestra.
