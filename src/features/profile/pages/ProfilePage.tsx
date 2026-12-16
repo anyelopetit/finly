@@ -10,6 +10,7 @@ import { calculateAccountBalances } from '@/lib/accounts'
 import { exportAccountsCsv, exportTransactionsCsv, exportWorkspaceJson } from '@/lib/csv'
 import { ProfileForm } from '../components/ProfileForm'
 import { PreferencesSection } from '../components/PreferencesSection'
+import { DiagnosticsSection } from '../components/DiagnosticsSection'
 import { DemoDataSection } from '../components/DemoDataSection'
 import { LegalPrivacyModal } from '../components/LegalPrivacyModal'
 import type { Profile } from '@/types'
@@ -102,6 +103,7 @@ export default function ProfilePage() {
 
       {/* Preferences Section */}
       <PreferencesSection />
+      <DiagnosticsSection />
 
       {/* Plan */}
       <div className="flex items-center justify-between gap-3 rounded-3xl border border-outline-variant/30 bg-surface-container p-5">
