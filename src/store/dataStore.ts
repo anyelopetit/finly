@@ -589,7 +589,7 @@ export const useDataStore = create<DataState>()(
       addGoal: (input) => {
         const nowIso = new Date().toISOString()
         const newGoal: Goal = {
-          id: `goal-${Date.now()}`,
+          id: `goal-${crypto.randomUUID()}`,
           user_id: get().profile.id,
           name: input.name,
           emoji: input.emoji || '🎯',
@@ -616,7 +616,7 @@ export const useDataStore = create<DataState>()(
         if (!targetGoal) return
 
         const contribution = {
-          id: `gc-${Date.now()}`,
+          id: `gc-${crypto.randomUUID()}`,
           goal_id: goalId,
           user_id: state.profile.id,
           amount: toMinor(amount),

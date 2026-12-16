@@ -21,12 +21,17 @@ export function GoalCard({ goal, index = 0, compact = false }: GoalCardProps) {
 
   return (
     <motion.div
+      role="button"
+      tabIndex={0}
       layoutId={`goal-${goal.id}`}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.08, duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
       onClick={() => navigate(`/metas/${goal.id}`)}
-      className="bg-surface-container-low rounded-DEFAULT p-space-md space-y-3 cursor-pointer active:scale-[0.98] transition-transform"
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate(`/metas/${goal.id}`) }
+      }}
+      className="bg-surface-container-low rounded-DEFAULT p-space-md space-y-3 cursor-pointer active:scale-[0.98] transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
     >
       {/* Header */}
       <div className="flex items-center justify-between">
@@ -44,14 +49,14 @@ export function GoalCard({ goal, index = 0, compact = false }: GoalCardProps) {
           </div>
         </div>
 
-        <span className="text-label-md bg-secondary-fixed text-on-secondary-fixed font-bold px-2 py-0.5 rounded-full shrink-0">
+        {!isHidden && <span className="text-label-md bg-secondary-fixed text-on-secondary-fixed font-bold px-2 py-0.5 rounded-full shrink-0">
           {progress.toFixed(0)}%
-        </span>
+        </span>}
       </div>
 
-      <ProgressBar value={progress} />
+      {!isHidden && <ProgressBar value={progress} />}
 
-      {!compact && monthlyNeeded !== null && monthlyNeeded > 0 && (
+      {!isHidden && !compact && monthlyNeeded !== null && monthlyNeeded > 0 && (
         <p className="text-body-sm text-on-surface-variant">
           Ahorra{' '}
           <span className="font-semibold text-primary">
