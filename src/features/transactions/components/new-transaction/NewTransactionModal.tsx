@@ -73,12 +73,13 @@ const useIsDesktop = () => {
 export function NewTransactionModal() {
   const isOpen = useUIStore((state) => state.isAddTransactionOpen)
   const close = useUIStore((state) => state.closeAddTransaction)
+  const initialType = useUIStore((state) => state.addTransactionType)
   const refundTarget = useUIStore((state) => state.refundTarget)
   const closeRefund = useUIStore((state) => state.closeRefund)
 
   return (
     <>
-      {isOpen && <MovementSheet onClose={() => { clearNativeDraft(); close() }} />}
+      {isOpen && <MovementSheet initialType={initialType} onClose={() => { clearNativeDraft(); close() }} />}
       {refundTarget && <RefundModal key={refundTarget.refundId ?? refundTarget.parentId ?? 'new'} target={refundTarget} onClose={closeRefund} />}
     </>
   )
@@ -86,7 +87,7 @@ export function NewTransactionModal() {
 
 type MovementKind = TransactionType | 'transfer'
 
-function MovementSheet({ onClose }: { onClose: () => void }) {
+function MovementSheet({ onClose, initialType }: { onClose: () => void; initialType: MovementKind }) {
   const reducedMotion = useReducedMotion() ?? false
   const isDesktop = useIsDesktop()
 
@@ -109,7 +110,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   } = useCurrencyStore()
 
   const [restored] = useState(readNativeDraft)
-  const [type, setType] = useState<MovementKind>(restored?.type ?? 'expense')
+  const [type, setType] = useState<MovementKind>(restored?.type ?? initialType)
   const [currency, setCurrency] = useState<Currency>(() => restored?.currency ?? initialAccount?.currency ?? activeCurrency)
   const [direction, setDirection] = useState<1 | -1>(restored?.direction ?? 1)
   const [entry, setEntry] = useState(restored?.entry ?? '')
