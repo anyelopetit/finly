@@ -49,3 +49,13 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Sin nuevos tipos de movimiento; tránsito en dominio, cambios atómicos y privacidad en pantalla. |
 | Responsabilidad | Un responsable de dominio, persistencia, interfaz y pruebas. |
 | Prueba | Fixtures 1000/100/200 y 500/25, tránsito y reversión, conflictos, CI y Chrome offline en dos tamaños. |
+
+## Issue #8 · Contrato de entrega
+
+| Punto | Acuerdo |
+|---|---|
+| Resultado | Registrar obligaciones por pagar o cobrar, cuotas previstas, abonos y reversión. |
+| Entradas | Libro IndexedDB, deudas anteriores, movimientos, tasas históricas y Metas → Deudas. |
+| Restricciones | Calendario sin efecto en liquidez, capital primero, tasas congeladas, operaciones atómicas. |
+| Responsabilidad | Un responsable de dominio, almacenamiento, interfaz y pruebas. |
+| Prueba | Cashea, carro, hipoteca, cobros y pérdidas; fallos de escritura, CI y Chrome offline. |

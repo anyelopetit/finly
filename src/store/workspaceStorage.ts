@@ -3,6 +3,7 @@ import type { StateStorage } from 'zustand/middleware'
 import { calculateAccountBalances } from '@/lib/accounts'
 import { normalizeTransaction } from '@/lib/transactionNature'
 import type { Account, Transaction } from '@/types'
+import { validateObligationBook } from '@/lib/obligations'
 
 interface StoredBook {
   key: string
@@ -110,6 +111,12 @@ function verifyMigration(original: { state: Record<string, any>; version: number
       })) throw new Error('La migración no conserva los datos del libro original')
     }
   }
+  for (const collection of ['obligations', 'obligationEvents']) {
+    if (JSON.stringify(before[collection] || []) !== JSON.stringify(after[collection] || [])) {
+      throw new Error('La migración no conserva las obligaciones originales')
+    }
+  }
+  validateObligationBook(after.obligations || [], after.obligationEvents || [], (after.transactions || []).map(normalizeTransaction))
   const accounts = (before.accounts || []).map((a: Account) => ({
     ...a, initial_balance: major ? Math.round(a.initial_balance * 100) : a.initial_balance,
   })) as Account[]
