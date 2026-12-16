@@ -48,7 +48,7 @@ export function DebtCard({ obligation: o, onPay, onEdit }: Props) {
       <div className="text-right"><span className="text-label-lg font-bold text-on-surface">{money(o.remainingMinor)}</span>
         <p className="text-label-sm text-on-surface-variant">Pendiente</p></div>
     </div>
-    <ProgressBar value={progress} barClassName="bg-secondary" />
+    {!isHidden && <ProgressBar value={progress} barClassName="bg-secondary" />}
     {next && <p className="text-body-sm text-on-surface-variant">
       Cuota {nextIndex + 1} · {next.dueDate ? `Vence ${formatObligationDate(next.dueDate)}` : 'Sin vencimiento'}
     </p>}

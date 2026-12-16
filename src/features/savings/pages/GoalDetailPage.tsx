@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useSavings } from '../hooks/useSavings'
@@ -6,12 +7,14 @@ import { ProgressBar } from '@/components/ui/ProgressBar'
 import { Button } from '@/components/ui/Button'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { ArrowLeft, Trash2, Calendar, Flag } from 'lucide-react'
+import { ArrowLeft, Calendar, Flag } from 'lucide-react'
+import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
 
 export default function GoalDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { goals, deleteGoal } = useSavings()
+  const { goals, deleteGoal, isHidden } = useSavings()
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const goal = goals.find((g) => g.id === id)
 
@@ -30,30 +33,22 @@ export default function GoalDetailPage() {
   const accumulated = getGoalAccumulated(goal.contributions || [])
   const progress = getGoalProgress(goal)
 
-  const handleDelete = () => {
-    if (window.confirm('¿Seguro que deseas eliminar esta meta?')) {
-      deleteGoal(goal.id)
-      navigate('/metas')
-    }
-  }
-
   return (
     <div className="flex flex-col w-full max-w-md mx-auto pb-8 space-y-6 pt-2">
       {/* Top back button */}
       <div className="flex items-center justify-between">
         <button
+          aria-label="Volver a metas"
           onClick={() => navigate(-1)}
           className="w-10 h-10 rounded-full bg-surface-container-lowest flex items-center justify-center text-on-surface hover:bg-surface-container active:scale-95 transition-all shadow-sm cursor-pointer"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
         <h1 className="text-label-lg font-bold text-on-surface">Detalle de Meta</h1>
-        <button
-          onClick={handleDelete}
-          className="w-10 h-10 rounded-full bg-error-container/40 text-error flex items-center justify-center hover:bg-error-container active:scale-95 transition-all cursor-pointer"
-        >
-          <Trash2 className="w-5 h-5" />
-        </button>
+        <details className="relative">
+          <summary className="flex min-h-12 cursor-pointer items-center rounded-xl px-3 font-semibold text-primary">Opciones</summary>
+          <button className="min-h-12 rounded-xl bg-error-container px-3 font-bold text-on-error-container" onClick={() => setConfirmDelete(true)}>Eliminar meta</button>
+        </details>
       </div>
 
       {/* Hero Card with layoutId */}
@@ -68,7 +63,7 @@ export default function GoalDetailPage() {
           <div>
             <h2 className="text-headline-sm font-bold text-on-surface">{goal.name}</h2>
             <p className="text-body-sm text-on-surface-variant">
-              Objetivo: {formatCurrency(goal.target_amount, goal.currency)}
+              Objetivo: {isHidden ? '••••••' : formatCurrency(goal.target_amount, goal.currency)}
             </p>
           </div>
         </div>
@@ -77,16 +72,16 @@ export default function GoalDetailPage() {
           <div className="flex justify-between items-center text-label-md">
             <span className="text-on-surface-variant">Acumulado actual</span>
             <span className="font-bold text-primary">
-              {formatCurrency(accumulated, goal.currency)} ({progress.toFixed(0)}%)
+              {isHidden ? '••••••' : `${formatCurrency(accumulated, goal.currency)} (${progress.toFixed(0)}%)`}
             </span>
           </div>
-          <ProgressBar value={progress} height="lg" />
+          {!isHidden && <ProgressBar value={progress} height="lg" />}
         </div>
 
         {goal.deadline && (
           <div className="flex items-center gap-2 pt-2 text-body-sm text-on-surface-variant">
             <Calendar className="w-4.5 h-4.5" />
-            <span>Fecha límite: {goal.deadline}</span>
+              <span>Fecha objetivo: {format(parseISO(goal.deadline), 'd MMMM yyyy', { locale: es })}</span>
           </div>
         )}
       </motion.div>
@@ -112,13 +107,16 @@ export default function GoalDetailPage() {
                   </p>
                 </div>
                 <span className="text-label-md font-bold text-secondary">
-                  +{formatCurrency(c.amount, c.currency)}
+                  {isHidden ? '••••••' : `+${formatCurrency(c.amount, c.currency)}`}
                 </span>
               </div>
             ))}
           </div>
         )}
       </div>
+      {confirmDelete && <ConfirmActionDialog title="Eliminar meta" description={`Se eliminará ${goal.name} y su historial de aportes.`}
+        confirmLabel="Eliminar meta" onClose={() => setConfirmDelete(false)}
+        onConfirm={async () => { deleteGoal(goal.id); navigate('/metas') }} />}
     </div>
   )
 }
