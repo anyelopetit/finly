@@ -59,7 +59,11 @@ export function selectRateQuotes(state: Pick<CurrencyState, 'ratesHistory' | 'is
   const quoteFor = (currency: 'USD' | 'EUR' | 'USDT'): RateQuote => {
     const price = { USD: state.exchangeRate, EUR: state.eurRate, USDT: state.usdtRate }[currency]
     const record = state.ratesHistory.find((rate) => rate.currency === currency && rate.price === price)
-    if (!record) return { currency, rateToVES: 0, source: 'SEED', effectiveAt: '', fetchedAt: '', status: 'unavailable' }
+    if (!record) return {
+      currency, rateToVES: Number.isFinite(price) && price > 0 ? price : 0,
+      source: 'SEED', effectiveAt: '', fetchedAt: '',
+      status: Number.isFinite(price) && price > 0 ? 'stale' : 'unavailable',
+    }
     const quote = toRateQuote(record)
     if (state.isStale && quote.source === 'BCV') return { ...quote, status: 'stale' }
     return quote

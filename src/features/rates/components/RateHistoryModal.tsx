@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { X, RefreshCw, TrendingUp, TrendingDown, Calendar, ShieldCheck, AlertCircle } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
+import { useDialogFocus } from '@/components/common/useDialogFocus'
 
 interface RateHistoryModalProps {
   isOpen: boolean
@@ -33,6 +34,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null)
   const [calcCurrency, setCalcCurrency] = useState<'USD' | 'EUR' | 'USDT'>('USD')
   const [calcForeign, setCalcForeign] = useState('1')
+  const dialog = useDialogFocus<HTMLDivElement>(onClose, isOpen)
 
   const activeCalcRate =
     calcCurrency === 'EUR' ? eurRate : calcCurrency === 'USDT' ? usdtRate : exchangeRate
@@ -46,7 +48,9 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
     setSyncFeedback(null)
     try {
       await syncRates(true)
-      setSyncFeedback('Tasa sincronizada correctamente')
+      setSyncFeedback(useCurrencyStore.getState().isStale
+        ? 'No se pudo actualizar. Se mantiene la última tasa guardada.'
+        : 'Tasa sincronizada correctamente')
       setTimeout(() => setSyncFeedback(null), 3000)
     } catch {
       setSyncFeedback('No se pudo conectar con el servidor. Se mantiene la última tasa vigente.')
@@ -72,7 +76,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -82,6 +86,10 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
           />
 
           <motion.div
+            ref={dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Tasas de cambio"
             initial={{ opacity: 0, y: 30, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 30, scale: 0.98 }}
@@ -93,14 +101,15 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
               <div>
                 <h2 className="text-headline-sm font-bold text-on-surface flex items-center gap-2">
                   <ShieldCheck className="w-6 h-6 text-primary" />
-                  Tasa Oficial BCV
+                  Tasas de cambio
                 </h2>
                 <p className="text-body-sm text-on-surface-variant">
-                  Tipo de cambio de referencia del Banco Central de Venezuela
+                  Consulta la tasa usada para convertir tus movimientos.
                 </p>
               </div>
               <button
                 type="button"
+                aria-label="Cerrar tasas"
                 onClick={onClose}
                 className="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:bg-surface-container active:scale-95 transition-all cursor-pointer"
               >
@@ -117,7 +126,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                       isStale ? 'bg-amber-500' : 'bg-secondary animate-pulse'
                     }`}
                   />
-                  {source === 'MANUAL' ? 'Tasa Personalizada' : 'Tasa Vigente BCV'}
+                  {source === 'MANUAL' ? 'Tasa manual' : quotes.USD.source === 'BCV' ? (isStale ? 'Última tasa BCV' : 'Tasa BCV') : 'Tasa de referencia'}
                 </span>
                 <span className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5" />
@@ -154,7 +163,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
               </div>
 
               {syncFeedback && (
-                <div className="text-xs font-semibold px-3 py-2 rounded-xl bg-surface-container-lowest text-primary border border-outline-variant/30 flex items-center gap-2">
+                <div role="status" className="text-xs font-semibold px-3 py-2 rounded-xl bg-surface-container-lowest text-primary border border-outline-variant/30 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-primary shrink-0" />
                   <span>{syncFeedback}</span>
                 </div>
@@ -170,7 +179,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
               <div className="grid grid-cols-3 gap-2 pt-2 border-t border-outline-variant/20">
                 <div className="rounded-2xl bg-surface-container-lowest p-2.5 text-center border border-outline-variant/20">
                   <span className="block text-[10px] font-bold uppercase text-on-surface-variant">
-                    € EUR BCV
+                    € EUR {quotes.EUR.source === 'BCV' ? 'BCV' : 'referencia'}
                   </span>
                   <span className="mt-0.5 block text-xs font-extrabold text-on-surface tabular-nums">
                     {eurRate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.
@@ -178,7 +187,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                 </div>
                 <div className="rounded-2xl bg-surface-container-lowest p-2.5 text-center border border-outline-variant/20">
                   <span className="block text-[10px] font-bold uppercase text-on-surface-variant">
-                    $ USD BCV
+                    $ USD {quotes.USD.source === 'BCV' ? 'BCV' : quotes.USD.status === 'manual' ? 'manual' : 'referencia'}
                   </span>
                   <span className="mt-0.5 block text-xs font-extrabold text-on-surface tabular-nums">
                     {exchangeRate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.
