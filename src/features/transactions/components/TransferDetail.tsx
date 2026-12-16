@@ -7,12 +7,13 @@ import type { CreateTransferInput, Transfer } from '@/types'
 
 export function TransferDetail({ transfer }: { transfer: Transfer }) {
   const navigate = useNavigate()
-  const { accounts, editTransfer, unlinkTransfer, deleteTransfer } = useDataStore()
+  const { accounts, editTransfer, unlinkTransfer, deleteTransfer, transitionTransfer } = useDataStore()
   const eurRate = useCurrencyStore((s) => s.eurRate)
   const hidden = usePrivacyStore((s) => s.isHidden)
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const transit = transfer.transit_state ?? 'completed'
   const gross = transfer.amount_out + (transfer.fx_spread_minor ?? 0) + transfer.fee_amount
   const [form, setForm] = useState({
     from: transfer.from_account_id, to: transfer.to_account_id, gross: String(gross / 100),
@@ -40,17 +41,29 @@ export function TransferDetail({ transfer }: { transfer: Transfer }) {
   }
   return <section className="space-y-4 rounded-3xl bg-surface-container-lowest p-5 shadow-card">
     <h2 className="text-title-large font-bold">Transferencia</h2>
+    {transit !== 'completed' && <p className="text-sm font-semibold">
+      {transit === 'initiated' ? 'Iniciada' : transit === 'debited_in_transit' ? 'En tránsito' : 'Revertida'}
+    </p>}
     <p className="font-semibold">{from?.name ?? 'Origen'} → {to?.name ?? 'Destino'}</p>
     <div className="space-y-1 rounded-2xl bg-surface-container p-4 text-body-sm">
-      <p>Débito bruto {formatCurrency(gross, transfer.currency_out, hidden)}</p>
-      <p>Recibido {formatCurrency(transfer.amount_in, transfer.currency_in, hidden)}</p>
+      <p>{transit === 'initiated' ? 'Débito previsto' : transit === 'failed_reverted' ? 'Débito revertido' : 'Débito bruto'} {formatCurrency(gross, transfer.currency_out, hidden)}</p>
+      <p>{transit === 'completed' ? 'Recibido' : transit === 'debited_in_transit' ? 'Por acreditar' : 'Destino previsto'} {formatCurrency(transfer.amount_in, transfer.currency_in, hidden)}</p>
       <p>Capital {formatCurrency(transfer.amount_out, transfer.currency_out, hidden)}</p>
       <p>Brecha {formatCurrency(transfer.fx_spread_minor ?? 0, transfer.currency_out, hidden)}</p>
       <p>Comisión {formatCurrency(transfer.fee_amount, transfer.currency_out, hidden)}</p>
       <p>Fecha {transfer.date}</p>
       <p>Tasas en VES · USD {transfer.exchange_rate} · USDT {transfer.market_rate} · EUR {transfer.eur_rate ?? 'Sin registro'}</p>
     </div>
-    {editing ? <div className="space-y-3">
+    {transit !== 'completed' ? <div className="flex flex-wrap gap-2">
+      {transit === 'initiated' && <button disabled={busy} onClick={() => void run(() => transitionTransfer(transfer.id, 'debited_in_transit'), false)}
+        className="rounded-xl bg-primary px-4 py-2 text-white">Confirmar débito</button>}
+      {transit === 'debited_in_transit' && <>
+        <button disabled={busy} onClick={() => void run(() => transitionTransfer(transfer.id, 'completed'), false)}
+          className="rounded-xl bg-primary px-4 py-2 text-white">Confirmar acreditación</button>
+        <button disabled={busy} onClick={() => void run(() => transitionTransfer(transfer.id, 'failed_reverted'), false)}
+          className="rounded-xl border px-4 py-2">Revertir tránsito</button>
+      </>}
+    </div> : editing ? <div className="space-y-3">
       {(['from', 'to'] as const).map((key) => <label key={key} className="block text-label-md font-semibold">
         {key === 'from' ? 'Cuenta de origen' : 'Cuenta de destino'}
         <select value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} className="mt-1 block w-full rounded-xl border p-2">

@@ -88,7 +88,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   const reducedMotion = useReducedMotion() ?? false
   const isDesktop = useIsDesktop()
 
-  const { categories, addTransaction, addTransfer, accounts } = useDataStore()
+  const { categories, addTransaction, addPendingTransaction, addTransfer, accounts } = useDataStore()
   const setLastCreatedTransactionId = useUIStore((state) => state.setLastCreatedTransactionId)
   const openPlusSheet = useUIStore((state) => state.openPlusSheet)
   const openRefund = useUIStore((state) => state.openRefund)
@@ -111,6 +111,8 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
   const [tokens, setTokens] = useState<string[]>([])
   const [editing, setEditing] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [pending, setPending] = useState(false)
+  const pendingRequestId = useRef(`tx-${crypto.randomUUID()}`)
   const [categoryId, setCategoryId] = useState('')
   const [subcategory, setSubcategory] = useState<string | null>(null)
   const [isManageAccountsOpen, setIsManageAccountsOpen] = useState(false)
@@ -479,8 +481,8 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
     }
 
     const equivalentValue = convertMinor(toMinor(value), currency, otherCurrency, fx)
-    const transaction = addTransaction({
-      type: type === 'income' ? 'income' : 'expense',
+    const input = {
+      type: type === 'income' ? 'income' as const : 'expense' as const,
       amount: toMinor(value),
       currency,
       category_id: categoryId,
@@ -494,7 +496,19 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
       exchange_rate_source: customRate ? 'MANUAL' : source,
       exchange_rate_date: effectiveDate,
       equivalent_amount: equivalentValue,
-    })
+    }
+    let transaction
+    if (pending) {
+      if (transferSubmitting.current) return
+      try {
+        transferSubmitting.current = true
+        setSavingTransfer(true)
+        transaction = await addPendingTransaction(input, pendingRequestId.current)
+      } catch (cause) {
+        setAmountError(cause instanceof Error ? cause.message : 'No se pudo guardar el pendiente')
+        return
+      } finally { transferSubmitting.current = false; setSavingTransfer(false) }
+    } else transaction = addTransaction(input)
 
     haptics.success()
     setLastCreatedTransactionId(transaction.id)
@@ -773,6 +787,10 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
 
           <details className="mt-2 text-center text-[12px] text-muted">
             <summary className="cursor-pointer font-semibold">Más opciones</summary>
+            {!isTransfer && <label className="mt-2 flex items-center justify-center gap-2 text-ink">
+              <input type="checkbox" checked={pending} onChange={(e) => setPending(e.target.checked)} />
+              Guardar como pendiente
+            </label>}
             <button type="button" className="mt-2 rounded-full bg-mist px-4 py-2 font-semibold text-ink"
               onClick={() => openRefund()}>Reembolso</button>
           </details>
@@ -1168,7 +1186,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
                   className="flex items-center gap-2"
                 >
                   <Check className="h-[18px] w-[18px]" strokeWidth={2.6} />
-                  {isTransfer ? 'Transferencia guardada' : type === 'expense' ? 'Gasto guardado' : 'Ingreso guardado'}
+                  {isTransfer ? 'Transferencia guardada' : pending ? 'Pendiente guardado' : type === 'expense' ? 'Gasto guardado' : 'Ingreso guardado'}
                 </motion.span>
               ) : hasEnteredAmount && !categoryId && !isTransfer ? (
                 <motion.span
@@ -1188,7 +1206,7 @@ function MovementSheet({ onClose }: { onClose: () => void }) {
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: reducedMotion ? 0 : 0.18 }}
                 >
-                  {isTransfer ? 'Guardar transferencia' : type === 'expense' ? 'Guardar gasto' : 'Guardar ingreso'}
+                  {isTransfer ? 'Guardar transferencia' : pending ? 'Guardar pendiente' : type === 'expense' ? 'Guardar gasto' : 'Guardar ingreso'}
                 </motion.span>
               )}
             </AnimatePresence>

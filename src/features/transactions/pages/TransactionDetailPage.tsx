@@ -6,6 +6,7 @@ import { TransferDetail } from '../components/TransferDetail'
 import { RefundResolutionDialog } from '../components/RefundResolutionDialog'
 import { EditExpenseDialog } from '../components/EditExpenseDialog'
 import { ExpenseNetBreakdown } from '../components/ExpenseNetBreakdown'
+import { PendingTransactionDialog } from '../components/PendingTransactionDialog'
 import { useUIStore } from '@/store'
 import { isRefundableExpense } from '@/lib/refunds'
 import { useDataStore } from '@/store/dataStore'
@@ -18,7 +19,7 @@ export default function TransactionDetailPage() {
   const { transactions, deleteTransaction } = useTransactions()
   const transfers = useDataStore((state) => state.transfers)
   const [error, setError] = useState('')
-  const [dialog, setDialog] = useState<'resolve' | 'edit' | null>(null)
+  const [dialog, setDialog] = useState<'resolve' | 'edit' | 'settle' | 'release' | null>(null)
   const openRefund = useUIStore((s) => s.openRefund)
 
   const transaction = transactions.find((t) => t.id === id)
@@ -68,6 +69,12 @@ export default function TransactionDetailPage() {
       {transfer ? <TransferDetail key={transfer.id} transfer={transfer} /> : <ReceiptCard transaction={transaction} />}
       {error && <p role="alert" className="text-error">{error}</p>}
 
+      {!transfer && transaction.settlement_status === 'pending' && <div className="flex flex-wrap gap-2">
+        <Button variant="primary" onClick={() => setDialog('settle')}>Liquidar</Button>
+        <Button variant="outline" onClick={() => setDialog('release')}>Liberar / Cancelar</Button>
+      </div>}
+      {(dialog === 'settle' || dialog === 'release') && <PendingTransactionDialog transaction={transaction}
+        action={dialog} onClose={() => setDialog(null)} />}
       {isRefundableExpense(transaction) && <ExpenseNetBreakdown transaction={transaction} />}
       {!transfer && isRefundableExpense(transaction) && <div className="flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => openRefund({ parentId: transaction.id })}>Registrar reembolso</Button>

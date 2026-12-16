@@ -268,7 +268,17 @@ export interface CreateTransactionInput {
  * A transfer is one operation with two linked transaction legs.
  * Deleting it removes both legs, so the ledger can never keep half a move.
  */
+export type TransferTransitState = 'initiated' | 'debited_in_transit' | 'completed' | 'failed_reverted'
+
+export interface AccountBalanceBreakdown {
+  ledgerBalance: number
+  pendingOutflow: number
+  availableBalance: number
+  pendingInflow: number
+}
+
 export interface Transfer {
+  transit_state?: TransferTransitState // Older transfers are completed.
   id: string
   user_id: string
   from_account_id: string
@@ -292,6 +302,7 @@ export interface Transfer {
 }
 
 export interface CreateTransferInput {
+  transit_state?: 'initiated'
   request_id?: string
   from_account_id: string
   to_account_id: string
