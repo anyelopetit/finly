@@ -82,7 +82,7 @@ export function useDashboard() {
       const f = getMonthlyFinancials(transactions, y, m, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate })
       return f.total_expenses
     })
-  }, [transactions, month, year, activeCurrency])
+  }, [transactions, month, year, activeCurrency, exchangeRate, usdtRate, eurRate])
 
   const insights = useMemo(
     () => generateInsights(currentFinancials, prevFinancials, breakdown, goals),

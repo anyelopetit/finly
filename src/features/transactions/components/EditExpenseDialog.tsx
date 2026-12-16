@@ -1,12 +1,13 @@
 import { useDialogFocus } from './useDialogFocus'
 import { useState } from 'react'
 import { useDataStore } from '@/store/dataStore'
+import { fromMinor, toMinor } from '@/lib/money'
 
 export function EditExpenseDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const form = useDialogFocus(onClose)
   const { transactions, categories, updateTransaction } = useDataStore()
   const transaction = transactions.find((t) => t.id === id)!
-  const [amount, setAmount] = useState((transaction.amount / 100).toFixed(2))
+  const [amount, setAmount] = useState(fromMinor(transaction.amount).toFixed(2))
   const [categoryId, setCategoryId] = useState(transaction.category_id)
   const [confirmed, setConfirmed] = useState(false)
   const [error, setError] = useState('')
@@ -16,7 +17,7 @@ export function EditExpenseDialog({ id, onClose }: { id: string; onClose: () => 
     if (saving) return
     try {
       setSaving(true)
-      await updateTransaction(id, { amount: Math.round(Number(amount) * 100), category_id: categoryId }, confirmed)
+      await updateTransaction(id, { amount: toMinor(Number(amount)), category_id: categoryId }, confirmed)
       onClose()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo editar el gasto') }
     finally { setSaving(false) }

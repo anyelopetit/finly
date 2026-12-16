@@ -5,6 +5,7 @@ import { useDataStore } from '@/store/dataStore'
 import { convertMinor, fxForTransaction } from '@/lib/fx'
 import { expenseNetBreakdown, isRefundableExpense, type RefundInput } from '@/lib/refunds'
 import { formatCurrency, todayISO } from '@/lib/calculations'
+import { fromMinor, toMinor } from '@/lib/money'
 import type { SettlementStatus } from '@/types'
 import { X } from 'lucide-react'
 
@@ -19,7 +20,7 @@ export function RefundModal({ target, onClose }: {
   const parent = transactions.find((t) => t.id === parentId)
   const [accountId, setAccountId] = useState(existing?.account_id ?? parent?.account_id ?? accounts[0]?.id ?? '')
   const account = accounts.find((a) => a.id === accountId)
-  const [amount, setAmount] = useState(existing ? (existing.amount / 100).toFixed(2) : '')
+  const [amount, setAmount] = useState(existing ? fromMinor(existing.amount).toFixed(2) : '')
   const [date, setDate] = useState(existing?.date ?? todayISO())
   const [status, setStatus] = useState<SettlementStatus>(existing?.settlement_status ?? 'settled')
   const [fx, setFx] = useState(() => ({
@@ -34,7 +35,7 @@ export function RefundModal({ target, onClose }: {
   const submitting = useRef(false)
   const requestId = useRef(`refund-${crypto.randomUUID()}`)
   const snapshot = useMemo(() => ({ usd: Number(fx.usd), usdt: Number(fx.usdt), eur: Number(fx.eur) }), [fx])
-  const minor = Math.round(Number(amount) * 100)
+  const minor = toMinor(Number(amount))
   const previousRefunds = transactions.filter((t) => t.id !== existing?.id)
   const excess = !!(parent && account && status !== 'cancelled' && minor > 0 &&
     expenseNetBreakdown(parent, previousRefunds, snapshot).refundedMinor +
