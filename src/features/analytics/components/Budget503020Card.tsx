@@ -32,7 +32,7 @@ export function Budget503020Card({ budget, currency }: Budget503020Props) {
           </div>
           <div>
             <h2 className="text-headline-sm font-bold text-on-surface">Regla 50 / 30 / 20</h2>
-            <p className="text-body-sm text-on-surface-variant">Distribución óptima de tus ingresos</p>
+            <p className="text-body-sm text-on-surface-variant">Referencia orientativa según categorías</p>
           </div>
         </div>
 
@@ -76,7 +76,7 @@ export function Budget503020Card({ budget, currency }: Budget503020Props) {
           </div>
           <div className="flex justify-between text-[11px] text-on-surface-variant">
             <span>Alimentación, vivienda, servicios, salud y deudas.</span>
-            <span>Límite seguro: 50%</span>
+            <span>Referencia: 50%</span>
           </div>
         </div>
 

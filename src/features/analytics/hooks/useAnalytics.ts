@@ -4,7 +4,7 @@ import { useCurrencyStore, usePrivacyStore } from '@/store'
 import { getAnalyticsFinancials, getCategoryBreakdown, getMonthlyFinancials, getOtherMoneyMovements } from '@/lib/calculations'
 import { calculateAccountPositions } from '@/lib/accounts'
 import { convertMinor } from '@/lib/fx'
-import { toMinor } from '@/lib/money'
+import { financialProfileAmounts } from '@/lib/financialProfile'
 import { addMonths, format, startOfMonth } from 'date-fns'
 import { es } from 'date-fns/locale'
 
@@ -18,6 +18,7 @@ export function useAnalytics() {
   const selectedMonth = selectedDate.getMonth() + 1
   const moveMonth = (offset: number) => setSelectedDate((date) => addMonths(date, offset))
   const fx = useMemo(() => ({ usd: exchangeRate, usdt: usdtRate, eur: eurRate }), [exchangeRate, usdtRate, eurRate])
+  const planned = useMemo(() => financialProfileAmounts(profile, activeCurrency, fx), [profile, activeCurrency, fx])
   const periodKey = format(selectedDate, 'yyyy-MM')
   const filteredTransactions = useMemo(() => timeframe === 'all' ? transactions :
     transactions.filter((t) => t.date.startsWith(periodKey)), [transactions, timeframe, periodKey])
@@ -68,7 +69,7 @@ export function useAnalytics() {
     const income =
       financials.total_income > 0
         ? financials.total_income
-        : toMinor(profile.monthly_estimated_income || 0) || needs + wants
+        : profile.is_financial_profile_calibrated ? planned.income : 0
     const savings = Math.max(0, income - (needs + wants))
 
     const needsPct = income > 0 ? Math.round((needs / income) * 100) : 0
@@ -84,7 +85,7 @@ export function useAnalytics() {
       wantsPct,
       savingsPct,
     }
-  }, [breakdown, financials])
+  }, [breakdown, financials, profile.is_financial_profile_calibrated, planned])
 
   // Emergency Fund Health
   const emergencyFund = useMemo(() => {
@@ -95,11 +96,11 @@ export function useAnalytics() {
 
     // Use calibrated fixed expenses if set by user, otherwise calculate from history
     const avgExpense =
-      profile.monthly_fixed_expenses && profile.monthly_fixed_expenses > 0
-        ? toMinor(profile.monthly_fixed_expenses)
+      profile.is_financial_profile_calibrated && planned.expenses > 0
+        ? planned.expenses
         : nonZeroExpenses.length > 0
         ? nonZeroExpenses.reduce((a, b) => a + b, 0) / nonZeroExpenses.length
-        : financials.total_expenses || 1
+        : 0
 
     const monthsCovered = avgExpense > 0 ? currentBalance / avgExpense : 0
     const targetFund3Months = avgExpense * 3
@@ -118,7 +119,7 @@ export function useAnalytics() {
       targetFund6Months,
       status,
     }
-  }, [monthlyData, financials, currentBalance])
+  }, [monthlyData, currentBalance, profile.is_financial_profile_calibrated, planned])
 
   // Gastos hormiga (Micro-expenses: Cafeterías, Delivery, etc.)
   const microExpenses = useMemo(() => {

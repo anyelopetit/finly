@@ -184,7 +184,7 @@ export default function DashboardPage() {
       description: 'Ingreso estimado y gastos fijos para darte un diagnóstico real.',
       done: Boolean(profile?.is_financial_profile_calibrated),
       actionLabel: 'Completar',
-      onAction: () => navigate('/analisis'),
+      onAction: () => navigate('/analisis?plan=1'),
     },
   ]
 
