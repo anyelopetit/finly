@@ -12,10 +12,16 @@ const scenes = getScenes(speaker)
 
 document.title = `Finly — ${speakerMeta.label} Investor Pitch`
 
+const guidesMarkup = guides => `
+  <ul class="slide-guides" aria-label="Key points" role="list">
+    ${guides.map(label => `<li class="slide-guides__badge">${label}</li>`).join('')}
+  </ul>`
+
 const sectionMarkup = scene => `
   <section data-scene="${scene.id}">
     <div class="slide-content">
       ${scene.markup()}
+      ${guidesMarkup(scene.guides)}
     </div>
   </section>`
 

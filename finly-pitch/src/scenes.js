@@ -260,6 +260,13 @@ export function getScenes(speaker = getSpeaker()) {
   return [
     {
       id: 'problem',
+      guides: [
+        'Different currencies',
+        'Many accounts',
+        'Variable exchange rates',
+        'Financial decisions',
+        'Complicated spreadsheets',
+      ],
       rail: '01 Problem',
       phone: { hidden: true },
       loop: problemLoop,
@@ -292,6 +299,12 @@ export function getScenes(speaker = getSpeaker()) {
     },
     {
       id: 'transactions',
+      guides: [
+        'Simple, fast and accessible',
+        'Track your money',
+        'Financial activity',
+        'No manual calculations',
+      ],
       rail: '02 Transactions',
       side: 'right',
       phone: { x: -410, rotationY: 10, scale: 1 },
@@ -308,6 +321,12 @@ export function getScenes(speaker = getSpeaker()) {
     },
     {
       id: 'growth',
+      guides: [
+        'Decisions',
+        'Financial Health',
+        'Spending habits',
+        'Savings goals',
+      ],
       rail: '03 Growth',
       side: 'left',
       phone: { x: 410, rotationY: -10, scale: 1 },
@@ -325,6 +344,12 @@ export function getScenes(speaker = getSpeaker()) {
     },
     {
       id: 'promo',
+      guides: [
+        'Venezuela',
+        'Understand your finances',
+        'Your financial companion',
+        'Control your money. Understand your future',
+      ],
       rail: '04 Finly',
       phone: { hidden: true },
       loop: promoLoop,
