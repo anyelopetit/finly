@@ -3,9 +3,10 @@ import { formatCurrency, todayISO } from '@/lib/calculations'
 import type { ObligationPosition } from '@/lib/obligations'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { Button } from '@/components/ui/Button'
-import { useCurrencyStore, usePrivacyStore } from '@/store'
+import { useCurrencyStore, usePrivacyStore, useUIStore } from '@/store'
 import { useDataStore } from '@/store/dataStore'
 import { formatObligationDate } from './obligationDates'
+import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
 
 interface Props {
   obligation: ObligationPosition
@@ -21,7 +22,10 @@ export function DebtCard({ obligation: o, onPay, onEdit }: Props) {
   const rates = useCurrencyStore()
   const reverse = useDataStore((s) => s.reverseObligationPayment)
   const writeOff = useDataStore((s) => s.writeOffObligation)
-  const [error, setError] = useState('')
+  const transactions = useDataStore((s) => s.transactions)
+  const accounts = useDataStore((s) => s.accounts)
+  const showNotice = useUIStore((s) => s.showNotice)
+  const [confirmation, setConfirmation] = useState<{ kind: 'reverse'; id: string } | { kind: 'writeoff' } | null>(null)
   const [expanded, setExpanded] = useState(false)
   const [options, setOptions] = useState(false)
   const [page, setPage] = useState(0)
@@ -30,19 +34,13 @@ export function DebtCard({ obligation: o, onPay, onEdit }: Props) {
   const nextIndex = o.installments.findIndex((i) => i.remainingMinor > 0)
   const next = o.installments[nextIndex]
   const operations = [...new Set(o.events.map((e) => e.operationId))].reverse()
-  const run = async (action: () => Promise<void>) => {
-    setError('')
-    setOptions(false)
-    try { await action() } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo completar la operación') }
-  }
   const money = (value: number) => formatCurrency(value, o.currency, isHidden)
-  const reverseOperation = (id: string) => {
-    const group = o.events.filter((e) => e.operationId === id)
-    const message = group[0]?.legacy
-      ? 'Este abono anterior no tiene movimiento de cuenta. Solo se ajustará la deuda. ¿Revertirlo?'
-      : '¿Revertir este abono? Se recalcularán los abonos posteriores.'
-    if (window.confirm(message)) void run(() => reverse(id))
-  }
+  const reverseImpact = confirmation?.kind === 'reverse' ? o.events
+    .filter((e) => e.operationId === confirmation.id && e.transactionId)
+    .map((e) => transactions.find((t) => t.id === e.transactionId))
+    .filter((t) => t !== undefined)
+    .map((t) => `${formatCurrency(t.amount, t.currency, isHidden)} en ${accounts.find((a) => a.id === t.account_id)?.name ?? 'la cuenta'}`)
+    .join(' y ') : ''
   return <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-sm space-y-3">
     <div className="flex justify-between gap-2 items-start">
       <div><h3 className="text-label-lg font-bold text-on-surface">{o.counterparty}</h3>
@@ -58,20 +56,17 @@ export function DebtCard({ obligation: o, onPay, onEdit }: Props) {
       {next && <Button size="sm" className="!text-white" onClick={onPay}>
         {o.kind === 'receivable' ? 'Registrar cobro' : `Abonar cuota ${nextIndex + 1}`}
       </Button>}
-      <button className="text-primary text-label-md font-bold" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
-        {expanded ? 'Ocultar cuotas' : 'Ver cuotas'} ({o.installments.length})
-      </button>
       <button className="text-primary text-label-md font-bold" onClick={() => setOptions(!options)} aria-expanded={options}>
         Opciones
       </button>
     </div>
     {options && <div className="flex flex-wrap gap-3 bg-surface-container-low rounded-xl p-3 text-label-md font-bold text-primary">
+      <button className="min-h-12" onClick={() => { setExpanded(!expanded); setOptions(false) }} aria-expanded={expanded}>
+        {expanded ? 'Ocultar cuotas' : 'Ver cuotas'} ({o.installments.length})
+      </button>
       <button onClick={() => { setOptions(false); onEdit() }}>Editar cuotas</button>
       {operations.length > 0 && <button onClick={() => { setExpanded(true); setOptions(false); setHistoryPage(0) }}>Historial de abonos</button>}
-      {o.kind === 'receivable' && o.remainingMinor > 0 && <button onClick={() => {
-        if (window.confirm('¿Declarar incobrable todo el saldo pendiente?')) void run(() => writeOff(o.id, crypto.randomUUID(), todayISO(),
-          { usd: rates.exchangeRate, usdt: rates.usdtRate, eur: rates.eurRate }))
-      }}>Declarar incobrable</button>}
+      {o.kind === 'receivable' && o.remainingMinor > 0 && <button onClick={() => setConfirmation({ kind: 'writeoff' })}>Dar por perdido (no me lo van a pagar)</button>}
     </div>}
     {expanded && <div className="space-y-2">
       {o.installments.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((i, offset) => <div key={i.id} className="bg-surface-container-low rounded-xl p-3">
@@ -89,7 +84,9 @@ export function DebtCard({ obligation: o, onPay, onEdit }: Props) {
           const group = o.events.filter((e) => e.operationId === id)
           return <div key={id} className="flex flex-wrap justify-between gap-2 text-body-sm">
             <span>{formatObligationDate(group[0].date)} · {money(group.reduce((sum, e) => sum + e.amountMinor, 0))}{group[0].legacy ? ' · Histórico' : ''}</span>
-            <button className="text-primary font-bold" onClick={() => reverseOperation(id)}>Revertir abono</button>
+            <button className="text-primary font-bold" onClick={() => setConfirmation({ kind: 'reverse', id })}>
+              {group[0].type === 'write_off' ? 'Deshacer pérdida' : 'Deshacer abono'}
+            </button>
           </div>
         })}
         {operations.length > PAGE_SIZE && <div className="flex justify-between text-label-md">
@@ -99,6 +96,18 @@ export function DebtCard({ obligation: o, onPay, onEdit }: Props) {
         </div>}
       </div>}
     </div>}
-    {error && <p role="alert" className="text-error">{error}</p>}
+    {confirmation && <ConfirmActionDialog
+      title={confirmation.kind === 'writeoff' ? 'Dar por perdido' : 'Deshacer operación'}
+      description={confirmation.kind === 'writeoff' ? `Dejarás de esperar ${money(o.remainingMinor)} de ${o.counterparty}. El saldo de tus cuentas no cambiará.` :
+        o.events.find((e) => e.operationId === confirmation.id)?.legacy
+          ? 'Este abono anterior no tiene movimiento de cuenta. Solo cambiará el monto pendiente.'
+          : `Se deshará el movimiento de ${reverseImpact || 'la cuenta'}. El monto pendiente y los abonos posteriores se volverán a calcular.`}
+      confirmLabel={confirmation.kind === 'writeoff' ? 'Dar por perdido' : 'Deshacer'}
+      onClose={() => setConfirmation(null)} onConfirm={async () => {
+        if (confirmation.kind === 'reverse') await reverse(confirmation.id)
+        else await writeOff(o.id, crypto.randomUUID(), todayISO(), { usd: rates.exchangeRate, usdt: rates.usdtRate, eur: rates.eurRate })
+        setOptions(false)
+        showNotice('Deuda actualizada')
+      }} />}
   </div>
 }

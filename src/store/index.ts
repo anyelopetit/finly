@@ -202,6 +202,9 @@ export const useCurrencyStore = create<CurrencyState>()(
 
 // ---- UI Store: global transient UI state ----
 interface UIState {
+  notice: string
+  showNotice: (message: string) => void
+  clearNotice: () => void
   dashboardAccountId: string | null
   setDashboardAccountId: (id: string | null) => void
   refundTarget: { parentId?: string; refundId?: string } | null
@@ -221,6 +224,9 @@ interface UIState {
 }
 
 export const useUIStore = create<UIState>()((set) => ({
+  notice: '',
+  showNotice: (notice) => set({ notice }),
+  clearNotice: () => set({ notice: '' }),
   dashboardAccountId: null,
   setDashboardAccountId: (dashboardAccountId) => set({ dashboardAccountId }),
   refundTarget: null,

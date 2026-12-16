@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { useLocation } from 'react-router-dom'
 import { TopBar } from './TopBar'
 import { BottomNav } from './BottomNav'
+import { StatusNotice } from '@/components/common/StatusNotice'
 
 interface AppShellProps {
   children: ReactNode
@@ -43,6 +44,7 @@ export function AppShell({ children, hideNav = false }: AppShellProps) {
       </main>
 
       {!hideNav && <BottomNav />}
+      <StatusNotice />
     </div>
   )
 }
