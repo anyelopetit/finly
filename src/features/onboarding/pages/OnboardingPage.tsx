@@ -11,6 +11,7 @@ import type { Currency } from '@/types'
 import { ArrowRight, Check, Lock, Wallet } from 'lucide-react'
 import { pilotTracker } from '@/lib/pilotMetrics'
 import { PilotConsent } from '@/features/profile/components/PilotConsent'
+import { MAX_AMOUNT } from '@/lib/money'
 
 export default function OnboardingPage() {
   const navigate = useNavigate()
@@ -24,6 +25,7 @@ export default function OnboardingPage() {
   const [selectedCurrency, setSelectedCurrency] = useState<Currency>(activeCurrency)
   const [accountName, setAccountName] = useState('')
   const [initialBalance, setInitialBalance] = useState('')
+  const [balanceError, setBalanceError] = useState('')
 
   const chooseCurrency = (currency: Currency) => {
     if (currency === 'USDT' && !isPlus) {
@@ -34,7 +36,11 @@ export default function OnboardingPage() {
   }
 
   const handleFinish = (skipAccount = false) => {
-    const balanceNum = parseFloat(initialBalance.replace(',', '.')) || 0
+    const balanceNum = Number(initialBalance.replace(',', '.') || 0)
+    if (!skipAccount && (!Number.isFinite(balanceNum) || Math.abs(balanceNum) > MAX_AMOUNT)) {
+      setBalanceError('Escribe un saldo válido dentro del límite permitido.')
+      return
+    }
     updateProfile({ primary_currency: selectedCurrency })
     if (!skipAccount && accounts.length === 0) {
       const meta = currencyMeta(selectedCurrency)
@@ -93,12 +99,12 @@ export default function OnboardingPage() {
                 <span className="text-primary">En dos minutos.</span>
               </h1>
               <p className="mx-auto max-w-xs text-body-md leading-relaxed text-on-surface-variant">
-                Registra lo que entra y sale, en dólares o bolívares, sin cuentas ni contraseñas.
-                Todo queda en tu teléfono.
+                Registra lo que entra y sale en dólares o bolívares, sin crear un usuario.
+                Tus datos financieros se guardan en este dispositivo.
               </p>
               <ul className="mx-auto max-w-xs space-y-2 text-left">
                 {[
-                  'Gratis y sin registro',
+                  'Registro de movimientos gratuito',
                   'Tasa del día guardada en cada movimiento',
                   'Tus datos se pueden exportar cuando quieras',
                 ].map((item) => (
@@ -135,6 +141,7 @@ export default function OnboardingPage() {
                     <button
                       key={currency}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => chooseCurrency(currency)}
                       className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-all ${
                         active
@@ -174,7 +181,8 @@ export default function OnboardingPage() {
               accountName={accountName}
               setAccountName={setAccountName}
               initialBalance={initialBalance}
-              setInitialBalance={setInitialBalance}
+              setInitialBalance={(value) => { setInitialBalance(value); setBalanceError('') }}
+              error={balanceError}
               isPlus={isPlus}
               onRequestPlus={() => openPlusSheet('usdt')}
             />
@@ -183,8 +191,10 @@ export default function OnboardingPage() {
       </div>
 
       <div className="z-10 space-y-4 pb-4">
-        {step === 1 && <PilotConsent compact />}
-        <div className="flex justify-center gap-2">
+        {step === 3 && <PilotConsent compact />}
+        <div className="space-y-2 text-center" aria-label={`Paso ${step} de 3`}>
+          <p className="text-body-sm font-semibold text-on-surface-variant" aria-live="polite">Paso {step} de 3</p>
+          <div className="flex justify-center gap-2" aria-hidden="true">
           {[1, 2, 3].map((s) => (
             <div
               key={s}
@@ -193,6 +203,7 @@ export default function OnboardingPage() {
               }`}
             />
           ))}
+          </div>
         </div>
 
         {step < 3 ? (

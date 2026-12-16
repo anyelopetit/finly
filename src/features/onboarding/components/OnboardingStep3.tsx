@@ -12,6 +12,7 @@ interface OnboardingStep3Props {
   setInitialBalance: (value: string) => void
   onRequestPlus: () => void
   isPlus: boolean
+  error?: string
 }
 
 export function OnboardingStep3({
@@ -22,6 +23,7 @@ export function OnboardingStep3({
   setInitialBalance,
   onRequestPlus,
   isPlus,
+  error,
 }: OnboardingStep3Props) {
   const meta = currencyMeta(selectedCurrency)
 
@@ -58,6 +60,7 @@ export function OnboardingStep3({
         value={initialBalance}
         onChange={(event) => setInitialBalance(event.target.value)}
         hint="No es un gasto: es el dinero que ya tienes hoy."
+        error={error}
       />
 
       {selectedCurrency === 'USDT' && !isPlus && (

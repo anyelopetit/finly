@@ -95,13 +95,14 @@ export function TopBar({ showLogo = true }: TopBarProps) {
             */}
 
             {/* Avatar / Profile */}
-            <Link to="/perfil">
+            <Link to="/perfil" aria-label="Perfil y ajustes" title="Perfil y ajustes" className="flex min-h-11 items-center gap-1.5 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
               <motion.div
                 whileTap={{ scale: 0.9 }}
                 className="w-9 h-9 rounded-full bg-primary flex items-center justify-center cursor-pointer"
               >
                 <User className="w-4.5 h-4.5 text-on-primary" />
               </motion.div>
+              <span className="hidden text-body-sm font-semibold text-primary min-[380px]:inline">Perfil</span>
             </Link>
           </div>
         </div>

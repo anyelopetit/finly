@@ -83,6 +83,7 @@ export function BottomNav() {
               >
                 <Plus className="w-7 h-7 stroke-[2.7]" />
               </motion.button>
+              <span aria-hidden="true" className="mt-1 text-label-sm font-bold text-primary">Registrar</span>
             </div>
 
             {/* Right 2 items */}
