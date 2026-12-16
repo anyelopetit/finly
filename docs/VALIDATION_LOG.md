@@ -9,3 +9,17 @@ Estado inicial del 3 de diciembre de 2026. Los hitos siguen pendientes de eviden
 |---|---:|---|---|---|---|
 
 En cada revisión decidir si se repite, corrige o amplía el piloto. Anotar el motivo, la muestra y la próxima comprobación. Contrastar con Sheets forma parte de la conciliación.
+
+## Evidencia técnica del candidato al piloto · 16 dic 2026
+
+- La suite local aprobó 147 pruebas, lint y build. La auditoría de npm informó cero vulnerabilidades en la versión revisada.
+- Chrome en 390×844 y 1280×900 verificó registro, navegación, respaldo y restauración en un perfil limpio, recarga offline, cuentas EUR y USDT, y foco del diálogo de tasas. Se usaron datos sintéticos.
+- La prueba de estrés repitió 60 transferencias con solicitudes duplicadas, editó 30 y comprobó saldos, comisiones y reversión tras rehidratar. Se reproduce con `npm test -- src/lib/__tests__/transferPersistence.test.ts`.
+- Los PR #31 a #48 mantienen sus checks en verde al cierre de esta revisión. La cadena está pendiente de revisión y merge.
+
+## Evidencia pendiente del piloto
+
+- #13 del plan de validación requiere 14 días de conciliación del fundador por cuenta y moneda.
+- #14 del plan requiere diez participantes externos y medir éxito sin ayuda, tiempo, errores y abandono.
+- La beta Android requiere instalación y pruebas en teléfono físico. El OCR requiere al menos 100 comprobantes autorizados y variados, con tiempos de corrección y comparación manual.
+- La retención de segunda semana y los pagos reales se validan después de medir valor. La compilación y las pruebas sintéticas no acreditan esos resultados.
