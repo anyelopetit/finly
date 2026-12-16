@@ -113,8 +113,16 @@ export default function TransactionsPage() {
         </Button>
       </div>
 
-      <button type="button" className="self-start rounded-xl border border-hairline bg-surface-container-lowest px-4 py-2 text-label-md font-bold text-primary"
-        onClick={() => setLinkOpen(true)}>Conciliar transferencia</button>
+      <details className="self-start text-body-sm text-on-surface">
+        <summary className="flex min-h-12 cursor-pointer items-center rounded-xl px-2 font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+          Más acciones
+        </summary>
+        <div className="rounded-2xl border border-hairline bg-surface-container-lowest p-3">
+          <p className="mb-2 text-body-sm text-on-surface-variant">Une una salida y una entrada que ya registraste.</p>
+          <button type="button" className="min-h-12 rounded-xl bg-surface-container-low px-4 font-bold text-primary"
+            onClick={() => setLinkOpen(true)}>Conciliar transferencia</button>
+        </div>
+      </details>
       {linkOpen && <LinkTransferModal onClose={() => setLinkOpen(false)} />}
 
       {/* Search + filters */}

@@ -10,6 +10,7 @@ import { format, parseISO, isToday, isYesterday } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { ArrowLeftRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { movementLabel } from '@/lib/movementPresentation'
 
 interface TransactionItemProps {
   transaction: Transaction
@@ -49,12 +50,14 @@ export function TransactionItem({ transaction, index = 0, accountId }: Transacti
 
   const isIncome = transaction.type === 'income'
   const isTransfer = Boolean(transaction.transfer_id)
-  const colorClass = isTransfer
+  const specialLabel = movementLabel(transaction)
+  const isNeutral = isTransfer || Boolean(specialLabel)
+  const colorClass = isNeutral
     ? 'bg-surface-container-high text-on-surface-variant'
     : isIncome
       ? categoryColors.income
       : categoryColors.expense
-  const amountColor = isTransfer
+  const amountColor = isNeutral
     ? 'text-on-surface font-bold'
     : isIncome
       ? 'text-secondary font-bold'
@@ -64,12 +67,12 @@ export function TransactionItem({ transaction, index = 0, accountId }: Transacti
     ? `${accounts.find((a) => a.id === transfer.from_account_id)?.name ?? 'Origen'} → ${accounts.find((a) => a.id === transfer.to_account_id)?.name ?? 'Destino'}`
     : isTransfer ? transaction.description || 'Transferencia'
     : transaction.description ?? transaction.category?.name ?? 'Movimiento'
-  const meta = isTransfer
-    ? `Transferencia · ${formatRelativeDate(transaction.date)}`
-    : `${transaction.category?.name ?? ''} · ${formatRelativeDate(transaction.date)}`
+  const meta = [specialLabel ?? transaction.category?.name, formatRelativeDate(transaction.date)]
+    .filter(Boolean).join(' · ')
 
   return (
-    <motion.div
+    <motion.button
+      type="button"
       layout="position"
       initial={{ opacity: 0, y: isNewlyCreated ? -12 : 8 }}
       animate={{ opacity: 1, y: 0 }}
@@ -84,15 +87,15 @@ export function TransactionItem({ transaction, index = 0, accountId }: Transacti
       }}
       onClick={() => navigate(`/movimientos/${transaction.id}`)}
       className={cn(
-        'relative flex items-center justify-between p-2.5 rounded-2xl transition-all cursor-pointer group',
+        'relative flex w-full items-center justify-between p-2.5 text-left rounded-2xl transition-all cursor-pointer group focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
         isNewlyCreated
           ? 'ring-2 ring-secondary-fixed bg-secondary-fixed/10 shadow-[0_4px_16px_rgba(190,245,50,0.25)]'
           : 'hover:bg-surface-container-low active:bg-surface-container'
       )}
     >
       {/* Category icon */}
-      <div className="flex items-center gap-3">
-        <motion.div
+      <span className="flex min-w-0 items-center gap-3">
+        <motion.span
           whileHover={{ scale: 1.08 }}
           transition={{ type: 'spring', stiffness: 400, damping: 25 }}
           className={cn(
@@ -108,14 +111,14 @@ export function TransactionItem({ transaction, index = 0, accountId }: Transacti
               className="w-5 h-5"
             />
           )}
-        </motion.div>
+        </motion.span>
 
         {/* Description + meta */}
-        <div>
-          <div className="flex items-center gap-1.5">
-            <p className="text-label-lg font-semibold text-on-surface leading-snug">
+        <span className="min-w-0">
+          <span className="flex items-center gap-1.5">
+            <span className="text-label-lg font-semibold text-on-surface leading-snug break-words">
               {title}
-            </p>
+            </span>
             <AnimatePresence>
               {isNewlyCreated && (
                 <motion.span
@@ -129,20 +132,20 @@ export function TransactionItem({ transaction, index = 0, accountId }: Transacti
                 </motion.span>
               )}
             </AnimatePresence>
-          </div>
-          <p className="text-body-sm text-on-surface-variant">
+          </span>
+          <span className="block text-body-sm text-on-surface-variant">
             {meta}
-          </p>
-        </div>
-      </div>
+          </span>
+        </span>
+      </span>
 
       {/* Amount & Equivalent */}
-      <div className="text-right shrink-0 ml-2">
-        <p className={cn('text-label-lg leading-tight', amountColor)}>
+      <span className="text-right shrink-0 ml-2">
+        <span className={cn('block text-label-lg leading-tight', amountColor)}>
           {isHidden
             ? '••••••'
             : `${amountPrefix}${formatCurrency(transaction.amount, transaction.currency)}`}
-        </p>
+        </span>
         {!isHidden && transaction.equivalent_amount && (
           <p className="text-[11px] text-on-surface-variant font-medium leading-tight mt-0.5">
             ≈ {formatCurrency(transaction.equivalent_amount, transaction.currency === 'VES' ? 'USD' : 'VES')}
@@ -151,7 +154,7 @@ export function TransactionItem({ transaction, index = 0, accountId }: Transacti
         <span className="text-[10px] uppercase font-semibold text-on-surface-variant/70">
           {transaction.currency}
         </span>
-      </div>
-    </motion.div>
+      </span>
+    </motion.button>
   )
 }

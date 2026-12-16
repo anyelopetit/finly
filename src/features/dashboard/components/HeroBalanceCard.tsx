@@ -18,7 +18,6 @@ interface DistributionSegment {
 interface HeroBalanceCardProps {
   title: string
   balance: number
-  changePercent: number
   currency: Currency
   fx: FxSnapshot
   accounts: Account[]
@@ -41,7 +40,6 @@ const DISTRIBUTION_COLORS: Record<Currency, string> = {
 export function HeroBalanceCard({
   title,
   balance,
-  changePercent,
   currency,
   fx,
   accounts,
@@ -57,7 +55,6 @@ export function HeroBalanceCard({
   const [detailsExpanded, setDetailsExpanded] = useState(false)
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false)
 
-  const isPositive = changePercent >= 0
   const secondaryCurrency: Currency = currency === 'VES' ? 'USD' : 'VES'
   const secondaryBalance = convertMinor(balance, currency, secondaryCurrency, fx)
 
@@ -109,7 +106,7 @@ export function HeroBalanceCard({
       <div className="relative z-10 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2.5 h-2.5 rounded-full bg-secondary-fixed shrink-0" />
-          <span className="text-label-md text-surface-container-high tracking-wide truncate">
+          <span className="text-label-md text-surface-container-high tracking-wide break-words">
             {title}
           </span>
         </div>
@@ -122,23 +119,13 @@ export function HeroBalanceCard({
             <span className="text-label-sm bg-surface-container-highest/20 font-bold px-2.5 py-1 rounded-full text-surface-container-high">
               Sin movimientos aún
             </span>
-          ) : (
-            <span
-              className={cn(
-                'text-label-sm bg-surface-container-highest/20 font-bold px-2.5 py-1 rounded-full tabular-nums',
-                isPositive ? 'text-secondary-fixed' : 'text-error-container'
-              )}
-            >
-              {isPositive ? '+' : ''}
-              {changePercent.toFixed(1)}% este mes
-            </span>
-          )}
+          ) : null}
           <motion.button
             type="button"
             whileTap={{ scale: 0.9 }}
             onClick={toggle}
             aria-label={isHidden ? 'Mostrar montos' : 'Ocultar montos'}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
           >
             {isHidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </motion.button>

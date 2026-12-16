@@ -15,12 +15,12 @@ import { InsightCard, InsightPlaceholder } from '@/components/common/InsightCard
 import { Button } from '@/components/ui/Button'
 import { formatPercent } from '@/lib/calculations'
 import { convertMinor } from '@/lib/fx'
-import { getAccountIconComponent } from '@/lib/accounts'
+import { matchesMovementFilter } from '@/lib/movementPresentation'
 import type { Currency } from '@/types'
 import { cn } from '@/lib/utils'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { PiggyBank, PlusCircle, Receipt, Layers, ChevronRight } from 'lucide-react'
+import { PiggyBank, PlusCircle, Receipt } from 'lucide-react'
 
 type AccountContext = 'overview' | string
 
@@ -48,7 +48,6 @@ export default function DashboardPage() {
     prevFinancials,
     accountBalances,
     accountPositions,
-    changePercent,
     insights,
     topGoals,
     hasTransactions,
@@ -134,12 +133,11 @@ export default function DashboardPage() {
 
       // Type filter
       const isTransfer = Boolean(t.transfer_id)
-      if (typeFilter === 'transfer' && !isTransfer) return false
-      if (typeFilter === 'expense' && (isTransfer || t.type !== 'expense')) return false
-      if (typeFilter === 'income' && (isTransfer || t.type !== 'income')) return false
+      if (!matchesMovementFilter(t, typeFilter)) return false
 
       // In Resumen, show each internal transfer only once
       if (!activeAccount && isTransfer && t.transfer_id) {
+        if (t.transfer_direction === 'in') return false
         if (seenTransfers.has(t.transfer_id)) return false
         seenTransfers.add(t.transfer_id)
       }
@@ -173,20 +171,20 @@ export default function DashboardPage() {
       onAction: () => setIsAccountsOpen(true),
     },
     {
-      id: 'calibration',
-      title: 'Tu contexto mensual',
-      description: 'Ingreso estimado y gastos fijos para darte un diagnóstico real.',
-      done: Boolean(profile?.is_financial_profile_calibrated),
-      actionLabel: 'Completar',
-      onAction: () => navigate('/analisis'),
-    },
-    {
       id: 'movement',
       title: 'Tu primer movimiento',
       description: 'Registra un gasto o ingreso y mira cómo se actualiza todo automáticamente.',
       done: transactions.length > 0,
       actionLabel: 'Registrar',
       onAction: openAddTransaction,
+    },
+    {
+      id: 'calibration',
+      title: 'Tu contexto mensual',
+      description: 'Ingreso estimado y gastos fijos para darte un diagnóstico real.',
+      done: Boolean(profile?.is_financial_profile_calibrated),
+      actionLabel: 'Completar',
+      onAction: () => navigate('/analisis'),
     },
   ]
 
@@ -220,53 +218,22 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* 3. Contextual Account Tabs + "Mis cuentas" link */}
       {accounts.length > 0 && (
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1 min-w-0">
-            <button
-              type="button"
-              onClick={() => setAccountContext('overview')}
-              className={cn(
-                'inline-flex items-center gap-1 rounded-full px-2.5 py-[5px] text-[11.5px] leading-4 font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer',
-                accountContext === 'overview'
-                  ? 'bg-secondary-fixed text-on-secondary-fixed shadow-xs'
-                  : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
-              )}
+        <div className="flex items-end gap-3">
+          <label className="min-w-0 flex-1 space-y-1">
+            <span className="block text-body-sm font-semibold text-on-surface">Ver saldo de</span>
+            <select
+              value={accountContext}
+              onChange={(event) => setAccountContext(event.target.value)}
+              className="min-h-12 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-lg font-semibold text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             >
-              <Layers className="w-3 h-3" />
-              <span>Resumen</span>
-            </button>
-
-            {accounts.map((acc) => {
-              const IconComp = getAccountIconComponent(acc.icon)
-              const active = accountContext === acc.id
-              return (
-                <button
-                  key={acc.id}
-                  type="button"
-                  onClick={() => setAccountContext(acc.id)}
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-full px-2.5 py-[5px] text-[11.5px] leading-4 font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer',
-                    active
-                      ? 'bg-secondary-fixed text-on-secondary-fixed shadow-xs'
-                      : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
-                  )}
-                >
-                  <IconComp className="w-3 h-3" />
-                  <span>{acc.name}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsAccountsOpen(true)}
-            className="shrink-0 inline-flex items-center gap-0.5 text-label-sm font-bold text-primary hover:underline cursor-pointer pl-1"
-          >
-            <span>Mis cuentas</span>
-            <ChevronRight className="w-3.5 h-3.5" />
+              <option value="overview">Todas las cuentas</option>
+              {accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+            </select>
+          </label>
+          <button type="button" onClick={() => setIsAccountsOpen(true)}
+            className="min-h-12 shrink-0 rounded-xl px-2 text-body-sm font-bold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            Mis cuentas
           </button>
         </div>
       )}
@@ -275,7 +242,6 @@ export default function DashboardPage() {
       <HeroBalanceCard
         title={activeAccount ? activeAccount.name : 'Balance general'}
         balance={heroBalance}
-        changePercent={changePercent}
         currency={displayCurrency}
         fx={fx}
         accounts={accounts}
