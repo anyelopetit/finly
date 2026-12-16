@@ -15,7 +15,7 @@ import { Plus, PiggyBank, CreditCard } from 'lucide-react'
 export default function SavingsPage() {
   const {
     goals,
-    debts,
+    positions,
     activeTab,
     setActiveTab,
     activeCurrency,
@@ -24,17 +24,18 @@ export default function SavingsPage() {
     totalGoalSaved,
     totalDebtRemaining,
     addGoal,
-    addDebt,
     addGoalContribution,
-    addDebtPayment,
   } = useSavings()
 
   const [isNewGoalOpen, setIsNewGoalOpen] = useState(false)
   const [isNewDebtOpen, setIsNewDebtOpen] = useState(false)
   const [contributeGoalId, setContributeGoalId] = useState<string | null>(null)
   const [payDebtId, setPayDebtId] = useState<string | null>(null)
+  const [editDebtId, setEditDebtId] = useState<string | null>(null)
+  const paying = positions.find((o) => o.id === payDebtId)
+  const editing = positions.find((o) => o.id === editDebtId)
 
-  const hasSavingsData = goals.length > 0 || debts.length > 0
+  const hasSavingsData = goals.length > 0 || positions.length > 0
 
   return (
     <div className="flex flex-col w-full pb-8 space-y-4 pt-1">
@@ -121,7 +122,7 @@ export default function SavingsPage() {
               : 'text-on-surface-variant'
           }`}
         >
-          Deudas ({debts.length})
+          Deudas ({positions.length})
         </button>
       </div>
 
@@ -165,7 +166,7 @@ export default function SavingsPage() {
             ))}
           </div>
         )
-      ) : debts.length === 0 ? (
+      ) : positions.length === 0 ? (
         <EmptyState
           icon="credit_card"
           title="Sin deudas registradas"
@@ -175,10 +176,11 @@ export default function SavingsPage() {
         />
       ) : (
         <div className="space-y-3">
-          {debts.map((debt) => (
+          {positions.map((debt) => (
             <DebtCard
               key={debt.id}
-              debt={debt}
+              obligation={debt}
+              onEdit={() => setEditDebtId(debt.id)}
               onPay={() => setPayDebtId(debt.id)}
             />
           ))}
@@ -193,12 +195,8 @@ export default function SavingsPage() {
         activeCurrency={activeCurrency}
       />
 
-      <NewDebtModal
-        isOpen={isNewDebtOpen}
-        onClose={() => setIsNewDebtOpen(false)}
-        onSave={addDebt}
-        activeCurrency={activeCurrency}
-      />
+      {isNewDebtOpen && <NewDebtModal onClose={() => setIsNewDebtOpen(false)} activeCurrency={activeCurrency} />}
+      {editing && <NewDebtModal key={editing.id} obligation={editing} onClose={() => setEditDebtId(null)} activeCurrency={activeCurrency} />}
 
       <ContributeModal
         goalId={contributeGoalId}
@@ -206,11 +204,7 @@ export default function SavingsPage() {
         onContribute={addGoalContribution}
       />
 
-      <PayDebtModal
-        debtId={payDebtId}
-        onClose={() => setPayDebtId(null)}
-        onPay={addDebtPayment}
-      />
+      {paying && <PayDebtModal key={paying.id} obligation={paying} onClose={() => setPayDebtId(null)} />}
     </div>
   )
 }

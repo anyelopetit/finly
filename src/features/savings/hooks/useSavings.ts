@@ -1,18 +1,18 @@
 import { useMemo, useState } from 'react'
 import { useDataStore } from '@/store/dataStore'
 import { useCurrencyStore, usePrivacyStore } from '@/store'
-import { getGoalAccumulated, getDebtRemaining } from '@/lib/calculations'
+import { getGoalAccumulated } from '@/lib/calculations'
+import { obligationPosition, projectObligationBook } from '@/lib/obligations'
 
 export function useSavings() {
   const {
     goals,
     debts,
+    obligations,
+    obligationEvents,
     addGoal,
-    addDebt,
     addGoalContribution,
-    addDebtPayment,
     deleteGoal,
-    deleteDebt,
   } = useDataStore()
 
   const { activeCurrency } = useCurrencyStore()
@@ -36,17 +36,18 @@ export function useSavings() {
     [goals, activeCurrency]
   )
 
-  const totalDebtRemaining = useMemo(
-    () =>
-      debts
-        .filter((debt) => debt.currency === activeCurrency)
-        .reduce((acc, d) => acc + getDebtRemaining(d), 0),
-    [debts, activeCurrency]
-  )
+  const positions = useMemo(() => {
+    const book = projectObligationBook(obligations, obligationEvents, debts)
+    return book.obligations.map((o) => obligationPosition(o, book.events))
+  }, [obligations, obligationEvents, debts])
+
+  const totalDebtRemaining = useMemo(() => positions
+    .filter((o) => o.currency === activeCurrency && o.kind !== 'receivable')
+    .reduce((sum, o) => sum + o.remainingMinor, 0), [positions, activeCurrency])
 
   return {
     goals,
-    debts,
+    positions,
     activeTab,
     setActiveTab,
     activeCurrency,
@@ -55,10 +56,7 @@ export function useSavings() {
     totalGoalSaved,
     totalDebtRemaining,
     addGoal,
-    addDebt,
     addGoalContribution,
-    addDebtPayment,
     deleteGoal,
-    deleteDebt,
   }
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { WorkspaceData } from '@/lib/emptyData'
 import { normalizeTransaction } from '@/lib/transactionNature'
+import { validateObligationBook } from '@/lib/obligations'
 import { transferSettlementStatuses } from '@/lib/transfers'
 
 const id = z.string().min(1)
@@ -40,6 +41,20 @@ const backupSchema = z.object({
   debts: z.array(entry.extend({ ...named, ...timestamps, initial_amount: minor.nonnegative(), currency, creditor: z.string().nullable(), due_date: z.string().nullable(),
     payments: z.array(entry.extend({ debt_id: id, user_id: id, amount: minor.nonnegative(), currency, date: z.string(), created_at: z.string(), note: z.string().nullable() })).optional(),
   })),
+  obligations: z.array(z.object({
+    id, userId: id, kind: z.enum(['payable', 'receivable', 'bnpl']), counterparty: z.string().min(1), currency,
+    principalMinor: minor.positive(), expectedTotalMinor: minor.positive(),
+    installments: z.array(z.object({ id, amountMinor: minor.positive(), dueDate: z.string().nullable() }).strict()),
+    createdAt: z.string().min(1), updatedAt: z.string().min(1), legacyDebtId: id.optional(),
+    scheduleRequestIds: z.array(id).optional(), reversedOperationIds: z.array(id).optional(),
+  }).strict()).optional(),
+  obligationEvents: z.array(z.object({
+    id, obligationId: id, installmentId: id, operationId: id,
+    type: z.enum(['disbursement', 'collection', 'payment', 'interest', 'write_off', 'adjustment']),
+    amountMinor: minor.positive(), currency, transactionId: id.nullable(), date: z.string(),
+    fx: z.object({ usd: z.number().finite().positive(), usdt: z.number().finite().positive(), eur: z.number().finite().positive() }).strict(),
+    legacy: z.boolean().optional(),
+  }).strict()).optional(),
   rateHistory: z.array(entry.extend({
     source: z.enum(['BCV', 'BINANCE_P2P', 'BANCO', 'MANUAL']),
     currency: z.enum(['USD', 'EUR', 'USDT', 'CNY']),
@@ -82,6 +97,7 @@ export function parseWorkspaceBackup(raw: string): WorkspaceData {
     }
   }
   const workspace = parsed as unknown as WorkspaceData
+  validateObligationBook(workspace.obligations ?? [], workspace.obligationEvents ?? [], workspace.transactions.map(normalizeTransaction))
   workspace.transactions = workspace.transactions.map(normalizeTransaction)
   return workspace
 }

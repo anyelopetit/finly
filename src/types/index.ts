@@ -364,6 +364,62 @@ export interface CreateGoalInput {
   deadline?: string
 }
 
+// ----- Financial obligations -----
+
+export type ObligationKind = 'receivable' | 'payable' | 'bnpl'
+export type ObligationEventType = 'disbursement' | 'collection' | 'payment' | 'interest' | 'write_off' | 'adjustment'
+export interface ObligationInstallment {
+  id: string
+  amountMinor: number
+  dueDate: string | null
+}
+export interface FinancialObligation {
+  id: string
+  userId: string
+  kind: ObligationKind
+  counterparty: string
+  currency: Currency
+  principalMinor: number
+  expectedTotalMinor: number
+  installments: ObligationInstallment[]
+  createdAt: string
+  updatedAt: string
+  legacyDebtId?: string
+  scheduleRequestIds?: string[]
+  reversedOperationIds?: string[]
+}
+export interface ObligationEvent {
+  id: string
+  obligationId: string
+  installmentId: string
+  operationId: string
+  type: ObligationEventType
+  amountMinor: number // In obligation currency.
+  currency: Currency
+  transactionId: string | null
+  date: string
+  fx: { usd: number; usdt: number; eur: number }
+  legacy?: boolean
+}
+export interface CreateObligationInput {
+  requestId: string
+  kind: ObligationKind
+  counterparty: string
+  currency: Currency
+  principalMinor: number
+  expectedTotalMinor: number
+  installments: Array<{ amountMinor: number; dueDate: string | null }>
+}
+export interface ObligationPaymentInput {
+  requestId: string
+  obligationId: string
+  installmentId: string
+  amountMinor: number // In the account currency.
+  accountId: string
+  date: string
+  fx: { usd: number; usdt: number; eur: number }
+}
+
 // ----- Debts -----
 
 export interface Debt {

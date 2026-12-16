@@ -5,7 +5,6 @@ import type {
   Category,
   CreateAccountInput,
   CreateCategoryInput,
-  CreateDebtInput,
   CreateGoalInput,
   CreateTransactionInput,
   CreateTransferInput,
@@ -17,9 +16,11 @@ import type {
   TransferTransitState,
   ExchangeRateRecord,
   LinkTransferOptions,
+  FinancialObligation, ObligationEvent, ObligationInstallment, CreateObligationInput, ObligationPaymentInput,
 } from '@/types'
 import { useCurrencyStore } from '@/store'
 import { toMinor } from '@/lib/money'
+import { applyObligationPayment, createObligationRecord, obligationPosition, projectObligationBook, validateSchedule, writeOffEvents } from '@/lib/obligations'
 import { convertMinor, fxForTransaction, normalizeRate } from '@/lib/fx'
 import { defaultNature, normalizeTransaction, validateTransactionChange } from '@/lib/transactionNature'
 import { commitStoredWorkspace, replaceStoredWorkspace, setWorkspaceSnapshotReader, skipNextWorkspaceWrite, workspaceStorage } from '@/store/workspaceStorage'
@@ -70,6 +71,8 @@ interface DataState {
   transfers: Transfer[]
   goals: Goal[]
   debts: Debt[]
+  obligations: FinancialObligation[]
+  obligationEvents: ObligationEvent[]
   rateHistory?: ExchangeRateRecord[]
   isDemoMode: boolean
 
@@ -106,10 +109,11 @@ interface DataState {
   addGoalContribution: (goalId: string, amount: number, note?: string) => void
   deleteGoal: (id: string) => void
 
-  // Debt Actions
-  addDebt: (input: CreateDebtInput) => Debt
-  addDebtPayment: (debtId: string, amount: number, note?: string) => void
-  deleteDebt: (id: string) => void
+  createObligation: (input: CreateObligationInput) => Promise<FinancialObligation>
+  updateObligationSchedule: (id: string, installments: ObligationInstallment[], requestId: string) => Promise<void>
+  payObligation: (input: ObligationPaymentInput) => Promise<void>
+  reverseObligationPayment: (operationId: string) => Promise<void>
+  writeOffObligation: (id: string, requestId: string, date: string, fx: ObligationEvent['fx']) => Promise<void>
 
   // Profile & Reset Actions
   updateProfile: (updates: Partial<Profile>) => void
@@ -195,6 +199,8 @@ const snapshotWorkspace = (state: DataState): WorkspaceData => ({
   transfers: state.transfers,
   goals: state.goals,
   debts: state.debts,
+  obligations: state.obligations,
+  obligationEvents: state.obligationEvents,
   rateHistory: useCurrencyStore.getState().ratesHistory,
 })
 
@@ -216,19 +222,24 @@ function serializeCurrentWorkspace() {
   return JSON.stringify({ state: { ...workspace, moneyUnit: 'minor', isDemoMode: state.isDemoMode && !realWorkspaceInDemo }, version: 5 })
 }
 
+type FinancialPatch = Pick<DataState, 'transactions' | 'transfers'> & Partial<Pick<DataState, 'obligations' | 'obligationEvents'>>
 function changeFinancialRecords<T>(change: (state: DataState) => {
-  patch: Pick<DataState, 'transactions' | 'transfers'>; result: T
+  patch: FinancialPatch; result: T
 }): Promise<T> {
   const operation = financialChanges.then(async () => {
     const state = useDataStore.getState()
     const { patch, result } = change(state)
-    if (patch.transactions === state.transactions && patch.transfers === state.transfers) return result
+    if (patch.transactions === state.transactions && patch.transfers === state.transfers &&
+      (!patch.obligations || patch.obligations === state.obligations) &&
+      (!patch.obligationEvents || patch.obligationEvents === state.obligationEvents)) return result
     const apply = () => {
       const current = useDataStore.getState()
       skipNextWorkspaceWrite()
       useDataStore.setState({
         transfers: mergeChanges(state.transfers, patch.transfers, current.transfers),
         transactions: mergeChanges(state.transactions, patch.transactions, current.transactions),
+        ...(patch.obligations ? { obligations: mergeChanges(state.obligations, patch.obligations, current.obligations) } : {}),
+        ...(patch.obligationEvents ? { obligationEvents: mergeChanges(state.obligationEvents, patch.obligationEvents, current.obligationEvents) } : {}),
       })
     }
     if (!state.isDemoMode) {
@@ -298,6 +309,8 @@ const readWorkspaceBackup = (): WorkspaceData | null => {
       transfers: Array.isArray(parsed.transfers) ? parsed.transfers : [],
       goals: Array.isArray(parsed.goals) ? parsed.goals : [],
       debts: Array.isArray(parsed.debts) ? parsed.debts : [],
+      obligations: parsed.obligations ?? [],
+      obligationEvents: parsed.obligationEvents ?? [],
     }
     // Backups created before v4 stored major units.
     return parsed.moneyUnit === 'minor' ? workspace : migrateWorkspaceToMinor(workspace)
@@ -317,6 +330,8 @@ export const useDataStore = create<DataState>()(
       // R7: the default workspace is empty. Demo data is an explicit switch in
       // Ajustes, never a silent first-run seed.
       ...createEmptyWorkspace(),
+      obligations: [],
+      obligationEvents: [],
       isDemoMode: false,
 
       addAccount: (input) => {
@@ -444,6 +459,7 @@ export const useDataStore = create<DataState>()(
       deleteTransaction: (id) => {
         const target = get().transactions.find((t) => t.id === id)
         if (target?.transfer_id) return get().deleteTransfer(target.transfer_id)
+        if (target?.obligation_id) throw new Error('Revierte el abono desde la obligación vinculada')
         return changeFinancialRecords((state) => {
           if (state.transactions.some((t) => t.nature === 'refund' && t.linked_transaction_id === id)) {
             throw new Error('Elige qué hacer con los reembolsos antes de eliminar el gasto')
@@ -454,7 +470,7 @@ export const useDataStore = create<DataState>()(
 
       updateTransaction: (id, updates, confirmExcess = false) => changeFinancialRecords((state) => {
         const current = state.transactions.find((t) => t.id === id)
-        if (!current || current.transfer_id || current.nature === 'refund' || updates.nature === 'refund') {
+        if (!current || current.transfer_id || current.obligation_id || current.nature === 'refund' || updates.nature === 'refund' || updates.obligation_id) {
           throw new Error('Usa la operación vinculada para modificar este movimiento')
         }
         const updated = { ...current, ...updates, id, updated_at: new Date().toISOString() }
@@ -613,64 +629,108 @@ export const useDataStore = create<DataState>()(
         }))
       },
 
-      addDebt: (input) => {
-        const nowIso = new Date().toISOString()
-        const newDebt: Debt = {
-          id: `debt-${Date.now()}`,
-          user_id: get().profile.id,
-          name: input.name,
-          initial_amount: toMinor(input.initial_amount),
-          currency: input.currency,
-          creditor: input.creditor || null,
-          due_date: input.due_date || null,
-          created_at: nowIso,
-          updated_at: nowIso,
-          payments: [],
+      createObligation: (input) => changeFinancialRecords((state) => {
+        const book = projectObligationBook(state.obligations, state.obligationEvents, state.debts)
+        const existing = book.obligations.find((o) => o.id === `ob-${input.requestId}`)
+        if (existing) return { patch: { transactions: state.transactions, transfers: state.transfers }, result: existing }
+        const obligation = createObligationRecord(input, state.profile.id)
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          obligations: [...book.obligations, obligation], obligationEvents: book.events }, result: obligation }
+      }),
+      updateObligationSchedule: (id, installments, requestId) => changeFinancialRecords((state) => {
+        const book = projectObligationBook(state.obligations, state.obligationEvents, state.debts)
+        const obligation = book.obligations.find((o) => o.id === id)
+        if (!obligation || !requestId) throw new Error('Obligación no válida')
+        if (obligation.scheduleRequestIds?.includes(requestId)) return { patch: { transactions: state.transactions, transfers: state.transfers }, result: undefined }
+        validateSchedule(obligation.expectedTotalMinor, installments)
+        const position = obligationPosition(obligation, book.events)
+        const otherIds = new Set(book.obligations.filter((o) => o.id !== id).flatMap((o) => o.installments.map((i) => i.id)))
+        if (new Set(installments.map((i) => i.id)).size !== installments.length ||
+          installments.some((i) => otherIds.has(i.id)) ||
+          installments.some((i) => !i.id || (position.installments.find((old) => old.id === i.id)?.paidMinor ?? 0) > i.amountMinor) ||
+          position.installments.some((i) => i.paidMinor > 0 && !installments.some((next) => next.id === i.id))) {
+          throw new Error('No puedes eliminar o reducir una cuota por debajo de sus abonos')
         }
-
-        set((state) => ({
-          debts: [...state.debts, newDebt],
-        }))
-
-        return newDebt
-      },
-
-      addDebtPayment: (debtId, amount, note) => {
-        const nowIso = new Date().toISOString()
-        const nowFormatted = new Date().toISOString().split('T')[0]
-        const state = get()
-        const targetDebt = state.debts.find((d) => d.id === debtId)
-        if (!targetDebt) return
-
-        const payment = {
-          id: `dp-${Date.now()}`,
-          debt_id: debtId,
-          user_id: state.profile.id,
-          amount: toMinor(amount),
-          currency: targetDebt.currency,
-          note: note || 'Abono a deuda',
-          date: nowFormatted,
-          created_at: nowIso,
+        const updated = { ...obligation, installments, scheduleRequestIds: [...(obligation.scheduleRequestIds ?? []), requestId], updatedAt: new Date().toISOString() }
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          obligations: book.obligations.map((o) => o.id === id ? updated : o), obligationEvents: book.events }, result: undefined }
+      }),
+      payObligation: (input) => changeFinancialRecords((state) => {
+        const book = projectObligationBook(state.obligations, state.obligationEvents, state.debts)
+        if (book.obligations.some((o) => o.reversedOperationIds?.includes(input.requestId))) throw new Error('Este abono ya fue revertido')
+        const previous = book.events.filter((e) => e.operationId === input.requestId)
+        if (previous.length) {
+          const movements = previous.map((e) => state.transactions.find((t) => t.id === e.transactionId))
+          if (previous.some((e) => e.obligationId !== input.obligationId || e.installmentId !== input.installmentId ||
+            e.date !== input.date || e.fx.usd !== input.fx.usd || e.fx.usdt !== input.fx.usdt || e.fx.eur !== input.fx.eur) ||
+            movements.some((t) => !t || t.account_id !== input.accountId) ||
+            movements.reduce((sum, t) => sum + (t?.amount ?? 0), 0) !== input.amountMinor) {
+            throw new Error('El identificador ya pertenece a otro abono')
+          }
+          return { patch: { transactions: state.transactions, transfers: state.transfers }, result: undefined }
         }
-
-        set((s) => ({
-          debts: s.debts.map((d) =>
-            d.id === debtId
-              ? {
-                  ...d,
-                  payments: [...(d.payments || []), payment],
-                  updated_at: nowIso,
-                }
-              : d
-          ),
-        }))
-      },
-
-      deleteDebt: (id) => {
-        set((state) => ({
-          debts: state.debts.filter((d) => d.id !== id),
-        }))
-      },
+        const obligation = book.obligations.find((o) => o.id === input.obligationId)
+        const account = state.accounts.find((a) => a.id === input.accountId)
+        if (!obligation || !account) throw new Error('Selecciona una obligación y una cuenta válidas')
+        const payment = applyObligationPayment(obligation, book.events, input, account, state.categories, state.profile.id)
+        return { patch: { transfers: state.transfers, transactions: [...payment.transactions, ...state.transactions],
+          obligations: book.obligations, obligationEvents: [...book.events, ...payment.events] }, result: undefined }
+      }),
+      reverseObligationPayment: (operationId) => changeFinancialRecords((state) => {
+        const book = projectObligationBook(state.obligations, state.obligationEvents, state.debts)
+        const matching = book.events.filter((e) => e.operationId === operationId)
+        if (!matching.length) return { patch: { transactions: state.transactions, transfers: state.transfers }, result: undefined }
+        const obligationId = matching[0].obligationId
+        const obligation = book.obligations.find((o) => o.id === obligationId)!
+        const related = book.events.filter((e) => e.obligationId === obligationId)
+        const operations = [...new Set(related.map((e) => e.operationId))]
+        const index = operations.indexOf(operationId)
+        const later = new Set(operations.slice(index + 1))
+        let events = book.events.filter((e) => e.obligationId !== obligationId ||
+          (e.operationId !== operationId && !later.has(e.operationId)))
+        const removedTx = new Set(related.filter((e) => e.operationId === operationId || later.has(e.operationId))
+          .map((e) => e.transactionId).filter(Boolean))
+        let transactions = state.transactions.filter((t) => !removedTx.has(t.id))
+        // Reallocate later collections using their original account amounts and frozen rates.
+        for (const next of operations.slice(index + 1)) {
+          const group = related.filter((e) => e.operationId === next)
+          const first = group[0]
+          if (first.legacy || first.type === 'write_off') {
+            events = [...events, ...group]
+            continue
+          }
+          const original = group.map((e) => state.transactions.find((t) => t.id === e.transactionId))
+          if (original.some((t) => !t || t.obligation_id !== obligationId || !t.account_id)) throw new Error('Faltan movimientos del abono')
+          const account = state.accounts.find((a) => a.id === original[0]!.account_id)
+          if (!account || original.some((t) => t!.account_id !== account.id)) throw new Error('La cuenta del abono no es válida')
+          const payment = applyObligationPayment(obligation, events, {
+            requestId: next, obligationId, installmentId: first.installmentId,
+            amountMinor: original.reduce((sum, t) => sum + t!.amount, 0), accountId: account.id,
+            date: first.date, fx: first.fx,
+          }, account, state.categories, state.profile.id)
+          events = [...events, ...payment.events]
+          transactions = [...payment.transactions, ...transactions]
+        }
+        return { patch: { transfers: state.transfers, transactions,
+          obligations: book.obligations.map((o) => o.id === obligationId
+            ? { ...o, reversedOperationIds: [...(o.reversedOperationIds ?? []), operationId], updatedAt: new Date().toISOString() } : o),
+          obligationEvents: events }, result: undefined }
+      }),
+      writeOffObligation: (id, requestId, date, fx) => changeFinancialRecords((state) => {
+        const book = projectObligationBook(state.obligations, state.obligationEvents, state.debts)
+        if (book.obligations.some((o) => o.reversedOperationIds?.includes(requestId))) throw new Error('Esta operación ya fue revertida')
+        const previous = book.events.filter((e) => e.operationId === requestId)
+        if (previous.length) {
+          if (previous.some((e) => e.obligationId !== id || e.type !== 'write_off')) throw new Error('El identificador ya pertenece a otra operación')
+          return { patch: { transactions: state.transactions, transfers: state.transfers }, result: undefined }
+        }
+        const obligation = book.obligations.find((o) => o.id === id)
+        if (!obligation) throw new Error('Obligación no válida')
+        const events = writeOffEvents(obligation, book.events, requestId, date, fx)
+        if (!events.length) return { patch: { transactions: state.transactions, transfers: state.transfers }, result: undefined }
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          obligations: book.obligations, obligationEvents: [...book.events, ...events] }, result: undefined }
+      }),
 
       updateProfile: (updates) => {
         set((state) => ({
@@ -685,19 +745,19 @@ export const useDataStore = create<DataState>()(
         if (enabled) {
           realWorkspaceInDemo = snapshotWorkspace(state)
           clearWorkspaceStorageKeys()
-          set({ ...demoWorkspace(), isDemoMode: true })
+          set({ ...demoWorkspace(), obligations: [], obligationEvents: [], isDemoMode: true })
           return
         }
 
         const backup = realWorkspaceInDemo ?? readWorkspaceBackup()
         realWorkspaceInDemo = null
         clearWorkspaceStorageKeys()
-        set({ ...(backup ?? createEmptyWorkspace()), isDemoMode: false })
+        set({ ...(backup ?? createEmptyWorkspace()), obligations: backup?.obligations ?? [], obligationEvents: backup?.obligationEvents ?? [], isDemoMode: false })
       },
 
       resetToDemoData: () => {
         if (get().isDemoMode) {
-          set({ ...demoWorkspace(), isDemoMode: true })
+          set({ ...demoWorkspace(), obligations: [], obligationEvents: [], isDemoMode: true })
           return
         }
         get().setDemoMode(true)
@@ -709,7 +769,7 @@ export const useDataStore = create<DataState>()(
         }
         clearWorkspaceStorageKeys()
         realWorkspaceInDemo = null
-        set({ ...createEmptyWorkspace(), isDemoMode: false })
+        set({ ...createEmptyWorkspace(), obligations: [], obligationEvents: [], isDemoMode: false })
       },
     }),
     {
@@ -782,6 +842,8 @@ export const useDataStore = create<DataState>()(
           return normalized
         })
         persistedState.moneyUnit = 'minor'
+        persistedState.obligations ??= []
+        persistedState.obligationEvents ??= []
 
         if (
           !Array.isArray(persistedState.categories) ||
@@ -867,7 +929,7 @@ export const restoreMigrationBackup = async (): Promise<boolean> => {
 }
 
 export async function replaceWorkspace(workspace: WorkspaceData, isDemoMode = false) {
-  const state = { ...workspace, moneyUnit: 'minor', isDemoMode }
+  const state = { ...workspace, obligations: workspace.obligations ?? [], obligationEvents: workspace.obligationEvents ?? [], moneyUnit: 'minor', isDemoMode }
   await replaceStoredWorkspace('finly-local-storage-data', JSON.stringify({ state, version: 5 }))
   skipNextWorkspaceWrite()
   useDataStore.setState(state as Partial<DataState>)

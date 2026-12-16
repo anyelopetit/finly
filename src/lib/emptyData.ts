@@ -1,3 +1,4 @@
+import type { FinancialObligation, ObligationEvent } from '@/types'
 import {
   DEFAULT_CATEGORIES,
   type Account,
@@ -48,6 +49,8 @@ export interface WorkspaceData {
   transfers: Transfer[]
   goals: Goal[]
   debts: Debt[]
+  obligations?: FinancialObligation[]
+  obligationEvents?: ObligationEvent[]
   rateHistory?: ExchangeRateRecord[]
   moneyUnit?: 'minor'
 }
@@ -64,5 +67,7 @@ export const createEmptyWorkspace = (): WorkspaceData => ({
   transfers: [],
   goals: [],
   debts: [],
+  obligations: [],
+  obligationEvents: [],
   moneyUnit: 'minor',
 })
