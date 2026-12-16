@@ -62,6 +62,12 @@ const backupSchema = z.object({
   })).optional(),
 })
 
+/** Produce the same complete, versioned book that the importer validates. */
+export function createWorkspaceBackup(workspace: WorkspaceData) {
+  return { ...workspace, obligations: workspace.obligations ?? [], obligationEvents: workspace.obligationEvents ?? [],
+    moneyUnit: 'minor' as const, schemaVersion: 5 as const }
+}
+
 export function parseWorkspaceBackup(raw: string): WorkspaceData {
   const parsed = backupSchema.parse(JSON.parse(raw.replace(/^\uFEFF/, '')))
   for (const collection of [parsed.accounts, parsed.categories, parsed.transactions, parsed.transfers, parsed.goals, parsed.debts]) {

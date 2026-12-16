@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { ShieldCheck, AlertTriangle, ChevronRight, FileText, Download } from 'lucide-react'
 import { replaceWorkspace, useDataStore } from '@/store/dataStore'
-import { parseWorkspaceBackup } from '@/lib/workspaceBackup'
+import { createWorkspaceBackup, parseWorkspaceBackup } from '@/lib/workspaceBackup'
 import type { WorkspaceData } from '@/lib/emptyData'
 import { readPreviousWorkspaceBackup } from '@/store/workspaceStorage'
 import { useCurrencyStore, useUIStore, useEntitlementsStore } from '@/store'
@@ -14,6 +14,8 @@ import { DemoDataSection } from '../components/DemoDataSection'
 import { LegalPrivacyModal } from '../components/LegalPrivacyModal'
 import type { Profile } from '@/types'
 import { Crown } from 'lucide-react'
+
+const countLabel = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`
 
 export default function ProfilePage() {
   const {
@@ -28,6 +30,8 @@ export default function ProfilePage() {
     transfers,
     goals,
     debts,
+    obligations,
+    obligationEvents,
   } = useDataStore()
   const { exchangeRate, setManualRate, ratesHistory } = useCurrencyStore()
   const openPlusSheet = useUIStore((state) => state.openPlusSheet)
@@ -155,7 +159,7 @@ export default function ProfilePage() {
           <button
             type="button"
             onClick={() =>
-              exportWorkspaceJson({
+              exportWorkspaceJson(createWorkspaceBackup({
                 profile,
                 accounts,
                 categories,
@@ -163,10 +167,11 @@ export default function ProfilePage() {
                 transfers,
                 goals,
                 debts,
+                obligations,
+                obligationEvents,
                 rateHistory: ratesHistory,
                 moneyUnit: 'minor',
-                schemaVersion: 5,
-              })
+              }))
             }
             className="flex-1 rounded-2xl border border-hairline bg-surface-container-lowest px-4 py-2.5 text-label-md font-bold text-on-surface transition-colors hover:bg-surface-container-low"
           >
@@ -197,7 +202,14 @@ export default function ProfilePage() {
         {pendingBackup && <section aria-label="Vista previa del respaldo" className="space-y-2 rounded-2xl bg-surface-container-lowest p-4">
           <h3 className="font-bold text-on-surface">Vista previa del respaldo</h3>
           <p className="text-body-sm text-on-surface-variant">
-            {pendingBackup.accounts.length} cuentas · {pendingBackup.transactions.length} movimientos · {pendingBackup.transfers.length} transferencias · {pendingBackup.goals.length} metas · {pendingBackup.debts.length} deudas
+            {[
+              countLabel(pendingBackup.accounts.length, 'cuenta', 'cuentas'),
+              countLabel(pendingBackup.transactions.length, 'movimiento', 'movimientos'),
+              countLabel(pendingBackup.transfers.length, 'transferencia', 'transferencias'),
+              countLabel(pendingBackup.goals.length, 'meta', 'metas'),
+              countLabel((pendingBackup.obligations ?? []).length, 'obligación', 'obligaciones'),
+              countLabel(pendingBackup.debts.filter((d) => !(pendingBackup.obligations ?? []).some((o) => o.legacyDebtId === d.id)).length, 'deuda anterior', 'deudas anteriores'),
+            ].join(' · ')}
           </p>
           <p className="text-body-sm text-on-surface-variant">Se guardará una copia del libro actual antes de reemplazarlo.</p>
           <div className="flex flex-wrap gap-2">

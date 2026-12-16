@@ -7,6 +7,8 @@ import { Budget503020Card } from '../components/Budget503020Card'
 import { EmergencyFundCard } from '../components/EmergencyFundCard'
 import { FinancialStrategiesCard } from '../components/FinancialStrategiesCard'
 import { AnalyticsEmptyState } from '../components/AnalyticsEmptyState'
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { formatCurrency } from '@/lib/calculations'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 
 export default function AnalyticsPage() {
@@ -15,7 +17,10 @@ export default function AnalyticsPage() {
     setTimeframe,
     breakdown,
     chartData,
-    totalExpense,
+    periodLabel,
+    moveMonth,
+    otherMovements,
+    isHidden,
     monthlyData,
     financials,
     activeCurrency,
@@ -41,7 +46,7 @@ export default function AnalyticsPage() {
           </div>
         </div>
 
-        <CalibrationBanner />
+        {!isHidden && <CalibrationBanner />}
         <AnalyticsEmptyState />
       </div>
     )
@@ -61,51 +66,51 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {/* Timeframe pill selector */}
-      <div className="flex p-1 bg-surface-container-low rounded-full">
-        <button
-          onClick={() => setTimeframe('month')}
-          className={`flex-1 py-1.5 rounded-full text-label-md font-bold transition-all cursor-pointer ${
-            timeframe === 'month'
-              ? 'bg-surface-container-lowest text-primary shadow-sm'
-              : 'text-on-surface-variant hover:text-on-surface'
-          }`}
-        >
-          Este Mes
-        </button>
-        <button
-          onClick={() => setTimeframe('all')}
-          className={`flex-1 py-1.5 rounded-full text-label-md font-bold transition-all cursor-pointer ${
-            timeframe === 'all'
-              ? 'bg-surface-container-lowest text-primary shadow-sm'
-              : 'text-on-surface-variant hover:text-on-surface'
-          }`}
-        >
-          Histórico Total
-        </button>
-      </div>
-
-      {/* 0. Calibration Diagnostic Banner */}
-      <CalibrationBanner />
+      <section aria-label="Periodo de análisis" className="space-y-3">
+        <div className="flex p-1 bg-surface-container-low rounded-full">
+          {(['month', 'all'] as const).map((value) => <button key={value} type="button"
+            onClick={() => setTimeframe(value)} aria-pressed={timeframe === value}
+            className={`flex-1 min-h-12 rounded-full text-label-md font-bold ${timeframe === value ? 'bg-surface-container-lowest text-primary shadow-sm' : 'text-on-surface-variant'}`}>
+            {value === 'month' ? 'Por mes' : 'Todo el historial'}
+          </button>)}
+        </div>
+        {timeframe === 'month' && <div className="flex items-center justify-between rounded-2xl bg-surface-container-lowest px-2">
+          <button type="button" aria-label="Mes anterior" className="grid place-items-center w-12 h-12 text-primary" onClick={() => moveMonth(-1)}><ChevronLeft /></button>
+          <p className="text-label-lg font-bold text-on-surface capitalize" aria-live="polite">{periodLabel}</p>
+          <button type="button" aria-label="Mes siguiente" className="grid place-items-center w-12 h-12 text-primary" onClick={() => moveMonth(1)}><ChevronRight /></button>
+        </div>}
+      </section>
 
       {/* 1. Summary Cards */}
       <ErrorBoundary fallbackTitle="Resumen financiero no disponible">
         <AnalyticsSummaryCards
           financials={financials}
-          totalExpense={totalExpense}
           activeCurrency={activeCurrency}
-          activeCategoriesCount={breakdown.length}
+          isHidden={isHidden}
         />
       </ErrorBoundary>
 
-      {/* 2. Monthly Rhythm Bar Chart (migrated from Dashboard) */}
-      <ErrorBoundary fallbackTitle="Gráfico de flujo mensual no disponible">
-        <MonthlyComparisonBarChart
-          data={monthlyData}
-          currency={activeCurrency}
-        />
+      <details className="group bg-surface-container-lowest rounded-2xl p-4 shadow-sm">
+        <summary className="min-h-12 cursor-pointer text-label-lg font-bold text-on-surface flex items-center justify-between gap-3">
+          Otros movimientos de dinero <ChevronDown aria-hidden="true" className="shrink-0 group-open:rotate-180" />
+        </summary>
+        <p className="text-body-sm text-on-surface-variant mb-3">Estos importes ayudan a entender lo que se movió. Los reembolsos ya reducen el gasto neto y las comisiones ya están incluidas en gastos.</p>
+        <dl className="space-y-2">
+          {[
+            ['Transferencias internas', otherMovements.internalTransfers],
+            ['Reembolsos recibidos', otherMovements.refunds],
+            ['Capital recibido', otherMovements.principalIn],
+            ['Capital pagado o prestado', otherMovements.principalOut],
+            ['Pérdidas incobrables', otherMovements.writeOffs],
+          ].map(([label, value]) => <div key={label} className="flex justify-between gap-3 text-body-sm">
+            <dt>{label}</dt><dd className="font-bold text-right">{formatCurrency(Number(value), activeCurrency, isHidden)}</dd>
+          </div>)}
+        </dl>
+      </details>
+      {isHidden ? <p className="rounded-2xl bg-surface-container-low p-4 text-body-sm">Los gráficos están ocultos mientras proteges tus montos.</p> : <>
+      <ErrorBoundary fallbackTitle="Gráfico de ingresos y gastos no disponible">
+        <MonthlyComparisonBarChart data={monthlyData} currency={activeCurrency} />
       </ErrorBoundary>
-
       {/* 3. Category Pie Chart */}
       <ErrorBoundary fallbackTitle="Gráfico de categorías no disponible">
         <CategoryPieChart
@@ -115,6 +120,8 @@ export default function AnalyticsPage() {
         />
       </ErrorBoundary>
 
+      {timeframe === 'month' && <>
+      <CalibrationBanner />
       {/* 4. Regla 50 / 30 / 20 */}
       <ErrorBoundary fallbackTitle="Diagnóstico de presupuesto no disponible">
         <Budget503020Card
@@ -140,6 +147,8 @@ export default function AnalyticsPage() {
           profile={profile}
         />
       </ErrorBoundary>
+      </>}
+      </>}
     </div>
   )
 }

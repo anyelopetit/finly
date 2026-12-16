@@ -1,79 +1,46 @@
 import { useMemo, useState } from 'react'
 import { useDataStore } from '@/store/dataStore'
 import { useCurrencyStore, usePrivacyStore } from '@/store'
-import {
-  getCategoryBreakdown,
-  getMonthlyFinancials,
-} from '@/lib/calculations'
-import { calculateAccountBalances } from '@/lib/accounts'
+import { getAnalyticsFinancials, getCategoryBreakdown, getMonthlyFinancials, getOtherMoneyMovements } from '@/lib/calculations'
+import { calculateAccountPositions } from '@/lib/accounts'
 import { convertMinor } from '@/lib/fx'
 import { toMinor } from '@/lib/money'
+import { addMonths, format, startOfMonth } from 'date-fns'
+import { es } from 'date-fns/locale'
 
 export function useAnalytics() {
-  const { transactions, categories, profile, accounts } = useDataStore()
+  const { transactions, categories, profile, accounts, transfers, obligationEvents } = useDataStore()
   const { activeCurrency, exchangeRate, usdtRate, eurRate } = useCurrencyStore()
   const { isHidden } = usePrivacyStore()
-
   const [timeframe, setTimeframe] = useState<'month' | 'all'>('month')
-
-  const now = new Date()
-  const currentYear = now.getFullYear()
-  const currentMonth = now.getMonth() + 1
-
-  const filteredTransactions = useMemo(() => {
-    if (timeframe === 'all') return transactions
-    return transactions.filter((t) => {
-      const [y, m] = t.date.split('-').map(Number)
-      return y === currentYear && m === currentMonth
-    })
-  }, [transactions, timeframe, currentYear, currentMonth])
-
-  const breakdown = useMemo(() => {
-    return getCategoryBreakdown(filteredTransactions, categories, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate })
-  }, [filteredTransactions, categories, activeCurrency, exchangeRate, usdtRate, eurRate])
-
-  const chartData = useMemo(() => {
-    return breakdown.map((b) => ({
-      name: b.category.name,
-      value: b.total,
-    }))
-  }, [breakdown])
-
-  const totalExpense = useMemo(() => {
-    return breakdown.reduce((acc, b) => acc + b.total, 0)
-  }, [breakdown])
-
-  const monthlyData = useMemo(() => {
-    const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
-    return Array.from({ length: 6 }, (_, i) => {
-      const m = ((currentMonth - 6 + i + 12) % 12) + 1
-      const y = m > currentMonth ? currentYear - 1 : currentYear
-      const f = getMonthlyFinancials(transactions, y, m, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate })
-      return {
-        month: monthNames[m - 1],
-        Ingresos: f.total_income,
-        Gastos: f.total_expenses,
-      }
-    })
-  }, [transactions, currentMonth, currentYear, activeCurrency, exchangeRate, usdtRate, eurRate])
-
-  const financials = useMemo(() => {
-    return getMonthlyFinancials(transactions, currentYear, currentMonth, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate })
-  }, [transactions, currentYear, currentMonth, activeCurrency, exchangeRate, usdtRate, eurRate])
-
-  // Current global balance, converted account by account.
+  const [selectedDate, setSelectedDate] = useState(() => startOfMonth(new Date()))
+  const selectedYear = selectedDate.getFullYear()
+  const selectedMonth = selectedDate.getMonth() + 1
+  const moveMonth = (offset: number) => setSelectedDate((date) => addMonths(date, offset))
+  const fx = useMemo(() => ({ usd: exchangeRate, usdt: usdtRate, eur: eurRate }), [exchangeRate, usdtRate, eurRate])
+  const periodKey = format(selectedDate, 'yyyy-MM')
+  const filteredTransactions = useMemo(() => timeframe === 'all' ? transactions :
+    transactions.filter((t) => t.date.startsWith(periodKey)), [transactions, timeframe, periodKey])
+  const filteredEvents = useMemo(() => timeframe === 'all' ? obligationEvents :
+    obligationEvents.filter((e) => e.date.startsWith(periodKey)), [obligationEvents, timeframe, periodKey])
+  const financials = useMemo(() => getAnalyticsFinancials(filteredTransactions, activeCurrency, fx),
+    [filteredTransactions, activeCurrency, fx])
+  const breakdown = useMemo(() => getCategoryBreakdown(filteredTransactions, categories, activeCurrency, fx),
+    [filteredTransactions, categories, activeCurrency, fx])
+  const otherMovements = useMemo(() => getOtherMoneyMovements(filteredTransactions, filteredEvents, activeCurrency, fx, transfers),
+    [filteredTransactions, filteredEvents, activeCurrency, fx, transfers])
+  const chartData = useMemo(() => breakdown.map((b) => ({ name: b.category.name, value: b.total })), [breakdown])
+  const totalExpense = financials.total_expenses
+  const monthlyData = useMemo(() => Array.from({ length: 6 }, (_, i) => {
+    const date = addMonths(timeframe === 'all' ? startOfMonth(new Date()) : selectedDate, i - 5)
+    const f = getMonthlyFinancials(transactions, date.getFullYear(), date.getMonth() + 1, activeCurrency, fx)
+    return { month: format(date, 'MMM yy', { locale: es }), Ingresos: f.total_income, Gastos: f.total_expenses }
+  }), [transactions, selectedDate, timeframe, activeCurrency, fx])
   const currentBalance = useMemo(() => {
-    const balances = calculateAccountBalances(accounts, transactions)
-    return accounts.reduce(
-      (total, account) =>
-        total +
-        convertMinor(balances[account.id] || 0, account.currency, activeCurrency, {
-          usd: exchangeRate,
-          usdt: usdtRate,
-        }),
-      0
-    )
-  }, [accounts, exchangeRate, usdtRate, transactions, activeCurrency])
+    const positions = calculateAccountPositions(accounts, transactions)
+    return accounts.reduce((sum, account) => sum + convertMinor(positions[account.id]?.availableBalance ?? 0,
+      account.currency, activeCurrency, fx), 0)
+  }, [accounts, transactions, activeCurrency, fx])
 
   // Rule 50/30/20 breakdown
   const budget503020 = useMemo(() => {
@@ -183,6 +150,11 @@ export function useAnalytics() {
   return {
     timeframe,
     setTimeframe,
+    selectedYear,
+    selectedMonth,
+    periodLabel: format(selectedDate, 'MMMM yyyy', { locale: es }),
+    moveMonth,
+    otherMovements,
     breakdown,
     chartData,
     totalExpense,
