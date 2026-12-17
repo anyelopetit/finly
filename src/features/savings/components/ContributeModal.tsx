@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useDataStore } from '@/store/dataStore'
@@ -9,7 +9,7 @@ interface ContributeModalProps {
   initialAmount?: string
   goalId: string | null
   onClose: () => void
-  onContribute: (goalId: string, amount: number, note?: string) => void
+  onContribute: (goalId: string, amount: number, note?: string, requestId?: string) => Promise<void>
 }
 
 export function ContributeModal({ goalId, initialAmount = '', onClose, onContribute }: ContributeModalProps) {
@@ -17,17 +17,21 @@ export function ContributeModal({ goalId, initialAmount = '', onClose, onContrib
   const [amount, setAmount] = useState(initialAmount)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
-  const close = () => { setAmount(initialAmount); setNote(''); setError(''); onClose() }
+  const [saving, setSaving] = useState(false)
+  const requestId = useRef(crypto.randomUUID())
+  const close = () => { setAmount(initialAmount); setNote(''); setError(''); requestId.current = crypto.randomUUID(); onClose() }
   if (!goalId) return null
 
-  return <ObligationDialog title="Aportar a la meta" onClose={close}>
+  return <ObligationDialog title="Aportar a la meta" onClose={() => { if (!saving) close() }}>
     <p className="mb-3 text-body-md text-on-surface-variant">Meta · {goal?.name ?? 'Tu meta'}</p>
-    <form className="space-y-3" onSubmit={(event) => {
+    <form className="space-y-3" onSubmit={async (event) => {
       event.preventDefault()
+      if (saving) return
       const value = parseDecimalInput(amount)
       if (value === null || value <= 0 || value > MAX_AMOUNT) { setError('Escribe un monto válido mayor que cero.'); return }
-      try { onContribute(goalId, value, note.trim()); close() }
+      try { setSaving(true); await onContribute(goalId, value, note.trim(), requestId.current); close() }
       catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo guardar el aporte.') }
+      finally { setSaving(false) }
     }}>
       <Input label={`Monto del aporte${goal ? ` (${goal.currency})` : ''}`} inputMode="decimal"
         placeholder="50,00" value={amount} onChange={(e) => setAmount(e.target.value)} required />
@@ -36,8 +40,8 @@ export function ContributeModal({ goalId, initialAmount = '', onClose, onContrib
         <Input label="Nota del aporte" value={note} onChange={(e) => setNote(e.target.value)} />
       </details>
       {error && <p role="alert" className="text-error">{error}</p>}
-      <Button type="submit" fullWidth>Guardar aporte</Button>
-      <Button type="button" variant="outline" fullWidth onClick={close}>Cancelar</Button>
+      <Button type="submit" fullWidth disabled={saving}>{saving ? 'Guardando…' : 'Guardar aporte'}</Button>
+      <Button type="button" variant="outline" fullWidth disabled={saving} onClick={close}>Cancelar</Button>
     </form>
   </ObligationDialog>
 }

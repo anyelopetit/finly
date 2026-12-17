@@ -19,7 +19,7 @@ import type {
   FinancialObligation, ObligationEvent, ObligationInstallment, CreateObligationInput, ObligationPaymentInput,
 } from '@/types'
 import { useCurrencyStore } from '@/store'
-import { toMinor } from '@/lib/money'
+import { MAX_AMOUNT, toMinor } from '@/lib/money'
 import { applyObligationPayment, createObligationRecord, obligationPosition, projectObligationBook, validateSchedule, writeOffEvents } from '@/lib/obligations'
 import { convertMinor, fxForTransaction, normalizeRate } from '@/lib/fx'
 import { defaultNature, normalizeTransaction, validateTransactionChange } from '@/lib/transactionNature'
@@ -106,9 +106,9 @@ interface DataState {
   deleteTransfer: (id: string) => Promise<void>
 
   // Goal Actions
-  addGoal: (input: CreateGoalInput) => Goal
-  addGoalContribution: (goalId: string, amount: number, note?: string) => void
-  deleteGoal: (id: string) => void
+  addGoal: (input: CreateGoalInput, requestId?: string) => Promise<Goal>
+  addGoalContribution: (goalId: string, amount: number, note?: string, requestId?: string) => Promise<void>
+  deleteGoal: (id: string) => Promise<void>
 
   createObligation: (input: CreateObligationInput) => Promise<FinancialObligation>
   updateObligationSchedule: (id: string, installments: ObligationInstallment[], requestId: string) => Promise<void>
@@ -223,7 +223,7 @@ function serializeCurrentWorkspace() {
   return JSON.stringify({ state: { ...workspace, moneyUnit: 'minor', isDemoMode: state.isDemoMode && !realWorkspaceInDemo }, version: 5 })
 }
 
-type FinancialPatch = Pick<DataState, 'transactions' | 'transfers'> & Partial<Pick<DataState, 'obligations' | 'obligationEvents'>>
+type FinancialPatch = Pick<DataState, 'transactions' | 'transfers'> & Partial<Pick<DataState, 'obligations' | 'obligationEvents' | 'goals'>>
 function changeFinancialRecords<T>(change: (state: DataState) => {
   patch: FinancialPatch; result: T
 }): Promise<T> {
@@ -232,7 +232,8 @@ function changeFinancialRecords<T>(change: (state: DataState) => {
     const { patch, result } = change(state)
     if (patch.transactions === state.transactions && patch.transfers === state.transfers &&
       (!patch.obligations || patch.obligations === state.obligations) &&
-      (!patch.obligationEvents || patch.obligationEvents === state.obligationEvents)) return result
+      (!patch.obligationEvents || patch.obligationEvents === state.obligationEvents) &&
+      (!patch.goals || patch.goals === state.goals)) return result
     const apply = () => {
       const current = useDataStore.getState()
       skipNextWorkspaceWrite()
@@ -241,6 +242,7 @@ function changeFinancialRecords<T>(change: (state: DataState) => {
         transactions: mergeChanges(state.transactions, patch.transactions, current.transactions),
         ...(patch.obligations ? { obligations: mergeChanges(state.obligations, patch.obligations, current.obligations) } : {}),
         ...(patch.obligationEvents ? { obligationEvents: mergeChanges(state.obligationEvents, patch.obligationEvents, current.obligationEvents) } : {}),
+        ...(patch.goals ? { goals: mergeChanges(state.goals, patch.goals, current.goals) } : {}),
       })
     }
     if (!state.isDemoMode) {
@@ -586,12 +588,18 @@ export const useDataStore = create<DataState>()(
           transactions: state.transactions.filter((t) => t.transfer_id !== id) }, result: undefined }
       }),
 
-      addGoal: (input) => {
+      addGoal: (input, requestId = crypto.randomUUID()) => changeFinancialRecords((state) => {
+        const id = `goal-${requestId}`
+        const existing = state.goals.find((goal) => goal.id === id)
+        if (existing) return { patch: { transactions: state.transactions, transfers: state.transfers }, result: existing }
+        if (!input.name.trim() || !Number.isFinite(input.target_amount) || input.target_amount <= 0 || input.target_amount > MAX_AMOUNT) {
+          throw new Error('Escribe un nombre y un monto válido para la meta.')
+        }
         const nowIso = new Date().toISOString()
         const newGoal: Goal = {
-          id: `goal-${crypto.randomUUID()}`,
-          user_id: get().profile.id,
-          name: input.name,
+          id,
+          user_id: state.profile.id,
+          name: input.name.trim(),
           emoji: input.emoji || '🎯',
           target_amount: toMinor(input.target_amount),
           currency: input.currency,
@@ -601,22 +609,22 @@ export const useDataStore = create<DataState>()(
           contributions: [],
         }
 
-        set((state) => ({
-          goals: [...state.goals, newGoal],
-        }))
+        return { patch: { transactions: state.transactions, transfers: state.transfers, goals: [...state.goals, newGoal] }, result: newGoal }
+      }),
 
-        return newGoal
-      },
-
-      addGoalContribution: (goalId, amount, note) => {
+      addGoalContribution: (goalId, amount, note, requestId = crypto.randomUUID()) => changeFinancialRecords((state) => {
         const nowIso = new Date().toISOString()
         const nowFormatted = new Date().toISOString().split('T')[0]
-        const state = get()
         const targetGoal = state.goals.find((g) => g.id === goalId)
-        if (!targetGoal) return
+        if (!targetGoal) throw new Error('No se encontró la meta.')
+        const id = `gc-${requestId}`
+        if (targetGoal.contributions?.some((item) => item.id === id)) {
+          return { patch: { transactions: state.transactions, transfers: state.transfers }, result: undefined }
+        }
+        if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) throw new Error('Escribe un monto válido para el aporte.')
 
         const contribution = {
-          id: `gc-${crypto.randomUUID()}`,
+          id,
           goal_id: goalId,
           user_id: state.profile.id,
           amount: toMinor(amount),
@@ -626,8 +634,8 @@ export const useDataStore = create<DataState>()(
           created_at: nowIso,
         }
 
-        set((s) => ({
-          goals: s.goals.map((g) =>
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          goals: state.goals.map((g) =>
             g.id === goalId
               ? {
                   ...g,
@@ -635,15 +643,13 @@ export const useDataStore = create<DataState>()(
                   updated_at: nowIso,
                 }
               : g
-          ),
-        }))
-      },
+          ) }, result: undefined }
+      }),
 
-      deleteGoal: (id) => {
-        set((state) => ({
-          goals: state.goals.filter((g) => g.id !== id),
-        }))
-      },
+      deleteGoal: (id) => changeFinancialRecords((state) => ({
+        patch: { transactions: state.transactions, transfers: state.transfers, goals: state.goals.filter((g) => g.id !== id) },
+        result: undefined,
+      })),
 
       createObligation: (input) => changeFinancialRecords((state) => {
         const book = projectObligationBook(state.obligations, state.obligationEvents, state.debts)
