@@ -219,6 +219,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
               <div className="flex flex-wrap gap-2 items-center">
                 <input
                   type="number"
+                  inputMode="decimal"
                   aria-label="Monto para convertir"
                   min="0"
                   step="any"
@@ -265,6 +266,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                 <form onSubmit={handleApplyManual} className="flex flex-wrap gap-2 pt-1">
                   <input
                     type="number"
+                    inputMode="decimal"
                     aria-label="Tasa manual en bolívares por dólar"
                     step="0.0001"
                     placeholder="Ej. 925.00"

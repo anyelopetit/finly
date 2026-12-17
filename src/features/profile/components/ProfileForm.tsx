@@ -55,7 +55,7 @@ export function ProfileForm({ profile, exchangeRate, onSave }: ProfileFormProps)
           setRateInput(null)
         }}>
           <p className="text-body-sm text-on-surface-variant">La tasa manual se usará para nuevas conversiones. Los movimientos anteriores conservan su tasa.</p>
-          <Input label="Bolívares por 1 USD" type="number" min="0.000001" step="any"
+          <Input label="Bolívares por 1 USD" type="number" inputMode="decimal" min="0.000001" step="any"
             value={rateInput ?? String(exchangeRate)} onChange={(event) => setRateInput(event.target.value)} />
           {rateError && <p role="alert" className="text-error">{rateError}</p>}
           <Button type="submit" fullWidth>Guardar tasa</Button>

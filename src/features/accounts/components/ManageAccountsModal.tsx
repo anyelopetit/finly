@@ -420,6 +420,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                       </label>
                       <input
                         type="number"
+                        inputMode="decimal"
                         step="any"
                         value={initialBalance}
                         onChange={(e) => setInitialBalance(e.target.value)}

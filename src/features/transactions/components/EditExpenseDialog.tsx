@@ -27,7 +27,7 @@ export function EditExpenseDialog({ id, onClose }: { id: string; onClose: () => 
       className="w-full max-w-md space-y-4 rounded-3xl bg-white p-5 text-ink">
       <h2 className="text-xl font-bold">Editar gasto</h2>
       <label className="block text-sm font-semibold">Monto {transaction.currency}
-        <input required type="number" min="0.01" step="0.01" value={amount}
+        <input required type="number" inputMode="decimal" min="0.01" step="0.01" value={amount}
           onChange={(e) => { setAmount(e.target.value); setConfirmed(false); setError('') }} className="mt-1 w-full rounded-xl border p-2" />
       </label>
       <label className="block text-sm font-semibold">Categoría
