@@ -43,3 +43,10 @@ En cada revisión decidir si se repite, corrige o amplía el piloto. Anotar el m
 - #14 del plan requiere diez participantes externos y medir éxito sin ayuda, tiempo, errores y abandono.
 - La beta Android requiere instalación y pruebas en teléfono físico. El OCR requiere al menos 100 comprobantes autorizados y variados, con tiempos de corrección y comparación manual.
 - La retención de segunda semana y los pagos reales se validan después de medir valor. La compilación y las pruebas sintéticas no acreditan esos resultados.
+
+## Candidato integrado · PR #59
+
+- El [PR #59](https://github.com/anyelopetit/finly/pull/59) reúne los cambios de los PR #31–58 para revisión contra `main`. Al consultar su estado figuraba integrable y con CI aprobado.
+- La suite local aprobó 156 pruebas, lint y build. CI aprobó test-and-build, secrets y android-build.
+- Los PR #55–58 cubren la entrada decimal, la confirmación de escrituras y la recuperación tras fallos en metas, cuentas, categorías, perfil y tasas. Chrome verificó los recorridos con datos sintéticos en 390×844 y 1280×900.
+- El [artefacto Android](https://github.com/anyelopetit/finly/actions/runs/49952553766/artifacts/17070167948) estaba disponible al revisar CI. Quedan pendientes la instalación física, las pruebas de usabilidad y la conciliación del fundador. La evaluación de OCR requiere comprobantes autorizados.
