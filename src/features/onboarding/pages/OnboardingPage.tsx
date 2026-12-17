@@ -224,7 +224,7 @@ export default function OnboardingPage() {
           <button
             type="button"
             onClick={() => handleFinish(true)}
-            className="mx-auto block text-[12px] font-medium text-on-surface-variant hover:text-on-surface"
+            className="mx-auto block text-[0.875rem] font-medium text-on-surface-variant hover:text-on-surface"
           >
             Ahora no, quiero explorar primero
           </button>

@@ -97,8 +97,8 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
             className="relative w-full max-w-lg bg-surface-container-lowest shadow-2xl rounded-t-3xl sm:rounded-3xl p-6 max-h-[90vh] overflow-y-auto z-10 space-y-5"
           >
             {/* Header */}
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
                 <h2 className="text-headline-sm font-bold text-on-surface flex items-center gap-2">
                   <ShieldCheck className="w-6 h-6 text-primary" />
                   Tasas de cambio
@@ -111,7 +111,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                 type="button"
                 aria-label="Cerrar tasas"
                 onClick={onClose}
-                className="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:bg-surface-container active:scale-95 transition-all cursor-pointer"
+                className="w-9 h-9 shrink-0 rounded-full bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:bg-surface-container active:scale-95 transition-all cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -119,7 +119,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
 
             {/* Current Spotlight Rate Card */}
             <div className="bg-surface-container-low rounded-3xl p-5 border border-outline-variant/30 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-label-sm uppercase font-extrabold tracking-wider text-on-surface-variant flex items-center gap-1.5">
                   <span
                     className={`w-2.5 h-2.5 rounded-full ${
@@ -128,7 +128,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                   />
                   {source === 'MANUAL' ? 'Tasa manual' : quotes.USD.source === 'BCV' ? (isStale ? 'Última tasa BCV' : 'Tasa BCV') : 'Tasa de referencia'}
                 </span>
-                <span className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
+                <span className="text-[0.875rem] font-semibold text-on-surface-variant flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5" />
                   Fecha valor:{' '}
                   {effectiveDate
@@ -137,8 +137,8 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                 </span>
               </div>
 
-              <div className="flex items-baseline justify-between">
-                <div>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="min-w-0 break-words">
                   <h3 className="text-display font-black text-on-surface tracking-tight">
                     {exchangeRate.toLocaleString('es-VE', {
                       minimumFractionDigits: 2,
@@ -170,15 +170,15 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
               )}
 
               {lastSyncAt && (
-                <div className="text-[11px] text-on-surface-variant/80 text-right">
+                <div className="text-[0.875rem] text-on-surface-variant/80 text-right">
                   Última sincronización: {format(parseISO(lastSyncAt), 'HH:mm:ss')}
                 </div>
               )}
 
               {/* Reference grid: EUR BCV, USD BCV, USDT */}
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-outline-variant/20">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-2 pt-2 border-t border-outline-variant/20">
                 <div className="rounded-2xl bg-surface-container-lowest p-2.5 text-center border border-outline-variant/20">
-                  <span className="block text-[10px] font-bold uppercase text-on-surface-variant">
+                  <span className="block text-[0.875rem] font-bold uppercase text-on-surface-variant">
                     € EUR {quotes.EUR.source === 'BCV' ? 'BCV' : 'referencia'}
                   </span>
                   <span className="mt-0.5 block text-xs font-extrabold text-on-surface tabular-nums">
@@ -186,7 +186,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                   </span>
                 </div>
                 <div className="rounded-2xl bg-surface-container-lowest p-2.5 text-center border border-outline-variant/20">
-                  <span className="block text-[10px] font-bold uppercase text-on-surface-variant">
+                  <span className="block text-[0.875rem] font-bold uppercase text-on-surface-variant">
                     $ USD {quotes.USD.source === 'BCV' ? 'BCV' : quotes.USD.status === 'manual' ? 'manual' : 'referencia'}
                   </span>
                   <span className="mt-0.5 block text-xs font-extrabold text-on-surface tabular-nums">
@@ -194,7 +194,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                   </span>
                 </div>
                 <div className="rounded-2xl bg-surface-container-lowest p-2.5 text-center border border-outline-variant/20">
-                  <span className="block text-[10px] font-bold uppercase text-on-surface-variant">
+                  <span className="block text-[0.875rem] font-bold uppercase text-on-surface-variant">
                     ₮ USDT
                   </span>
                   <span className="mt-0.5 block text-xs font-extrabold text-primary tabular-nums">
@@ -216,7 +216,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
               <span className="text-label-sm uppercase font-extrabold tracking-wider text-on-surface-variant block">
                 Calculadora rápida
               </span>
-              <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
+              <div className="flex flex-wrap gap-2 items-center">
                 <input
                   type="number"
                   aria-label="Monto para convertir"
@@ -238,7 +238,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                   <option value="USDT">USDT</option>
                 </select>
               </div>
-              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/20">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/20">
                 <span className="text-xs font-semibold text-on-surface-variant">Equivalente en Bs.</span>
                 <span className="text-sm font-extrabold text-on-surface tabular-nums">
                   {calcVesValue ? `Bs. ${Number(calcVesValue).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
@@ -248,7 +248,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
 
             {/* Quick manual rate override */}
             <div className="p-3 rounded-2xl bg-surface-container-low/50 border border-outline-variant/20 flex flex-col gap-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-on-surface-variant font-semibold">
                   ¿Compraste o vendiste a una tasa distinta?
                 </span>
@@ -262,7 +262,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
               </div>
 
               {isEditingManual && (
-                <form onSubmit={handleApplyManual} className="flex gap-2 pt-1">
+                <form onSubmit={handleApplyManual} className="flex flex-wrap gap-2 pt-1">
                   <input
                     type="number"
                     aria-label="Tasa manual en bolívares por dólar"
@@ -270,7 +270,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                     placeholder="Ej. 925.00"
                     value={manualInput}
                     onChange={(e) => setManualInput(e.target.value)}
-                    className="flex-1 px-3 py-1.5 text-sm rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface font-semibold focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="min-w-0 flex-1 px-3 py-1.5 text-sm rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface font-semibold focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                   <Button type="submit" size="sm" variant="primary">
                     Guardar
@@ -295,10 +295,10 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                   return (
                     <div
                       key={record.id}
-                      className="p-3 rounded-2xl bg-surface-container-low/70 flex items-center justify-between border border-outline-variant/20"
+                      className="p-3 rounded-2xl bg-surface-container-low/70 flex flex-wrap items-center justify-between gap-2 border border-outline-variant/20"
                     >
                       <div className="space-y-0.5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-label-md font-bold text-on-surface">
                             {record.price.toLocaleString('es-VE', {
                               minimumFractionDigits: 2,
@@ -306,11 +306,11 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                             })}{' '}
                             Bs.
                           </span>
-                          <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-surface-container-highest text-primary">
+                          <span className="text-[0.875rem] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-surface-container-highest text-primary">
                             {record.source}
                           </span>
                         </div>
-                        <p className="text-[11px] text-on-surface-variant">
+                        <p className="text-[0.875rem] text-on-surface-variant">
                           Fecha valor:{' '}
                           {format(parseISO(record.effective_date), "d 'de' MMMM, yyyy", {
                             locale: es,

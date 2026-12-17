@@ -55,7 +55,7 @@ export function AmountDisplay({
       {/* Currency — a single tap switches it */}
       {!hideCurrency && (
       <div
-        className="relative mx-auto grid w-[240px] max-w-full grid-cols-4 rounded-full bg-surface-container-low p-1"
+        className="finly-movement-currencies relative mx-auto grid w-[240px] max-w-full grid-cols-4 rounded-full bg-surface-container-low p-1"
         role="group"
         aria-label="Moneda del movimiento"
       >
@@ -68,7 +68,7 @@ export function AmountDisplay({
               aria-pressed={active}
               onClick={() => onCurrencyChange(option)}
               className={cn(
-                'relative z-10 rounded-full py-1 text-[11px] font-bold tracking-[0.08em] transition-colors duration-150',
+                'relative z-10 rounded-full py-1 text-[0.875rem] font-bold tracking-[0.08em] transition-colors duration-150',
                 active ? 'text-white' : 'text-on-surface-variant hover:text-on-surface'
               )}
             >
@@ -100,7 +100,7 @@ export function AmountDisplay({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: reducedMotion ? 0 : 0.14 }}
-              className="truncate px-4 text-[12px] font-medium text-muted tnum"
+              className="truncate px-4 text-[0.875rem] font-medium text-muted tnum"
             >
               {tokens.map((token, index) => (
                 <span key={`${token}-${index}`}>
@@ -130,7 +130,7 @@ export function AmountDisplay({
             'tnum inline-flex items-baseline justify-center pb-1 font-semibold leading-[1.06] tracking-[-0.045em]',
             empty ? 'text-muted' : 'text-ink'
           )}
-          style={{ fontSize: `${fontSize}px` }}
+          style={{ fontSize: `min(${fontSize / 16}rem, 22vw)` }}
         >
           <span>{parts.integer}</span>
           <span className="text-muted">,</span>
@@ -159,9 +159,9 @@ export function AmountDisplay({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: direction * -10 }}
             transition={swap}
-            className="flex items-baseline gap-1.5 whitespace-nowrap text-[16px] font-medium text-on-surface-variant tnum"
+            className="flex items-baseline gap-1.5 whitespace-nowrap text-[1rem] font-medium text-on-surface-variant tnum"
           >
-            <span className="text-[13px]">≈</span>
+            <span className="text-[0.875rem]">≈</span>
             <span className="text-xs font-semibold tracking-[0.12em]">
               {other}
             </span>

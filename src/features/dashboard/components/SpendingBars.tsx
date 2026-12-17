@@ -20,7 +20,7 @@ export function SpendingBars({ data }: SpendingBarsProps) {
         return (
           <div key={label} className="flex-1 flex flex-col items-center gap-2 relative group cursor-pointer">
             {isCurrent && data[i] > 0 && i > 0 && (
-              <div className="absolute -top-7 bg-inverse-surface text-secondary-fixed px-1.5 py-0.5 rounded-full text-[10px] font-bold shadow-md">
+              <div className="absolute -top-7 bg-inverse-surface text-secondary-fixed px-1.5 py-0.5 rounded-full text-[0.875rem] font-bold shadow-md">
                 {data[i - 1] > 0
                   ? `${data[i] < data[i - 1] ? '-' : '+'}${Math.abs(Math.round(((data[i] - data[i - 1]) / data[i - 1]) * 100))}%`
                   : 'Nuevo'}

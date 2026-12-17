@@ -21,9 +21,9 @@ export function DemoDataSection({
 
   return (
     <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full bg-primary-fixed/40 text-primary flex items-center justify-center">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="w-8 h-8 shrink-0 rounded-full bg-primary-fixed/40 text-primary flex items-center justify-center">
             <Database className="w-4 h-4" />
           </div>
           <div>
@@ -85,7 +85,7 @@ export function DemoDataSection({
         </button>
       </div>
 
-      <p className="text-[11px] leading-4 text-on-surface-variant/80">
+      <p className="text-[0.875rem] leading-4 text-on-surface-variant/80">
         Al desactivar los datos de prueba vuelves a tu espacio real. Al activarlos, tu espacio real se
         conserva en este navegador y se restaura al apagarlos.
       </p>

@@ -87,19 +87,19 @@ export function TransactionItem({ transaction, index = 0, accountId }: Transacti
       }}
       onClick={() => navigate(`/movimientos/${transaction.id}`)}
       className={cn(
-        'relative flex w-full items-center justify-between p-2.5 text-left rounded-2xl transition-all cursor-pointer group focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
+        'relative flex w-full flex-wrap items-center justify-between gap-2 p-2.5 text-left rounded-2xl transition-all cursor-pointer group focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
         isNewlyCreated
           ? 'ring-2 ring-secondary-fixed bg-secondary-fixed/10 shadow-[0_4px_16px_rgba(190,245,50,0.25)]'
           : 'hover:bg-surface-container-low active:bg-surface-container'
       )}
     >
       {/* Category icon */}
-      <span className="flex min-w-0 items-center gap-3">
+      <span className="flex min-w-0 flex-[1_1_10rem] items-center gap-[12px]">
         <motion.span
           whileHover={{ scale: 1.08 }}
           transition={{ type: 'spring', stiffness: 400, damping: 25 }}
           className={cn(
-            'w-11 h-11 rounded-2xl flex items-center justify-center shrink-0',
+            'w-[44px] h-[44px] rounded-2xl flex items-center justify-center shrink-0',
             colorClass
           )}
         >
@@ -115,7 +115,7 @@ export function TransactionItem({ transaction, index = 0, accountId }: Transacti
 
         {/* Description + meta */}
         <span className="min-w-0">
-          <span className="flex items-center gap-1.5">
+          <span className="flex flex-wrap items-center gap-1.5">
             <span className="text-label-lg font-semibold text-on-surface leading-snug break-words">
               {title}
             </span>
@@ -126,7 +126,7 @@ export function TransactionItem({ transaction, index = 0, accountId }: Transacti
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.8 }}
                   transition={{ type: 'spring', stiffness: 450, damping: 20 }}
-                  className="text-[10px] uppercase tracking-wider font-extrabold bg-secondary-fixed text-on-secondary-fixed px-1.5 py-0.5 rounded-full shadow-sm"
+                  className="text-[0.875rem] uppercase tracking-wider font-extrabold bg-secondary-fixed text-on-secondary-fixed px-1.5 py-0.5 rounded-full shadow-sm"
                 >
                   Nuevo
                 </motion.span>
@@ -140,14 +140,14 @@ export function TransactionItem({ transaction, index = 0, accountId }: Transacti
       </span>
 
       {/* Amount & Equivalent */}
-      <span className="text-right shrink-0 ml-2">
+      <span className="max-w-full break-words text-right">
         <span className={cn('block text-label-lg leading-tight', amountColor)}>
           {isHidden
             ? '••••••'
             : `${amountPrefix}${formatCurrency(transaction.amount, transaction.currency)}`}
         </span>
         {!isHidden && transaction.equivalent_amount && (
-          <p className="text-[11px] text-on-surface-variant font-medium leading-tight mt-0.5">
+          <p className="text-[0.875rem] text-on-surface-variant font-medium leading-tight mt-0.5">
             ≈ {formatCurrency(transaction.equivalent_amount, transaction.currency === 'VES' ? 'USD' : 'VES')}
           </p>
         )}

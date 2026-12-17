@@ -24,6 +24,12 @@ En cada revisión decidir si se repite, corrige o amplía el piloto. Anotar el m
 - La suite local aprobó 151 pruebas, lint y build. Los controles de CI de #49 a #52 pasaron al cierre de esta revisión.
 - Las pruebas usaron datos sintéticos. La conciliación del fundador, las sesiones con participantes y la validación en teléfono físico siguen pendientes.
 
+## Legibilidad y texto ampliado
+
+- La escala tipográfica usa unidades relativas y las etiquetas pequeñas de los formularios se ampliaron. La navegación se adapta cuando el espacio disponible disminuye.
+- Chrome verificó navegación y guardado con texto al 200 % a 320 y 390 píxeles. Se revisaron nueve diálogos con texto ampliado y se repitió el análisis automatizado de accesibilidad en las pantallas y diálogos principales a 390 y 1280 píxeles.
+- La lectura con tecnologías de asistencia y la usabilidad con personas mayores siguen pendientes de validación humana.
+
 ## Evidencia pendiente del piloto
 
 - #13 del plan de validación requiere 14 días de conciliación del fundador por cuenta y moneda.

@@ -45,10 +45,10 @@ export function RateEditor({
     <div className="rounded-[20px] border border-hairline bg-white p-3 shadow-pop">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">
+          <p className="text-[0.875rem] font-semibold uppercase tracking-[0.14em] text-muted">
             Tasa del movimiento
           </p>
-          <p className="mt-0.5 text-[11.5px] text-muted">
+          <p className="mt-0.5 text-[0.875rem] text-muted">
             {isCustom
               ? 'Editada solo para este movimiento'
               : `${isStale ? 'Última tasa guardada' : 'BCV'} · ${formatEffectiveDate(effectiveDate)}`}
@@ -59,7 +59,7 @@ export function RateEditor({
           onClick={onReset}
           disabled={!isCustom}
           className={cn(
-            'rounded-full px-2 py-1 text-[11px] font-medium transition-colors',
+            'rounded-full px-2 py-1 text-[0.875rem] font-medium transition-colors',
             isCustom
               ? 'text-primary font-semibold hover:bg-primary-fixed/30'
               : 'cursor-default text-muted/35'
@@ -75,7 +75,7 @@ export function RateEditor({
           valid ? 'border-transparent' : 'border-error/40'
         )}
       >
-        <span className="shrink-0 text-[12px] font-medium text-on-surface-variant">1 USD =</span>
+        <span className="shrink-0 text-[0.875rem] font-medium text-on-surface-variant">1 USD =</span>
         <input
           autoFocus
           inputMode="decimal"
@@ -89,13 +89,13 @@ export function RateEditor({
           }}
           onFocus={(event) => event.currentTarget.select()}
           aria-label="Tasa BCV: bolívares por dólar"
-          className="w-full min-w-0 bg-transparent text-[19px] font-semibold tracking-[-0.01em] text-on-surface outline-none tnum"
+          className="w-full min-w-0 bg-transparent text-[1.1875rem] font-semibold tracking-[-0.01em] text-on-surface outline-none tnum"
         />
-        <span className="shrink-0 text-[12px] font-medium text-on-surface-variant">VES</span>
+        <span className="shrink-0 text-[0.875rem] font-medium text-on-surface-variant">VES</span>
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-3">
-        <p className="text-[10.5px] leading-4 text-on-surface-variant/80">
+        <p className="text-[0.875rem] leading-4 text-on-surface-variant/80">
           No modifica la tasa global de Finly.
         </p>
         <button
@@ -103,7 +103,7 @@ export function RateEditor({
           onClick={apply}
           disabled={!valid}
           className={cn(
-            'shrink-0 rounded-full px-3.5 py-1.5 text-[11.5px] font-bold transition-all',
+            'shrink-0 rounded-full px-3.5 py-1.5 text-[0.875rem] font-bold transition-all',
             valid
               ? 'bg-secondary-fixed text-on-secondary-fixed shadow-sm hover:bg-[#D2FF62] active:scale-95'
               : 'cursor-not-allowed bg-surface-container-low text-on-surface-variant/40'

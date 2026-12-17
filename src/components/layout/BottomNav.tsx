@@ -7,6 +7,7 @@ import {
   PiggyBank,
   PieChart,
   Plus,
+  Menu,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -28,8 +29,8 @@ export function BottomNav() {
   const { openAddTransaction } = useUIStore()
 
   return (
-    <div className="fixed bottom-0 w-full z-50 pointer-events-none pb-safe">
-      <div className="px-margin pb-3 flex justify-center">
+    <div className="finly-nav fixed bottom-0 w-full z-50 pointer-events-none pb-safe">
+      <div className="finly-nav-full px-margin pb-3 flex justify-center">
         <div className="relative w-full max-w-md bg-surface-container-lowest/90 backdrop-blur-xl rounded-full shadow-nav pointer-events-auto px-1 py-2">
           <nav className="flex items-center justify-around relative">
             {/* Left 2 items */}
@@ -120,6 +121,31 @@ export function BottomNav() {
             })}
           </nav>
         </div>
+      </div>
+      <div className="finly-nav-compact relative mx-3 mb-3 items-center justify-between gap-3 rounded-2xl bg-surface-container-lowest p-2 shadow-nav pointer-events-auto">
+        <details className="relative" onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.currentTarget.open = false
+            event.currentTarget.querySelector('summary')?.focus()
+          }
+        }}>
+          <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-[8px] rounded-xl px-[8px] text-label-sm font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <Menu aria-hidden="true" className="h-[20px] w-[20px] shrink-0" /> Menú
+          </summary>
+          <nav aria-label="Secciones" className="absolute bottom-full left-0 mb-2 flex max-h-[55vh] w-max max-w-[85vw] flex-col overflow-y-auto rounded-2xl bg-surface-container-lowest p-2 shadow-nav">
+            {NAV_ITEMS.map(({ path, label, icon: Icon }) => (
+              <NavLink key={path} to={path} end={path === '/'}
+                onClick={(event) => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false }}
+                className={({ isActive }) => `flex min-h-[48px] items-center gap-3 rounded-xl px-3 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${isActive ? 'text-primary' : 'text-on-surface'}`}>
+                <Icon aria-hidden="true" className="h-5 w-5 shrink-0" /> {label}
+              </NavLink>
+            ))}
+          </nav>
+        </details>
+        <button type="button" onClick={openAddTransaction} aria-label="Registrar nuevo movimiento"
+          className="flex min-h-[48px] items-center gap-[8px] rounded-xl bg-secondary-fixed px-[8px] text-label-sm font-bold text-on-secondary-fixed focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+          <Plus aria-hidden="true" className="h-[20px] w-[20px] shrink-0" /> Registrar
+        </button>
       </div>
     </div>
   )

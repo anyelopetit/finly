@@ -69,7 +69,7 @@ export function PlusSheet() {
               <div className="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-secondary-fixed/20 blur-2xl" />
               <div className="relative flex items-start justify-between gap-3">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary-fixed/20 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-secondary-fixed">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary-fixed/20 px-2.5 py-1 text-[0.875rem] font-bold uppercase tracking-wider text-secondary-fixed">
                     <Crown className="h-3.5 w-3.5" />
                     Finly Plus
                   </span>
@@ -131,7 +131,7 @@ export function PlusSheet() {
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+                  <label className="flex items-center gap-1.5 text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant">
                     <KeyRound className="h-3.5 w-3.5" />
                     Código de activación
                   </label>
@@ -158,13 +158,13 @@ export function PlusSheet() {
                       Activar
                     </button>
                   </div>
-                  {error && <p className="text-[12px] font-medium text-error">{error}</p>}
+                  {error && <p className="text-[0.875rem] font-medium text-error">{error}</p>}
                   {success && (
-                    <p className="text-[12px] font-medium text-secondary-fixed-variant">
+                    <p className="text-[0.875rem] font-medium text-secondary-fixed-variant">
                       ¡Listo! Plus quedó activo en este dispositivo.
                     </p>
                   )}
-                  <p className="text-[11.5px] leading-4 text-on-surface-variant/80">
+                  <p className="text-[0.875rem] leading-4 text-on-surface-variant/80">
                     La activación es local y sin cuentas: el código se valida en tu teléfono. No
                     enviamos tus datos a ningún servidor.
                   </p>

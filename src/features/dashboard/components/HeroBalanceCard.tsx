@@ -136,7 +136,7 @@ export function HeroBalanceCard({
       <div className="relative z-20 my-3">
         {hasPending && <p className="text-label-sm text-surface-container-high">Disponible</p>}
         <div className="flex items-baseline gap-2 flex-wrap">
-          <span className="text-display tracking-tight text-white font-bold tabular-nums">
+          <span className="max-w-full break-words text-display tracking-tight text-white font-bold tabular-nums">
             {unconfigured ? '—' : isHidden ? '••••••' : formatCurrency(balance, currency)}
           </span>
           <div className="relative">
@@ -195,7 +195,7 @@ export function HeroBalanceCard({
           {pending.incoming > 0 && <p>{isHidden ? '••••••' : formatMinor(pending.incoming, currency)} por acreditar</p>}
         </div>}
         {unconfigured ? (
-          <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-label-sm text-surface-container-high">
               Configura tu saldo inicial para activar tu balance real.
             </p>
@@ -246,13 +246,13 @@ export function HeroBalanceCard({
                 {activeAccount ? (
                   <div className="pt-3 grid grid-cols-2 gap-2 text-xs">
                     <div className="rounded-xl bg-white/5 px-3 py-2">
-                      <span className="block text-[10px] text-white/60 uppercase font-semibold">
+                      <span className="block text-[0.875rem] text-white/60 uppercase font-semibold">
                         Moneda nativa
                       </span>
                       <span className="font-bold text-white">{activeAccount.currency}</span>
                     </div>
                     <div className="rounded-xl bg-white/5 px-3 py-2">
-                      <span className="block text-[10px] text-white/60 uppercase font-semibold">
+                      <span className="block text-[0.875rem] text-white/60 uppercase font-semibold">
                         Saldo actual
                       </span>
                       <span className="font-bold text-white tabular-nums">
@@ -260,7 +260,7 @@ export function HeroBalanceCard({
                       </span>
                     </div>
                     <div className="rounded-xl bg-white/5 px-3 py-2">
-                      <span className="block text-[10px] text-white/60 uppercase font-semibold">
+                      <span className="block text-[0.875rem] text-white/60 uppercase font-semibold">
                         Equivalente USD
                       </span>
                       <span className="font-bold text-white tabular-nums">
@@ -268,7 +268,7 @@ export function HeroBalanceCard({
                       </span>
                     </div>
                     <div className="rounded-xl bg-white/5 px-3 py-2">
-                      <span className="block text-[10px] text-white/60 uppercase font-semibold">
+                      <span className="block text-[0.875rem] text-white/60 uppercase font-semibold">
                         Participación
                       </span>
                       <span className="font-bold text-secondary-fixed tabular-nums">
@@ -293,7 +293,7 @@ export function HeroBalanceCard({
                             />
                           ))}
                         </div>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] tabular-nums">
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[0.875rem] tabular-nums">
                           {distribution.map((seg) => (
                             <div key={seg.currency} className="flex items-center gap-1.5">
                               <span

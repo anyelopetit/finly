@@ -64,7 +64,7 @@ export function DatePanel({ date, time, onDate, onTime, onClose }: DatePanelProp
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <p className="text-[13px] font-semibold capitalize tracking-[-0.01em] text-ink">
+        <p className="text-[0.875rem] font-semibold capitalize tracking-[-0.01em] text-ink">
           {format(view, "MMMM 'de' yyyy", { locale: es })}
         </p>
         <button
@@ -81,7 +81,7 @@ export function DatePanel({ date, time, onDate, onTime, onClose }: DatePanelProp
         {WEEKDAYS.map((day) => (
           <span
             key={day}
-            className="py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted/70"
+            className="py-1 text-[0.875rem] font-semibold uppercase tracking-[0.06em] text-muted/70"
           >
             {day}
           </span>
@@ -101,7 +101,7 @@ export function DatePanel({ date, time, onDate, onTime, onClose }: DatePanelProp
                 if (!isSameMonth(day, view)) setView(startOfMonth(day))
               }}
               className={cn(
-                'relative mx-auto grid h-9 w-9 place-items-center rounded-full text-[12.5px] font-medium transition-colors duration-100',
+                'relative mx-auto grid h-9 w-9 place-items-center rounded-full text-[0.875rem] font-medium transition-colors duration-100',
                 isSelected && 'bg-primary font-bold text-white shadow-sm',
                 !isSelected && outside && 'text-on-surface-variant/40 hover:bg-surface-container-low',
                 !isSelected && !outside && 'text-on-surface hover:bg-surface-container-low',
@@ -125,7 +125,7 @@ export function DatePanel({ date, time, onDate, onTime, onClose }: DatePanelProp
             onDate(format(today, 'yyyy-MM-dd'))
             setView(startOfMonth(today))
           }}
-          className="rounded-full bg-surface-container-low px-2.5 py-1 text-[11px] font-semibold text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+          className="rounded-full bg-surface-container-low px-2.5 py-1 text-[0.875rem] font-semibold text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
         >
           Hoy
         </button>
@@ -136,7 +136,7 @@ export function DatePanel({ date, time, onDate, onTime, onClose }: DatePanelProp
             onDate(format(yesterday, 'yyyy-MM-dd'))
             setView(startOfMonth(yesterday))
           }}
-          className="rounded-full bg-surface-container-low px-2.5 py-1 text-[11px] font-semibold text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+          className="rounded-full bg-surface-container-low px-2.5 py-1 text-[0.875rem] font-semibold text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
         >
           Ayer
         </button>
@@ -150,7 +150,7 @@ export function DatePanel({ date, time, onDate, onTime, onClose }: DatePanelProp
                 value={time ?? ''}
                 onChange={(event) => onTime(event.target.value || null)}
                 aria-label="Hora del movimiento"
-                className="w-[72px] bg-transparent py-1 text-[11.5px] font-medium text-on-surface outline-none tnum"
+                className="w-[72px] bg-transparent py-1 text-[0.875rem] font-medium text-on-surface outline-none tnum"
               />
               <button
                 type="button"
@@ -165,7 +165,7 @@ export function DatePanel({ date, time, onDate, onTime, onClose }: DatePanelProp
             <button
               type="button"
               onClick={toggleTime}
-              className="flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+              className="flex items-center gap-1 rounded-full px-2 py-1 text-[0.875rem] font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
             >
               <Clock3 className="h-3 w-3" />
               Añadir hora
@@ -174,7 +174,7 @@ export function DatePanel({ date, time, onDate, onTime, onClose }: DatePanelProp
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full bg-secondary-fixed text-on-secondary-fixed px-3.5 py-1.5 text-[11px] font-bold shadow-sm hover:bg-[#D2FF62]"
+            className="rounded-full bg-secondary-fixed text-on-secondary-fixed px-3.5 py-1.5 text-[0.875rem] font-bold shadow-sm hover:bg-[#D2FF62]"
           >
             Listo
           </button>
