@@ -1,7 +1,7 @@
 import { useDialogFocus } from './useDialogFocus'
 import { useState } from 'react'
 import { useDataStore } from '@/store/dataStore'
-import { fromMinor, toMinor } from '@/lib/money'
+import { fromMinor, MAX_AMOUNT, parseDecimalInput, toMinor } from '@/lib/money'
 
 export function EditExpenseDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const form = useDialogFocus(onClose)
@@ -15,9 +15,14 @@ export function EditExpenseDialog({ id, onClose }: { id: string; onClose: () => 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (saving) return
+    const value = parseDecimalInput(amount)
+    if (value === null || value <= 0 || value > MAX_AMOUNT) {
+      setError('Escribe un monto válido con hasta dos decimales.')
+      return
+    }
     try {
       setSaving(true)
-      await updateTransaction(id, { amount: toMinor(Number(amount)), category_id: categoryId }, confirmed)
+      await updateTransaction(id, { amount: toMinor(value), category_id: categoryId }, confirmed)
       onClose()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo editar el gasto') }
     finally { setSaving(false) }
@@ -27,7 +32,7 @@ export function EditExpenseDialog({ id, onClose }: { id: string; onClose: () => 
       className="w-full max-w-md space-y-4 rounded-3xl bg-white p-5 text-ink">
       <h2 className="text-xl font-bold">Editar gasto</h2>
       <label className="block text-sm font-semibold">Monto {transaction.currency}
-        <input required type="number" min="0.01" step="0.01" value={amount}
+        <input required type="text" inputMode="decimal" value={amount}
           onChange={(e) => { setAmount(e.target.value); setConfirmed(false); setError('') }} className="mt-1 w-full rounded-xl border p-2" />
       </label>
       <label className="block text-sm font-semibold">Categoría

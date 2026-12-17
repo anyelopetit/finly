@@ -5,7 +5,7 @@ import { useDialogFocus } from '@/components/common/useDialogFocus'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { financialProfileAmounts } from '@/lib/financialProfile'
-import { fromMinor, MAX_AMOUNT } from '@/lib/money'
+import { fromMinor, MAX_AMOUNT, parseDecimalInput } from '@/lib/money'
 import type { FinancialPriority } from '@/types'
 
 const priorities: { value: FinancialPriority; label: string }[] = [
@@ -30,7 +30,10 @@ function CalibrationForm({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState(1)
   const [error, setError] = useState('')
   const dialog = useDialogFocus<HTMLElement>(onClose)
-  const valid = (value: string) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_AMOUNT
+  const valid = (value: string) => {
+    const amount = parseDecimalInput(value)
+    return amount !== null && amount <= MAX_AMOUNT
+  }
   const next = () => {
     if (!valid(step === 1 ? income : expenses)) { setError('Escribe un monto válido, mayor o igual a cero.'); return }
     setError(''); setStep(step + 1)
@@ -43,13 +46,13 @@ function CalibrationForm({ onClose }: { onClose: () => void }) {
       <p className="font-semibold text-primary">Paso {step} de 3</p>
       {step === 1 && <>
         <h3 className="text-headline-sm font-bold">¿Cuánto recibes al mes?</h3>
-        <Input label={`Ingreso mensual estimado (${activeCurrency})`} type="number" min="0" step="any" inputMode="decimal"
+        <Input label={`Ingreso mensual estimado (${activeCurrency})`} inputMode="decimal"
           value={income} onChange={(e) => setIncome(e.target.value)} />
         <p className="text-body-sm text-on-surface-variant">Puedes escribir una estimación o cero.</p>
       </>}
       {step === 2 && <>
         <h3 className="text-headline-sm font-bold">¿Cuánto necesitas para lo básico?</h3>
-        <Input label={`Gastos básicos al mes (${activeCurrency})`} type="number" min="0" step="any" inputMode="decimal"
+        <Input label={`Gastos básicos al mes (${activeCurrency})`} inputMode="decimal"
           value={expenses} onChange={(e) => setExpenses(e.target.value)} />
         <p className="text-body-sm text-on-surface-variant">Incluye vivienda, comida, servicios y salud.</p>
       </>}
@@ -72,7 +75,7 @@ function CalibrationForm({ onClose }: { onClose: () => void }) {
           {step === 1 ? 'Cancelar' : 'Atrás'}
         </Button>
         <Button fullWidth onClick={() => step < 3 ? next() : (updateProfile({
-          monthly_estimated_income: Number(income), monthly_fixed_expenses: Number(expenses),
+          monthly_estimated_income: parseDecimalInput(income)!, monthly_fixed_expenses: parseDecimalInput(expenses)!,
           financial_profile_currency: activeCurrency, financial_priority: priority, is_financial_profile_calibrated: true,
         }), onClose())}>{step === 3 ? 'Guardar datos' : 'Continuar'}</Button>
       </div>

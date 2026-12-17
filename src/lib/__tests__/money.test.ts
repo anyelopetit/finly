@@ -8,12 +8,22 @@ import {
   formatMoneyRaw,
   fromMinor,
   parseRateInput,
+  parseDecimalInput,
   roundMoney,
   sanitizeEntry,
   toMinor,
 } from '@/lib/money'
 
 describe('money.ts — unidades menores y aritmética exacta', () => {
+  it('lee coma o punto decimal sin interpretar entradas ambiguas', () => {
+    expect(parseDecimalInput('12,50')).toBe(12.5)
+    expect(parseDecimalInput('12.50')).toBe(12.5)
+    expect(parseDecimalInput('919,8227', 6)).toBe(919.8227)
+    expect(parseDecimalInput('-12,50', 2, true)).toBe(-12.5)
+    for (const value of ['', '1.528,55', '1,528.55', '1e3', '12,345', '-1', 'abc12']) {
+      expect(parseDecimalInput(value)).toBeNull()
+    }
+  })
   it('convierte entre unidades mayores y menores sin ruido de punto flotante', () => {
     expect(toMinor(0.1 + 0.2)).toBe(30)
     expect(toMinor(19.99)).toBe(1999)

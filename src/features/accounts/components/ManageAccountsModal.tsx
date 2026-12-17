@@ -14,6 +14,7 @@ import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
 import { useDialogFocus } from '@/components/common/useDialogFocus'
 import { ACCOUNT_CURRENCIES, currencyMeta, formatMinor } from '@/lib/currency'
 import { convertMinor } from '@/lib/fx'
+import { MAX_AMOUNT, parseDecimalInput } from '@/lib/money'
 import {
   calculateAccountBalances,
   getAccountIconComponent,
@@ -51,6 +52,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
   const [provider, setProvider] = useState('')
   const [type, setType] = useState<AccountType>('cash')
   const [initialBalance, setInitialBalance] = useState('')
+  const [balanceError, setBalanceError] = useState('')
   const [accountNumber, setAccountNumber] = useState('')
   const [color, setColor] = useState('#4D6700')
   const [icon, setIcon] = useState('Banknote')
@@ -108,6 +110,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
     setType('bank_ve')
     setCurrency('USD')
     setInitialBalance('')
+    setBalanceError('')
     setAccountNumber('')
     setColor('#5D39AE')
     setIcon('Wallet')
@@ -116,13 +119,18 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
+    const balance = initialBalance.trim() ? parseDecimalInput(initialBalance, 2, true) : 0
+    if (balance === null || Math.abs(balance) > MAX_AMOUNT) {
+      setBalanceError('Escribe un saldo válido con hasta dos decimales.')
+      return
+    }
 
     const newAcc = addAccount({
       name,
       provider: provider || name,
       type,
       currency,
-      initial_balance: parseFloat(initialBalance) || 0,
+      initial_balance: balance,
       color,
       icon,
       account_number: accountNumber || undefined,
@@ -419,13 +427,13 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                         Saldo inicial ({currency})
                       </label>
                       <input
-                        type="number"
-                        step="any"
+                        inputMode="decimal"
                         value={initialBalance}
-                        onChange={(e) => setInitialBalance(e.target.value)}
-                        placeholder="0.00"
+                        onChange={(e) => { setInitialBalance(e.target.value); setBalanceError('') }}
+                        placeholder="0,00"
                         className="w-full px-3 py-2 rounded-xl bg-surface-container-lowest border border-hairline text-body-sm text-on-surface focus:outline-none focus:border-primary font-numeric"
                       />
+                      {balanceError && <p role="alert" className="text-error">{balanceError}</p>}
                     </div>
 
                     <div>

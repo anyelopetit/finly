@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/Input'
 import { ManageAccountsModal } from '@/features/accounts/components/ManageAccountsModal'
 import { useDataStore } from '@/store/dataStore'
 import type { Profile } from '@/types'
+import { parseDecimalInput } from '@/lib/money'
 
 interface ProfileFormProps {
   profile: Profile
@@ -45,8 +46,8 @@ export function ProfileForm({ profile, exchangeRate, onSave }: ProfileFormProps)
         </summary>
         <form className="space-y-3 pb-2" onSubmit={(event) => {
           event.preventDefault()
-          const rate = Number(rateInput ?? exchangeRate)
-          if (!Number.isFinite(rate) || rate <= 0) {
+          const rate = parseDecimalInput(rateInput ?? String(exchangeRate), 6)
+          if (rate === null || rate <= 0) {
             setRateError('Escribe una tasa mayor que cero.')
             return
           }
@@ -55,7 +56,7 @@ export function ProfileForm({ profile, exchangeRate, onSave }: ProfileFormProps)
           setRateInput(null)
         }}>
           <p className="text-body-sm text-on-surface-variant">La tasa manual se usará para nuevas conversiones. Los movimientos anteriores conservan su tasa.</p>
-          <Input label="Bolívares por 1 USD" type="number" min="0.000001" step="any"
+          <Input label="Bolívares por 1 USD" inputMode="decimal"
             value={rateInput ?? String(exchangeRate)} onChange={(event) => setRateInput(event.target.value)} />
           {rateError && <p role="alert" className="text-error">{rateError}</p>}
           <Button type="submit" fullWidth>Guardar tasa</Button>

@@ -19,6 +19,16 @@ export const fromMinor = (minor: number): number => {
   return minor / MINOR_SCALE
 }
 
+/** Lee un decimal sin separadores de miles para evitar montos ambiguos. */
+export const parseDecimalInput = (raw: string, decimals = 2, signed = false): number | null => {
+  const value = raw.trim()
+  if (!/^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(value) || (!signed && value.startsWith('-'))) return null
+  const fraction = value.split(/[.,]/)[1] ?? ''
+  if (fraction.length > decimals) return null
+  const parsed = Number(value.replace(',', '.'))
+  return Number.isFinite(parsed) ? parsed : null
+}
+
 /** Formats a minor-unit value without a currency symbol. */
 export const formatMinorMoney = (minor: number, digits = 2): string =>
   new Intl.NumberFormat('es-VE', {

@@ -11,7 +11,7 @@ import type { Currency } from '@/types'
 import { ArrowRight, Check, Wallet } from 'lucide-react'
 import { pilotTracker } from '@/lib/pilotMetrics'
 import { PilotConsent } from '@/features/profile/components/PilotConsent'
-import { MAX_AMOUNT } from '@/lib/money'
+import { MAX_AMOUNT, parseDecimalInput } from '@/lib/money'
 import { PwaUpdateNotice } from '@/components/common/PwaUpdateNotice'
 
 export default function OnboardingPage() {
@@ -30,8 +30,8 @@ export default function OnboardingPage() {
   }
 
   const handleFinish = (skipAccount = false) => {
-    const balanceNum = Number(initialBalance.replace(',', '.') || 0)
-    if (!skipAccount && (!Number.isFinite(balanceNum) || Math.abs(balanceNum) > MAX_AMOUNT)) {
+    const balanceNum = initialBalance.trim() ? parseDecimalInput(initialBalance, 2, true) : 0
+    if (!skipAccount && (balanceNum === null || Math.abs(balanceNum) > MAX_AMOUNT)) {
       setBalanceError('Escribe un saldo válido dentro del límite permitido.')
       return
     }
@@ -45,7 +45,7 @@ export default function OnboardingPage() {
         provider: 'Efectivo',
         type: 'cash',
         currency: selectedCurrency,
-        initial_balance: balanceNum,
+        initial_balance: balanceNum ?? 0,
         color: selectedCurrency === 'VES' ? '#E31B23' : '#4D6700',
         icon: selectedCurrency === 'USDT' ? 'Coins' : 'Wallet',
       })
