@@ -7,6 +7,7 @@ import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { useDialogFocus } from '@/components/common/useDialogFocus'
 import { parseDecimalInput } from '@/lib/money'
+import { useDataStore } from '@/store/dataStore'
 
 interface RateHistoryModalProps {
   isOpen: boolean
@@ -27,12 +28,13 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
     lastSyncAt,
     ratesHistory,
     syncRates,
-    setManualRate,
   } = currencyState
+  const saveManualRate = useDataStore((state) => state.saveManualRate)
 
   const [isEditingManual, setIsEditingManual] = useState(false)
   const [manualInput, setManualInput] = useState('')
   const [manualError, setManualError] = useState('')
+  const [savingManual, setSavingManual] = useState(false)
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null)
   const [calcCurrency, setCalcCurrency] = useState<'USD' | 'EUR' | 'USDT'>('USD')
   const [calcForeign, setCalcForeign] = useState('1')
@@ -60,17 +62,23 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
     }
   }
 
-  const handleApplyManual = (e: React.FormEvent) => {
+  const handleApplyManual = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (savingManual) return
     const val = parseDecimalInput(manualInput, 6)
     if (val === null || val <= 0) {
       setManualError('Escribe una tasa válida mayor que cero.')
       return
     }
-    setManualRate(val)
-    setIsEditingManual(false)
-    setManualInput('')
-    setManualError('')
+    setSavingManual(true)
+    try {
+      await saveManualRate(val)
+      setIsEditingManual(false)
+      setManualInput('')
+      setManualError('')
+    } catch (cause) {
+      setManualError(cause instanceof Error ? cause.message : 'No se pudo guardar la tasa.')
+    } finally { setSavingManual(false) }
   }
 
   // Filter USD rates for chronological display
@@ -274,8 +282,8 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
                     onChange={(e) => { setManualInput(e.target.value); setManualError('') }}
                     className="min-w-0 flex-1 px-3 py-1.5 text-sm rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface font-semibold focus:outline-none focus:ring-1 focus:ring-primary"
                   />
-                  <Button type="submit" size="sm" variant="primary">
-                    Guardar
+                  <Button type="submit" size="sm" variant="primary" disabled={savingManual}>
+                    {savingManual ? 'Guardando…' : 'Guardar'}
                   </Button>
                   {manualError && <p role="alert" className="w-full text-error">{manualError}</p>}
                 </form>

@@ -29,7 +29,9 @@ function CalibrationForm({ onClose }: { onClose: () => void }) {
   const [priority, setPriority] = useState<FinancialPriority>(profile.financial_priority ?? 'emergency_fund')
   const [step, setStep] = useState(1)
   const [error, setError] = useState('')
-  const dialog = useDialogFocus<HTMLElement>(onClose)
+  const [saving, setSaving] = useState(false)
+  const close = () => { if (!saving) onClose() }
+  const dialog = useDialogFocus<HTMLElement>(close)
   const valid = (value: string) => {
     const amount = parseDecimalInput(value)
     return amount !== null && amount <= MAX_AMOUNT
@@ -38,8 +40,23 @@ function CalibrationForm({ onClose }: { onClose: () => void }) {
     if (!valid(step === 1 ? income : expenses)) { setError('Escribe un monto válido, mayor o igual a cero.'); return }
     setError(''); setStep(step + 1)
   }
+  const save = async () => {
+    if (saving) return
+    if (step < 3) { next(); return }
+    if (!valid(income) || !valid(expenses)) { setError('Revisa los montos antes de guardar.'); return }
+    setSaving(true)
+    try {
+      await updateProfile({
+        monthly_estimated_income: parseDecimalInput(income)!, monthly_fixed_expenses: parseDecimalInput(expenses)!,
+        financial_profile_currency: activeCurrency, financial_priority: priority, is_financial_profile_calibrated: true,
+      })
+      onClose()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudieron guardar los datos.')
+    } finally { setSaving(false) }
+  }
   return <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-    <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+    <div className="absolute inset-0 bg-black/50" onClick={close} />
     <section ref={dialog} role="dialog" aria-modal="true" aria-label="Configurar mis datos"
       className="relative max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-3xl bg-surface-container-lowest p-6 shadow-2xl">
       <h2 className="text-headline-md font-bold text-on-surface">Configurar mis datos</h2>
@@ -71,13 +88,10 @@ function CalibrationForm({ onClose }: { onClose: () => void }) {
       </>}
       {error && <p role="alert" className="text-error">{error}</p>}
       <div className="flex gap-2">
-        <Button variant="outline" fullWidth onClick={() => { setError(''); if (step === 1) onClose(); else setStep(step - 1) }}>
+        <Button variant="outline" fullWidth disabled={saving} onClick={() => { setError(''); if (step === 1) onClose(); else setStep(step - 1) }}>
           {step === 1 ? 'Cancelar' : 'Atrás'}
         </Button>
-        <Button fullWidth onClick={() => step < 3 ? next() : (updateProfile({
-          monthly_estimated_income: parseDecimalInput(income)!, monthly_fixed_expenses: parseDecimalInput(expenses)!,
-          financial_profile_currency: activeCurrency, financial_priority: priority, is_financial_profile_calibrated: true,
-        }), onClose())}>{step === 3 ? 'Guardar datos' : 'Continuar'}</Button>
+        <Button fullWidth disabled={saving} onClick={() => void save()}>{saving ? 'Guardando…' : step === 3 ? 'Guardar datos' : 'Continuar'}</Button>
       </div>
     </section>
   </div>

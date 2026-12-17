@@ -24,6 +24,7 @@ export default function ProfilePage() {
   const {
     profile,
     updateProfile,
+    saveManualRate,
     isDemoMode,
     setDemoMode,
     clearAllData,
@@ -36,7 +37,7 @@ export default function ProfilePage() {
     obligations,
     obligationEvents,
   } = useDataStore()
-  const { exchangeRate, setManualRate, ratesHistory } = useCurrencyStore()
+  const { exchangeRate, ratesHistory } = useCurrencyStore()
   const [savedNotice, setSavedNotice] = useState(false)
   const [importNotice, setImportNotice] = useState('')
   const [pendingBackup, setPendingBackup] = useState<WorkspaceData | null>(null)
@@ -55,10 +56,10 @@ export default function ProfilePage() {
     setLegalModalOpen(true)
   }
 
-  const handleSave = (updates: Partial<Profile>, newRate?: number) => {
-    if (Object.keys(updates).length) updateProfile(updates)
+  const handleSave = async (updates: Partial<Profile>, newRate?: number) => {
+    if (Object.keys(updates).length) await updateProfile(updates)
     if (newRate != null && newRate > 0) {
-      setManualRate(newRate)
+      await saveManualRate(newRate)
     }
     setSavedNotice(true)
     setTimeout(() => setSavedNotice(false), 2500)
