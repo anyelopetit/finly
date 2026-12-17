@@ -219,8 +219,8 @@ export default function DashboardPage() {
       )}
 
       {accounts.length > 0 && (
-        <div className="flex items-end gap-3">
-          <label className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="min-w-0 flex-[1_1_12rem] space-y-1">
             <span className="block text-body-sm font-semibold text-on-surface">Ver saldo de</span>
             <select
               value={accountContext}
@@ -276,14 +276,14 @@ export default function DashboardPage() {
 
         {/* Filter pills */}
         {hasTransactions && (
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
             {TYPE_FILTERS.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setTypeFilter(item.id)}
                 className={cn(
-                  'rounded-full px-2.5 py-[5px] text-[11.5px] leading-4 font-bold whitespace-nowrap transition-colors cursor-pointer',
+                  'rounded-full px-2.5 py-[5px] text-[0.875rem] font-bold transition-colors cursor-pointer',
                   typeFilter === item.id
                     ? 'bg-primary text-on-primary'
                     : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'

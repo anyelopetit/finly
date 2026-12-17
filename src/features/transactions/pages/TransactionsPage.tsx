@@ -98,8 +98,8 @@ export default function TransactionsPage() {
   return (
     <div className="flex flex-col w-full pb-8 space-y-4 pt-1">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <h1 className="text-headline-lg text-on-surface font-bold tracking-tight">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="min-w-0 max-w-full break-words text-headline-lg text-on-surface font-bold tracking-tight">
           Movimientos
         </h1>
         <Button
@@ -176,7 +176,7 @@ export default function TransactionsPage() {
       )}
 
       {/* Filter Tabs */}
-      <div className="flex p-1 bg-surface-container-low rounded-full">
+      <div className="flex flex-wrap p-1 bg-surface-container-low rounded-3xl">
         {(['all', 'expense', 'income', 'transfer'] as const).map((tab) => {
           const labels = {
             all: 'Todos',
@@ -190,7 +190,7 @@ export default function TransactionsPage() {
               key={tab}
               aria-pressed={isSelected}
               onClick={() => setFilterType(tab)}
-              className={`min-h-12 flex-1 px-1 rounded-full text-label-sm font-bold transition-all cursor-pointer ${
+              className={`min-h-12 flex-[1_1_4.5rem] px-1 rounded-full text-label-sm font-bold transition-all cursor-pointer ${
                 isSelected
                   ? 'bg-surface-container-lowest text-primary shadow-sm'
                   : 'text-on-surface-variant'

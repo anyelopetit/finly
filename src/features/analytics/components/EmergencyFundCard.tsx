@@ -63,7 +63,7 @@ export function EmergencyFundCard({ fund, currency }: EmergencyFundProps) {
             <p className="text-body-sm text-on-surface-variant">Cobertura estimada con el saldo disponible</p>
           </div>
         </div>
-        <span className={`text-[11px] font-bold px-3 py-1 rounded-full border self-start sm:self-auto ${badge.color}`}>
+        <span className={`text-[0.875rem] font-bold px-3 py-1 rounded-full border self-start sm:self-auto ${badge.color}`}>
           {fund.monthsCovered} {fund.monthsCovered === 1 ? 'mes cubierto' : 'meses cubiertos'}
         </span>
       </div>
@@ -73,7 +73,7 @@ export function EmergencyFundCard({ fund, currency }: EmergencyFundProps) {
           <div>
             <div className="flex items-center gap-1.5 text-xs text-on-surface-variant font-medium">
               <span>Costo básico indispensable:</span>
-              <span className="text-[10px] bg-secondary-fixed/40 text-secondary-fixed-variant px-1.5 py-0.2 rounded font-bold">
+              <span className="text-[0.875rem] bg-secondary-fixed/40 text-secondary-fixed-variant px-1.5 py-0.2 rounded font-bold">
                 Referencia
               </span>
             </div>
@@ -91,7 +91,7 @@ export function EmergencyFundCard({ fund, currency }: EmergencyFundProps) {
 
         {/* Progress bar to 3 months */}
         <div className="space-y-1">
-          <div className="flex justify-between text-[11px] font-semibold text-on-surface-variant">
+          <div className="flex justify-between text-[0.875rem] font-semibold text-on-surface-variant">
             <span>Progreso hacia colchón mínimo de 3 meses:</span>
             <span className="font-bold text-on-surface font-numeric">{progressTo3Months}%</span>
           </div>
@@ -103,7 +103,7 @@ export function EmergencyFundCard({ fund, currency }: EmergencyFundProps) {
           </div>
         </div>
 
-        <div className="flex justify-between text-[11px] text-on-surface-variant pt-1 border-t border-outline-variant/10">
+        <div className="flex justify-between text-[0.875rem] text-on-surface-variant pt-1 border-t border-outline-variant/10">
           <span>Meta óptima 6 meses: <strong>{formatCurrency(fund.targetFund6Months, currency)}</strong></span>
           <span>Saldo disponible: <strong>{formatCurrency(fund.currentBalance, currency)}</strong></span>
         </div>

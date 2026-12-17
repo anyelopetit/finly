@@ -19,8 +19,8 @@ export function TopBar({ showLogo = true }: TopBarProps) {
 
   return (
     <>
-      <header className="fixed top-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] pt-safe">
-        <div className="h-16 px-margin flex items-center justify-between gap-2">
+      <header className="finly-header fixed top-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] pt-safe">
+        <div className="finly-header-content h-[64px] px-margin flex items-center justify-between gap-2">
           {/* Brand & Logo with F. and link to home */}
           <Link
             to="/"
@@ -30,7 +30,7 @@ export function TopBar({ showLogo = true }: TopBarProps) {
             {showLogo && (
               <FinlyLogo className="w-8 h-8 shadow-xs transition-transform group-hover:scale-105 active:scale-95" />
             )}
-            <span className="text-headline-sm font-bold text-on-surface tracking-tight group-hover:text-primary transition-colors">
+            <span className="finly-brand-name text-headline-sm font-bold text-on-surface tracking-tight group-hover:text-primary transition-colors">
               Finly
             </span>
           </Link>
@@ -40,17 +40,19 @@ export function TopBar({ showLogo = true }: TopBarProps) {
             whileTap={{ scale: 0.95 }}
             onClick={() => setIsRateModalOpen(true)}
             title="Ver tasas de cambio e historial"
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/30 hover:bg-surface-container transition-all cursor-pointer shadow-xs min-h-[36px]"
+            aria-label={`Ver tasas de cambio, ${rateLabel} ${exchangeRate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.`}
+            className="finly-rate-pill flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/30 hover:bg-surface-container transition-all cursor-pointer shadow-xs min-h-[36px]"
           >
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
                 quote.status === 'stale' || quote.status === 'unavailable' ? 'bg-amber-500' : 'bg-secondary'
               }`}
             />
-            <span className="text-label-sm font-extrabold text-on-surface whitespace-nowrap">
+            <span className="finly-rate-value text-label-sm font-extrabold text-on-surface whitespace-nowrap">
               {rateLabel} {exchangeRate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.
             </span>
-            <TrendingUp className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span className="finly-rate-short text-label-sm font-bold text-on-surface">Tasas</span>
+            <TrendingUp className="finly-rate-trend w-3.5 h-3.5 text-primary shrink-0" />
           </motion.button>
 
           {/* Right actions */}
@@ -105,7 +107,7 @@ export function TopBar({ showLogo = true }: TopBarProps) {
               >
                 <User className="w-4.5 h-4.5 text-on-primary" />
               </motion.div>
-              <span className="hidden text-body-sm font-semibold text-primary min-[380px]:inline">Perfil</span>
+              <span className="finly-profile-label hidden text-body-sm font-semibold text-primary min-[380px]:inline">Perfil</span>
             </Link>
           </div>
         </div>

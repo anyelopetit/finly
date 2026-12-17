@@ -42,6 +42,45 @@
 }
 
 @layer components {
+  .finly-header { container: finly-header / inline-size; }
+  .finly-nav { container: finly-nav / inline-size; }
+  .finly-sheet { container: finly-sheet / inline-size; }
+  .finly-nav-compact { display: none; }
+  .finly-rate-short { display: none; }
+
+  @container finly-header (max-width: 20rem) {
+    .finly-header .finly-header-content { padding-inline: 12px; gap: 8px; }
+    .finly-header .finly-brand-name, .finly-header .finly-profile-label, .finly-header .finly-rate-trend { display: none; }
+    .finly-header-content svg { width: 32px; height: 32px; }
+    .finly-rate-pill { padding: 4px 8px; gap: 4px; }
+    .finly-header-content a[aria-label="Perfil y ajustes"] > div { width: 40px; height: 40px; }
+    .finly-header-content a[aria-label="Perfil y ajustes"] svg { width: 20px; height: 20px; }
+  }
+
+  @container finly-header (max-width: 12rem) {
+    .finly-header .finly-rate-value { display: none; }
+    .finly-header .finly-rate-short { display: inline; }
+  }
+
+  @container finly-nav (max-width: 22rem) {
+    .finly-nav .finly-nav-full { display: none; }
+    .finly-nav .finly-nav-compact { display: flex; margin: 0 12px 8px; padding: 8px; gap: 8px; }
+  }
+
+  @container finly-sheet (max-width: 20rem) {
+    .finly-sheet .finly-sheet-header,
+    .finly-sheet .finly-sheet-body,
+    .finly-sheet .finly-sheet-footer { padding-inline: 16px; }
+    .finly-sheet .finly-movement-types { display: flex; flex-wrap: wrap; border-radius: 16px; }
+    .finly-sheet .finly-movement-types > button { flex: 1 1 auto; min-height: 48px; padding-inline: 8px; }
+    .finly-sheet .finly-movement-currencies { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 16px; }
+    .finly-sheet .finly-sheet-footer button { height: auto; min-height: 56px; padding-block: 8px; }
+  }
+
+  @media (max-width: 600px) {
+    main.finly-main { padding-inline: min(1.25rem, 5vw); }
+  }
+
   /* Tap highlight removal */
   button, a {
     -webkit-tap-highlight-color: transparent;

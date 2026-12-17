@@ -140,7 +140,7 @@ export function LegalPrivacyModal({
                     <AlertTriangle className="w-4 h-4 text-amber-400" />
                     Declaración de Servicios Financieros y Criptoactivos
                   </div>
-                  <p className="text-[11px] leading-normal text-amber-300/90">
+                  <p className="text-[0.875rem] leading-normal text-amber-300/90">
                     Cumplimiento con directrices de Apple App Store (5.1.1(ix)) y Google Play Financial Services Policy.
                   </p>
                 </div>

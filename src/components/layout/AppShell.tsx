@@ -29,8 +29,8 @@ export function AppShell({ children, hideNav = false }: AppShellProps) {
       {!hideNav && <TopBar />}
 
       <main
-        className="flex flex-col relative w-full px-margin pb-28 bg-surface min-h-screen"
-        style={{ paddingTop: hideNav ? 'env(safe-area-inset-top, 0px)' : 'calc(4rem + env(safe-area-inset-top, 0px))' }}
+        className="finly-main flex min-w-0 flex-col relative w-full px-margin pb-28 bg-surface min-h-screen"
+        style={{ paddingTop: hideNav ? 'env(safe-area-inset-top, 0px)' : 'calc(64px + env(safe-area-inset-top, 0px))' }}
       >
         <PwaUpdateNotice />
         <motion.div

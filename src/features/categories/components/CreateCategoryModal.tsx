@@ -186,7 +186,7 @@ export function CreateCategoryModal({
             <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
               {/* Type Switcher */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
+                <label className="block text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
                   Tipo de movimiento
                 </label>
                 <div className="flex rounded-xl bg-surface-container-low p-1 border border-hairline">
@@ -234,7 +234,7 @@ export function CreateCategoryModal({
 
               {/* Color Picker */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-2">
+                <label className="block text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant mb-2">
                   Color distintivo
                 </label>
                 <div className="flex gap-2.5 items-center">
@@ -257,7 +257,7 @@ export function CreateCategoryModal({
 
               {/* Icon Picker */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-2">
+                <label className="block text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant mb-2">
                   Icono representativo
                 </label>
                 <div className="grid grid-cols-6 gap-2 max-h-40 overflow-y-auto p-2 bg-surface-container-low rounded-2xl border border-hairline">

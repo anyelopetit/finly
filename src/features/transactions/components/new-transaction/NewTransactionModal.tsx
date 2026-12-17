@@ -679,17 +679,17 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
         animate={isDesktop ? { opacity: 1, scale: 1, y: 0 } : { y: 0 }}
         exit={isDesktop ? { opacity: 0, scale: 0.985, y: 10 } : { y: '100%' }}
         transition={sheetTransition}
-        className="relative z-10 flex w-full flex-col overflow-hidden rounded-t-[30px] bg-white shadow-sheet outline-none sm:max-w-[472px] sm:rounded-[30px]"
+        className="finly-sheet relative z-10 flex w-full flex-col overflow-hidden rounded-t-[30px] bg-white shadow-sheet outline-none sm:max-w-[472px] sm:rounded-[30px]"
         style={{ maxHeight: isDesktop ? 'min(94vh, 900px)' : 'min(92dvh, 900px)' }}
       >
         <div className="pt-2.5 sm:hidden">
           <div className="sheet-grabber mx-auto" />
         </div>
 
-        <header className="flex shrink-0 items-center justify-between px-5 pb-1 pt-2 sm:pt-4">
+        <header className="finly-sheet-header flex shrink-0 items-center justify-between gap-2 px-5 pb-1 pt-2 sm:pt-4">
           <h2
             id="movement-title"
-            className="text-[19px] font-semibold tracking-[-0.025em] text-ink"
+            className="text-[1.1875rem] font-semibold tracking-[-0.025em] text-ink"
           >
             {hasAccounts ? (isTransfer ? 'Nueva transferencia' : 'Nuevo movimiento') : 'Primero, tu cuenta'}
           </h2>
@@ -699,7 +699,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
             aria-label="Cerrar"
             whileTap={{ scale: 0.92 }}
             transition={{ type: 'spring', stiffness: 520, damping: 34 }}
-            className="grid h-9 w-9 place-items-center rounded-full bg-mist text-muted transition-colors hover:bg-[#ECEAF8] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lav/60"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-mist text-muted transition-colors hover:bg-[#ECEAF8] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lav/60"
           >
             <X className="h-[17px] w-[17px]" strokeWidth={2.2} />
           </motion.button>
@@ -713,7 +713,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
             if (keypadRef.current?.contains(target) || amountRef.current?.contains(target)) return
             setEditing(false)
           }}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-1"
+          className="finly-sheet-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-1"
         >
           {restored && <p role="status" className="mb-2 rounded-xl bg-lav-tint p-3 text-sm font-semibold text-primary">Borrador recuperado en este dispositivo.</p>}
           {!hasAccounts ? (
@@ -721,20 +721,20 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
               <div className="grid h-14 w-14 place-items-center rounded-[20px] bg-lav-soft text-ink">
                 <Wallet className="h-6 w-6" strokeWidth={1.8} />
               </div>
-              <span className="mt-3 rounded-full bg-mist px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+              <span className="mt-3 rounded-full bg-mist px-2.5 py-1 text-[0.875rem] font-bold uppercase tracking-[0.14em] text-muted">
                 Paso 1 de 2
               </span>
-              <h3 className="mt-2 text-[20px] font-semibold tracking-[-0.02em] text-ink">
+              <h3 className="mt-2 text-[1.25rem] font-semibold tracking-[-0.02em] text-ink">
                 Configura tu cuenta principal
               </h3>
-              <p className="mt-1 max-w-[290px] text-[13px] leading-5 text-muted">
+              <p className="mt-1 max-w-[290px] text-[0.875rem] leading-5 text-muted">
                 Para registrar un movimiento necesitas una cuenta. Así Finly sabe de dónde sale o
                 entra el dinero.
               </p>
 
               <div className="mt-4 w-full rounded-2xl border border-hairline bg-lav-tint p-3.5 text-left">
-                <p className="text-[12.5px] font-semibold text-ink">Tu saldo inicial no es un gasto</p>
-                <p className="mt-0.5 text-[11.5px] leading-4 text-muted">
+                <p className="text-[0.875rem] font-semibold text-ink">Tu saldo inicial no es un gasto</p>
+                <p className="mt-0.5 text-[0.875rem] leading-4 text-muted">
                   Es el dinero que ya tienes hoy. Puedes empezar en 0 y actualizarlo cuando quieras.
                 </p>
               </div>
@@ -742,14 +742,14 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
               <button
                 type="button"
                 onClick={() => setIsManageAccountsOpen(true)}
-                className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-accent text-[14px] font-semibold text-ink shadow-[0_10px_24px_-14px_rgba(168,222,30,1)] transition-transform active:scale-[0.99]"
+                className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-accent text-[0.875rem] font-semibold text-ink shadow-[0_10px_24px_-14px_rgba(168,222,30,1)] transition-transform active:scale-[0.99]"
               >
                 Crear mi primera cuenta
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-2 rounded-full px-3 py-2 text-[12px] font-medium text-muted hover:bg-mist hover:text-ink"
+                className="mt-2 rounded-full px-3 py-2 text-[0.875rem] font-medium text-muted hover:bg-mist hover:text-ink"
               >
                 Ahora no
               </button>
@@ -758,7 +758,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
             <>
           {/* Gasto / Ingreso / Transferencia */}
           {!quickLogOpen && !scanOpen && <div
-            className="relative grid grid-cols-3 rounded-full bg-surface-container-low p-1"
+            className="finly-movement-types relative grid grid-cols-3 rounded-full bg-surface-container-low p-1"
             role="tablist"
             aria-label="Tipo de movimiento"
           >
@@ -780,7 +780,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
                   aria-selected={active}
                   onClick={() => changeType(value)}
                   className={cn(
-                    'relative z-10 h-9 rounded-full text-[12.5px] font-bold tracking-[-0.01em] transition-colors duration-150',
+                    'relative z-10 h-9 rounded-full text-[0.875rem] font-bold tracking-[-0.01em] transition-colors duration-150',
                     active
                       ? isExpense
                         ? 'text-white'
@@ -870,7 +870,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
                         if (next) setCurrency(next.currency)
                       }
                     }}
-                    className="max-w-[190px] truncate rounded-lg bg-mist px-2 py-1 text-[12.5px] font-semibold text-ink outline-none"
+                    className="max-w-[190px] truncate rounded-lg bg-mist px-2 py-1 text-[0.875rem] font-semibold text-ink outline-none"
                   >
                     {accounts.map((option) => (
                       <option key={option.id} value={option.id}>
@@ -907,7 +907,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
                 Sale de {fromAccount.name} {formatMoney(sourceTotal ? Number(sourceTotal) : (transferPreview + toMinor(Number(fee) || 0)) / 100)}
                 {' '}{fromAccount.currency} → entra {formatMoney(amountValue)} {toAccount.currency} en {toAccount.name}.
               </p>
-              <details className="rounded-[14px] border border-hairline bg-white px-3 py-2 text-[12px] text-muted">
+              <details className="rounded-[14px] border border-hairline bg-white px-3 py-2 text-[0.875rem] text-muted">
                 <summary className="cursor-pointer font-semibold">Ajustar tasas</summary>
                 {(['usd', 'usdt', 'eur'] as const).map((key) => <label key={key} className="mt-2 flex items-center justify-between">
                   {key.toUpperCase()} en VES
@@ -916,14 +916,14 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
                     className="w-28 rounded-lg bg-mist px-2 py-1 text-right text-ink" />
                 </label>)}
               </details>
-              <label className="flex items-center justify-between rounded-[14px] border border-hairline bg-lav-tint px-3 py-2 text-[12px]">
+              <label className="flex items-center justify-between rounded-[14px] border border-hairline bg-lav-tint px-3 py-2 text-[0.875rem]">
                 <span className="text-muted">Total que salió ({fromAccount.currency})</span>
                 <input type="text" inputMode="decimal" value={sourceTotal}
                   onChange={(event) => setSourceTotal(sanitizeEntry(event.target.value))}
                   placeholder={((transferPreview + (Number(fee) || 0) * 100) / 100).toFixed(2)}
                   className="w-28 rounded-lg bg-white px-2 py-1 text-right font-semibold text-ink outline-none tnum" />
               </label>
-              <label className="flex items-center justify-between rounded-[14px] border border-hairline bg-lav-tint px-3 py-2 text-[12px]">
+              <label className="flex items-center justify-between rounded-[14px] border border-hairline bg-lav-tint px-3 py-2 text-[0.875rem]">
                 <span className="text-muted">Comisión (en {fromAccount.currency})</span>
                 <input
                   type="text"
@@ -935,12 +935,12 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
                 />
               </label>
               {amountValue > 0 && fromAccount.currency !== toAccount.currency && (
-                <p className="text-center text-[11.5px] font-medium text-muted">
+                <p className="text-center text-[0.875rem] font-medium text-muted">
                   Capital de referencia {formatMoney(transferPreview / 100)} {fromAccount.currency} · llegan{' '}
                   {formatMoney(amountValue)} {currencyLabel(toAccount.currency)}
                 </p>
               )}
-              {amountValue > 0 && sourceTotal && <p className="text-center text-[11.5px] text-muted">
+              {amountValue > 0 && sourceTotal && <p className="text-center text-[0.875rem] text-muted">
                 Diferencia por cambio de tasa {formatMoney((toMinor(Number(sourceTotal)) - transferPreview - toMinor(Number(fee) || 0)) / 100)} {fromAccount.currency}
               </p>}
             </div>
@@ -1026,7 +1026,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
               }}
               aria-expanded={panel === 'account'}
               className={cn(
-                'flex h-9 min-w-0 items-center gap-1.5 rounded-full pl-2.5 pr-2 text-[12.5px] font-medium text-ink/75 transition-colors hover:bg-mist',
+                'flex h-9 min-w-0 items-center gap-1.5 rounded-full pl-2.5 pr-2 text-[0.875rem] font-medium text-ink/75 transition-colors hover:bg-mist',
                 panel === 'account' && 'bg-mist'
               )}
             >
@@ -1048,7 +1048,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
               }}
               aria-expanded={panel === 'date'}
               className={cn(
-                'flex h-9 max-w-[170px] items-center gap-1.5 rounded-full pl-2.5 pr-2 text-[12.5px] font-medium text-ink/75 transition-colors hover:bg-mist',
+                'flex h-9 max-w-[170px] items-center gap-1.5 rounded-full pl-2.5 pr-2 text-[0.875rem] font-medium text-ink/75 transition-colors hover:bg-mist',
                 panel === 'date' && 'bg-mist'
               )}
             >
@@ -1217,7 +1217,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
         </div>
 
         <footer
-          className={cn('shrink-0 bg-white px-5 pt-2', (!hasAccounts || quickLogOpen || scanOpen) && 'hidden')}
+          className={cn('finly-sheet-footer shrink-0 bg-white px-5 pt-2', (!hasAccounts || quickLogOpen || scanOpen) && 'hidden')}
           style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
         >
           <motion.button
@@ -1228,7 +1228,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
             transition={{ type: 'spring', stiffness: 520, damping: 34 }}
             className={cn(
               'relative flex h-[56px] w-full items-center justify-center gap-2 overflow-hidden rounded-[20px]',
-              'bg-secondary-fixed text-[15px] font-bold tracking-[-0.01em] text-on-secondary-fixed',
+              'bg-secondary-fixed text-[0.9375rem] font-bold tracking-[-0.01em] text-on-secondary-fixed',
               'shadow-fab glow-lime',
               'transition-colors duration-200 hover:bg-[#D2FF62] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-fixed focus-visible:ring-offset-2',
               saved && 'pointer-events-none'

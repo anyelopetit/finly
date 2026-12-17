@@ -176,11 +176,11 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
+            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 sm:px-6">
               {/* Accounts List */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+                  <span className="text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant">
                     Cuentas activas ({accounts.length})
                   </span>
                   {!isCreating && (
@@ -205,23 +205,23 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                         key={acc.id}
                         onClick={() => onSelectAccount && onSelectAccount(acc)}
                         className={cn(
-                          'group flex items-center justify-between p-3.5 rounded-2xl border border-hairline bg-surface-container-low/40 hover:bg-surface-container-low hover:border-outline-variant transition-all',
+                          'group flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl border border-hairline bg-surface-container-low/40 hover:bg-surface-container-low hover:border-outline-variant transition-all',
                           onSelectAccount && 'cursor-pointer'
                         )}
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex min-w-0 max-w-full items-center gap-3">
                           <div
                             className="w-10 h-10 rounded-xl grid place-items-center text-white shadow-sm flex-shrink-0"
                             style={{ backgroundColor: acc.color || '#5D39AE' }}
                           >
                             <IconComp className="h-5 w-5" />
                           </div>
-                          <div>
-                            <div className="flex items-center gap-2">
+                          <div className="min-w-0 break-words">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="text-body-md font-bold text-on-surface">{acc.name}</span>
                               <span
                                 className={cn(
-                                  'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full',
+                                  'text-[0.875rem] font-bold uppercase px-1.5 py-0.5 rounded-full',
                                   acc.currency === 'USD'
                                     ? 'bg-secondary-fixed/50 text-secondary-fixed-variant'
                                     : 'bg-primary-fixed/50 text-primary'
@@ -236,8 +236,8 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3 text-right">
-                          <div>
+                        <div className="flex max-w-full flex-wrap items-center gap-3 text-right">
+                          <div className="min-w-0 break-words">
                             <p className="text-body-md font-bold text-on-surface font-numeric">
                               {isHidden ? '••••••' : formatMinor(bal, acc.currency)}
                             </p>
@@ -245,7 +245,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                               const refCurrency: Currency = acc.currency === 'VES' ? 'USD' : 'VES'
                               const refMinor = convertMinor(bal, acc.currency, refCurrency, fx)
                               return (
-                                <p className="text-[11px] text-on-surface-variant font-numeric">
+                                <p className="text-[0.875rem] text-on-surface-variant font-numeric">
                                   {isHidden ? '••••••' : `≈ ${formatMinor(refMinor, refCurrency)}`}
                                 </p>
                               )
@@ -281,7 +281,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                   onSubmit={handleSubmit}
                   className="rounded-2xl border border-primary/20 bg-primary-fixed-dim/10 p-4 space-y-4"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-primary font-bold text-label-lg">
                       <Sparkles className="h-4 w-4" />
                       <span>Agregar nueva cuenta</span>
@@ -297,16 +297,17 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
 
                   {/* 1. Currency Tabs (Shown FIRST) */}
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
+                    <label className="block text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
                       1. Moneda de la cuenta
                     </label>
-                    <div className="flex rounded-2xl bg-surface-container-lowest border border-hairline p-1 shadow-xs">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,3.5rem),1fr))] rounded-2xl bg-surface-container-lowest border border-hairline p-1 shadow-xs">
                       {ACCOUNT_CURRENCIES.map((code) => {
                         const isActive = currency === code
                         return (
                           <button
                             key={code}
                             type="button"
+                            aria-pressed={isActive}
                             onClick={() => handleSwitchCurrency(code)}
                             className={cn(
                               'flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-label-md font-bold transition-all',
@@ -317,7 +318,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                                 : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
                             )}
                           >
-                            <span className="text-base">
+                            <span aria-hidden="true" className="text-base">
                               {currencyMeta(code).emoji}
                             </span>
                             <span>{code}</span>
@@ -329,8 +330,8 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
 
                   {/* 2. Alphabetical Payment Methods / Accounts list (Cash always first) */}
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <label className="block text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant">
                         2. Método de pago o banco ({availablePresets.length})
                       </label>
                       <span className="text-xs text-on-surface-variant">Orden alfabético</span>
@@ -377,16 +378,16 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1">
-                                <p className="text-[12px] font-bold truncate leading-tight">
+                                <p className="text-[0.875rem] font-bold truncate leading-tight">
                                   {preset.name}
                                 </p>
                                 {isCash && (
-                                  <span className="text-[9px] bg-secondary-fixed/50 text-secondary-fixed-variant px-1 rounded font-bold">
+                                  <span className="text-[0.875rem] bg-secondary-fixed/50 text-secondary-fixed-variant px-1 rounded font-bold">
                                     Principal
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[10px] text-on-surface-variant truncate">
+                              <p className="text-[0.875rem] text-on-surface-variant truncate">
                                 {preset.description}
                               </p>
                             </div>
@@ -441,7 +442,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                     </div>
                   </div>
 
-                  <div className="flex justify-end gap-2 pt-2">
+                  <div className="flex flex-wrap justify-end gap-2 pt-2">
                     <button
                       type="button"
                       onClick={handleResetForm}

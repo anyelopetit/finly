@@ -65,7 +65,7 @@ export function AccountsCarouselCard() {
                   </div>
                   <span
                     className={cn(
-                      'text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded-full',
+                      'text-[0.875rem] font-bold uppercase px-1.5 py-0.5 rounded-full',
                       acc.currency === 'USD'
                         ? 'bg-secondary-fixed/50 text-secondary-fixed-variant'
                         : 'bg-primary-fixed/50 text-primary'
@@ -77,7 +77,7 @@ export function AccountsCarouselCard() {
 
                 <div>
                   <h3 className="text-body-sm font-bold text-on-surface truncate">{acc.name}</h3>
-                  <p className="text-[11px] text-on-surface-variant truncate">{acc.provider}</p>
+                  <p className="text-[0.875rem] text-on-surface-variant truncate">{acc.provider}</p>
                   <p className="text-body-md font-bold text-on-surface font-numeric mt-1.5">
                     {formatMinor(balance, acc.currency)}
                   </p>
@@ -85,7 +85,7 @@ export function AccountsCarouselCard() {
                     const refCurrency: Currency = acc.currency === 'VES' ? 'USD' : 'VES'
                     const refMinor = convertMinor(balance, acc.currency, refCurrency, fx)
                     return (
-                      <p className="text-[10px] text-on-surface-variant font-numeric">
+                      <p className="text-[0.875rem] text-on-surface-variant font-numeric">
                         ≈ {formatMinor(refMinor, refCurrency)}
                       </p>
                     )
@@ -107,7 +107,7 @@ export function AccountsCarouselCard() {
             <span className="text-label-sm font-bold text-on-surface group-hover:text-primary transition-colors">
               + Cuenta
             </span>
-            <span className="text-[10px] text-on-surface-variant">Binance, Zelle, BDV...</span>
+            <span className="text-[0.875rem] text-on-surface-variant">Binance, Zelle, BDV...</span>
           </button>
         </div>
       </div>

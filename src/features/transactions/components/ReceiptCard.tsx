@@ -115,7 +115,7 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
                 <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
                   Tasa aplicada
                 </span>
-                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-surface-container-highest text-primary">
+                <span className="text-[0.875rem] font-extrabold uppercase px-2 py-0.5 rounded-full bg-surface-container-highest text-primary">
                   {transaction.exchange_rate_source || 'BCV'}
                 </span>
               </div>
@@ -124,7 +124,7 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
                   1 {transaction.currency === 'VES' ? 'USD' : transaction.currency} = {(transaction.currency === 'USDT' ? transaction.market_rate ?? rate : transaction.currency === 'EUR' ? transaction.eur_rate ?? rate : rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} Bs.
                 </span>
                 {rateDateFormatted && (
-                  <span className="text-[11px] text-on-surface-variant">
+                  <span className="text-[0.875rem] text-on-surface-variant">
                     {rateDateFormatted}
                   </span>
                 )}
