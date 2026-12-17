@@ -247,13 +247,20 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
   useEffect(() => {
     const onTab = (event: KeyboardEvent) => {
       if (event.key !== 'Tab' || !sheetRef.current) return
-      const focusable = sheetRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      )
+      const activeDialog = document.activeElement?.closest('[role="dialog"][aria-modal="true"]')
+      if (activeDialog && activeDialog !== sheetRef.current) return
+      const focusable = Array.from(sheetRef.current.querySelectorAll<HTMLElement>(
+        'button, input:not([type="hidden"]), textarea, select, a[href], summary, [tabindex]'
+      )).filter((item) => item.tabIndex >= 0 && !item.matches(':disabled') &&
+        item.getClientRects().length > 0 && getComputedStyle(item).visibility !== 'hidden')
       if (focusable.length === 0) return
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
+      if (!sheetRef.current.contains(document.activeElement) || document.activeElement === sheetRef.current) {
+        event.preventDefault()
+        const target = event.shiftKey ? last : first
+        target.focus()
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault()
         last.focus()
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -547,6 +554,7 @@ function MovementSheet({ onClose, initialType }: { onClose: () => void; initialT
   const keyHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {})
   keyHandlerRef.current = (event: KeyboardEvent) => {
     if (event.defaultPrevented) return
+    if (isCreateCategoryOpen || isManageAccountsOpen) return
     const target = event.target as HTMLElement | null
     const isTypingField =
       target instanceof HTMLElement &&

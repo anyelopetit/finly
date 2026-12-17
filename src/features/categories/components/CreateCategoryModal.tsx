@@ -34,6 +34,7 @@ import {
 import { useDataStore } from '@/store'
 import type { Category, CreateCategoryInput, TransactionType } from '@/types'
 import { cn } from '@/lib/utils'
+import { useDialogFocus } from '@/components/common/useDialogFocus'
 
 interface CreateCategoryModalProps {
   isOpen: boolean
@@ -89,6 +90,7 @@ export function CreateCategoryModal({
   onCategoryCreated,
 }: CreateCategoryModalProps) {
   const { addCategory } = useDataStore()
+  const dialog = useDialogFocus<HTMLDivElement>(onClose, isOpen)
 
   const [name, setName] = useState('')
   const [type, setType] = useState<TransactionType>(defaultType)
@@ -153,6 +155,10 @@ export function CreateCategoryModal({
           />
 
           <motion.div
+            ref={dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Nueva categoría"
             initial={{ opacity: 0, scale: 0.95, y: 15 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -176,6 +182,7 @@ export function CreateCategoryModal({
               <button
                 type="button"
                 onClick={onClose}
+                aria-label="Cerrar categoría"
                 className="grid h-8 w-8 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
               >
                 <X className="h-4 w-4" />
