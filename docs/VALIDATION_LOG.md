@@ -17,6 +17,13 @@ En cada revisión decidir si se repite, corrige o amplía el piloto. Anotar el m
 - La prueba de estrés repitió 60 transferencias con solicitudes duplicadas, editó 30 y comprobó saldos, comisiones y reversión tras rehidratar. Se reproduce con `npm test -- src/lib/__tests__/transferPersistence.test.ts`.
 - Los PR #31 a #48 mantienen sus checks en verde al cierre de esta revisión. La cadena está pendiente de revisión y merge.
 
+## Evidencia técnica adicional · 16 dic 2026
+
+- Los PR #49 a #51 corrigieron filtros, contexto de registro, contraste, zoom y etiquetas de diálogos. Se revisaron siete pantallas y diez diálogos con axe-core en 390×844 y 1280×900.
+- En #52 se verificó la transición entre dos compilaciones de producción en Chrome. Aplazar permitió seguir navegando. Actualizar conservó cuentas, movimientos, transferencias, obligaciones, eventos y tasas. La recarga posterior funcionó sin conexión.
+- La suite local aprobó 151 pruebas, lint y build. Los controles de CI de #49 a #52 pasaron al cierre de esta revisión.
+- Las pruebas usaron datos sintéticos. La conciliación del fundador, las sesiones con participantes y la validación en teléfono físico siguen pendientes.
+
 ## Evidencia pendiente del piloto
 
 - #13 del plan de validación requiere 14 días de conciliación del fundador por cuenta y moneda.
