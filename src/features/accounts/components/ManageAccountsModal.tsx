@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   X,
@@ -53,6 +53,8 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
   const [type, setType] = useState<AccountType>('cash')
   const [initialBalance, setInitialBalance] = useState('')
   const [balanceError, setBalanceError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const requestId = useRef(crypto.randomUUID())
   const [accountNumber, setAccountNumber] = useState('')
   const [color, setColor] = useState('#4D6700')
   const [icon, setIcon] = useState('Banknote')
@@ -111,35 +113,38 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
     setCurrency('USD')
     setInitialBalance('')
     setBalanceError('')
+    requestId.current = crypto.randomUUID()
     setAccountNumber('')
     setColor('#5D39AE')
     setIcon('Wallet')
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return
+    if (!name.trim() || saving) return
     const balance = initialBalance.trim() ? parseDecimalInput(initialBalance, 2, true) : 0
     if (balance === null || Math.abs(balance) > MAX_AMOUNT) {
       setBalanceError('Escribe un saldo válido con hasta dos decimales.')
       return
     }
 
-    const newAcc = addAccount({
-      name,
-      provider: provider || name,
-      type,
-      currency,
-      initial_balance: balance,
-      color,
-      icon,
-      account_number: accountNumber || undefined,
-    })
-
-    handleResetForm()
-    if (onSelectAccount) {
-      onSelectAccount(newAcc)
-    }
+    try {
+      setSaving(true)
+      const newAcc = await addAccount({
+        name,
+        provider: provider || name,
+        type,
+        currency,
+        initial_balance: balance,
+        color,
+        icon,
+        account_number: accountNumber || undefined,
+      }, requestId.current)
+      handleResetForm()
+      onSelectAccount?.(newAcc)
+    } catch (cause) {
+      setBalanceError(cause instanceof Error ? cause.message : 'No se pudo guardar la cuenta.')
+    } finally { setSaving(false) }
   }
 
   return (
@@ -460,10 +465,10 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                     </button>
                     <button
                       type="submit"
-                      disabled={!name.trim()}
+                      disabled={!name.trim() || saving}
                       className="px-5 py-2 rounded-xl bg-primary text-white text-label-md font-bold shadow-md hover:bg-primary/90 disabled:opacity-40 transition-all"
                     >
-                      Guardar Cuenta
+                      {saving ? 'Guardando…' : 'Guardar Cuenta'}
                     </button>
                   </div>
                 </motion.form>
@@ -484,7 +489,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
           {deactivating && <ConfirmActionDialog title="Desactivar cuenta"
             description={`Se intentará desactivar ${deactivating.name}. Si tiene movimientos vinculados, Finly conservará la cuenta.`}
             confirmLabel="Desactivar cuenta" onClose={() => setDeactivating(null)}
-            onConfirm={async () => { deleteAccount(deactivating.id) }} />}
+            onConfirm={async () => { await deleteAccount(deactivating.id) }} />}
         </div>
       )}
     </AnimatePresence>
