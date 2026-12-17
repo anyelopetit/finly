@@ -30,6 +30,13 @@ En cada revisión decidir si se repite, corrige o amplía el piloto. Anotar el m
 - Chrome verificó navegación y guardado con texto al 200 % a 320 y 390 píxeles. Se revisaron nueve diálogos con texto ampliado y se repitió el análisis automatizado de accesibilidad en las pantallas y diálogos principales a 390 y 1280 píxeles.
 - La lectura con tecnologías de asistencia y la usabilidad con personas mayores siguen pendientes de validación humana.
 
+## Revisión del candidato · 16 dic 2026
+
+- El PR #54 corrigió la apertura de la sección legal y el foco al crear una categoría desde el registro. Chrome verificó Tab, Mayús+Tab, Escape y retorno del foco en 390×844 y 1280×900 con datos sintéticos.
+- La suite local aprobó 152 pruebas, lint y build. Los checks de test, secretos y Android del PR #54 pasaron.
+- Se consultó el estado de los PR #31–54. Todos figuraban como integrables y sus checks habían pasado. Se comprobó la ancestría de cada rama con su base y la existencia en Git de las 170 imágenes enlazadas en sus descripciones.
+- La cadena sigue abierta para revisión y merge en orden. La evidencia técnica permite preparar el piloto. La conciliación real de 14 días, las sesiones con diez participantes, la prueba en Android físico y la evaluación de OCR con comprobantes autorizados siguen pendientes. La retención y los pagos reales requieren las cohortes y ofertas previstas en el plan.
+
 ## Evidencia pendiente del piloto
 
 - #13 del plan de validación requiere 14 días de conciliación del fundador por cuenta y moneda.
