@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 import { TopBar } from './TopBar'
 import { BottomNav } from './BottomNav'
 import { StatusNotice } from '@/components/common/StatusNotice'
+import { PwaUpdateNotice } from '@/components/common/PwaUpdateNotice'
 
 interface AppShellProps {
   children: ReactNode
@@ -31,6 +32,7 @@ export function AppShell({ children, hideNav = false }: AppShellProps) {
         className="flex flex-col relative w-full px-margin pb-28 bg-surface min-h-screen"
         style={{ paddingTop: hideNav ? 'env(safe-area-inset-top, 0px)' : 'calc(4rem + env(safe-area-inset-top, 0px))' }}
       >
+        <PwaUpdateNotice />
         <motion.div
           key={location.pathname}
           variants={pageVariants}
