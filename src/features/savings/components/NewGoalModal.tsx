@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { HumanDateInput } from '@/components/common/HumanDateInput'
 import { ObligationDialog } from './ObligationDialog'
+import { MAX_AMOUNT, parseDecimalInput } from '@/lib/money'
 import type { CreateGoalInput, Currency } from '@/types'
 
 interface NewGoalModalProps {
@@ -24,15 +25,15 @@ export function NewGoalModal({ isOpen, onClose, onSave, activeCurrency }: NewGoa
     <p className="mb-3 text-body-md text-on-surface-variant">Elige qué quieres ahorrar y cuánto necesitas.</p>
     <form className="space-y-3" onSubmit={(event) => {
       event.preventDefault()
-      const amount = Number(target)
-      if (!name.trim() || !Number.isFinite(amount) || amount <= 0) { setError('Escribe un nombre y un monto mayor que cero.'); return }
+      const amount = parseDecimalInput(target)
+      if (!name.trim() || amount === null || amount <= 0 || amount > MAX_AMOUNT) { setError('Escribe un nombre y un monto válido mayor que cero.'); return }
       try {
         onSave({ name: name.trim(), emoji, target_amount: amount, currency: activeCurrency, deadline: deadline || undefined })
         setName(''); setEmoji('🎯'); setTarget(''); setDeadline(''); setError(''); onClose()
       } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo guardar la meta.') }
     }}>
       <Input label="Nombre de la meta" placeholder="Ej. Vacaciones" value={name} onChange={(e) => setName(e.target.value)} required />
-      <Input label={`Monto objetivo (${activeCurrency})`} type="number" inputMode="decimal" min="0.01" step="0.01"
+      <Input label={`Monto objetivo (${activeCurrency})`} inputMode="decimal"
         placeholder="500,00" value={target} onChange={(e) => setTarget(e.target.value)} required />
       <details className="rounded-xl bg-surface-container-low p-3">
         <summary className="min-h-10 cursor-pointer font-semibold text-primary">Opciones de la meta</summary>

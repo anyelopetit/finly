@@ -6,6 +6,7 @@ import { X, RefreshCw, TrendingUp, TrendingDown, Calendar, ShieldCheck, AlertCir
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { useDialogFocus } from '@/components/common/useDialogFocus'
+import { parseDecimalInput } from '@/lib/money'
 
 interface RateHistoryModalProps {
   isOpen: boolean
@@ -31,6 +32,7 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
 
   const [isEditingManual, setIsEditingManual] = useState(false)
   const [manualInput, setManualInput] = useState('')
+  const [manualError, setManualError] = useState('')
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null)
   const [calcCurrency, setCalcCurrency] = useState<'USD' | 'EUR' | 'USDT'>('USD')
   const [calcForeign, setCalcForeign] = useState('1')
@@ -38,9 +40,9 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
 
   const activeCalcRate =
     calcCurrency === 'EUR' ? eurRate : calcCurrency === 'USDT' ? usdtRate : exchangeRate
-  const calcForeignNum = parseFloat(calcForeign.replace(',', '.'))
+  const calcForeignNum = parseDecimalInput(calcForeign, 6)
   const calcVesValue =
-    Number.isFinite(calcForeignNum) && calcForeignNum > 0
+    calcForeignNum !== null && calcForeignNum > 0
       ? (calcForeignNum * activeCalcRate).toFixed(2)
       : ''
 
@@ -60,12 +62,15 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
 
   const handleApplyManual = (e: React.FormEvent) => {
     e.preventDefault()
-    const val = parseFloat(manualInput)
-    if (!isNaN(val) && val > 0) {
-      setManualRate(val)
-      setIsEditingManual(false)
-      setManualInput('')
+    const val = parseDecimalInput(manualInput, 6)
+    if (val === null || val <= 0) {
+      setManualError('Escribe una tasa válida mayor que cero.')
+      return
     }
+    setManualRate(val)
+    setIsEditingManual(false)
+    setManualInput('')
+    setManualError('')
   }
 
   // Filter USD rates for chronological display
@@ -218,11 +223,8 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
               </span>
               <div className="flex flex-wrap gap-2 items-center">
                 <input
-                  type="number"
                   inputMode="decimal"
                   aria-label="Monto para convertir"
-                  min="0"
-                  step="any"
                   value={calcForeign}
                   onChange={(e) => setCalcForeign(e.target.value)}
                   placeholder="0.00"
@@ -265,18 +267,17 @@ export function RateHistoryModal({ isOpen, onClose }: RateHistoryModalProps) {
               {isEditingManual && (
                 <form onSubmit={handleApplyManual} className="flex flex-wrap gap-2 pt-1">
                   <input
-                    type="number"
                     inputMode="decimal"
                     aria-label="Tasa manual en bolívares por dólar"
-                    step="0.0001"
                     placeholder="Ej. 925.00"
                     value={manualInput}
-                    onChange={(e) => setManualInput(e.target.value)}
+                    onChange={(e) => { setManualInput(e.target.value); setManualError('') }}
                     className="min-w-0 flex-1 px-3 py-1.5 text-sm rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface font-semibold focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                   <Button type="submit" size="sm" variant="primary">
                     Guardar
                   </Button>
+                  {manualError && <p role="alert" className="w-full text-error">{manualError}</p>}
                 </form>
               )}
             </div>

@@ -49,7 +49,6 @@ export function OnboardingStep3({
 
       <Input
         label={`Saldo inicial en ${meta.short} (opcional)`}
-        type="number"
         inputMode="decimal"
         placeholder="0.00"
         value={initialBalance}
