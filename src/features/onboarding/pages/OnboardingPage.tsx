@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useDataStore } from '@/store/dataStore'
@@ -24,36 +24,44 @@ export default function OnboardingPage() {
   const [accountName, setAccountName] = useState('')
   const [initialBalance, setInitialBalance] = useState('')
   const [balanceError, setBalanceError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const requestId = useRef(crypto.randomUUID())
 
   const chooseCurrency = (currency: Currency) => {
     setSelectedCurrency(currency)
   }
 
-  const handleFinish = (skipAccount = false) => {
+  const handleFinish = async (skipAccount = false) => {
+    if (saving) return
     const balanceNum = initialBalance.trim() ? parseDecimalInput(initialBalance, 2, true) : 0
     if (!skipAccount && (balanceNum === null || Math.abs(balanceNum) > MAX_AMOUNT)) {
       setBalanceError('Escribe un saldo válido dentro del límite permitido.')
       return
     }
-    updateProfile({ primary_currency: selectedCurrency })
-    if (!skipAccount && accounts.length === 0) {
-      const meta = currencyMeta(selectedCurrency)
-      addAccount({
-        name:
-          accountName.trim() ||
-          (selectedCurrency === 'VES' ? 'Cuenta principal Bs.' : 'Cuenta principal'),
-        provider: 'Efectivo',
-        type: 'cash',
-        currency: selectedCurrency,
-        initial_balance: balanceNum ?? 0,
-        color: selectedCurrency === 'VES' ? '#E31B23' : '#4D6700',
-        icon: selectedCurrency === 'USDT' ? 'Coins' : 'Wallet',
-      })
+    try {
+      setSaving(true)
+      updateProfile({ primary_currency: selectedCurrency })
+      if (!skipAccount && accounts.length === 0) {
+        const meta = currencyMeta(selectedCurrency)
+        await addAccount({
+          name: accountName.trim() || (selectedCurrency === 'VES' ? 'Cuenta principal Bs.' : 'Cuenta principal'),
+          provider: 'Efectivo',
+          type: 'cash',
+          currency: selectedCurrency,
+          initial_balance: balanceNum ?? 0,
+          color: selectedCurrency === 'VES' ? '#E31B23' : '#4D6700',
+          icon: selectedCurrency === 'USDT' ? 'Coins' : 'Wallet',
+        }, requestId.current)
+      }
+      setActiveCurrency(selectedCurrency)
+      localStorage.setItem('finly_onboarding_completed', 'true')
+      if (!useDataStore.getState().isDemoMode) pilotTracker.onboardingCompleted()
+      navigate('/')
+    } catch (cause) {
+      setBalanceError(cause instanceof Error ? cause.message : 'No se pudo guardar la cuenta.')
+    } finally {
+      setSaving(false)
     }
-    setActiveCurrency(selectedCurrency)
-    localStorage.setItem('finly_onboarding_completed', 'true')
-    if (!useDataStore.getState().isDemoMode) pilotTracker.onboardingCompleted()
-    navigate('/')
   }
 
   return (
@@ -212,10 +220,11 @@ export default function OnboardingPage() {
             variant="secondary"
             fullWidth
             size="lg"
+            disabled={saving}
             onClick={() => handleFinish(false)}
             className="glow-lime shadow-fab"
           >
-            Empezar
+            {saving ? 'Guardando…' : 'Empezar'}
             <Check className="ml-1 h-5 w-5" strokeWidth={3} />
           </Button>
         )}
@@ -223,6 +232,7 @@ export default function OnboardingPage() {
         {step === 3 && (
           <button
             type="button"
+            disabled={saving}
             onClick={() => handleFinish(true)}
             className="mx-auto block text-[0.875rem] font-medium text-on-surface-variant hover:text-on-surface"
           >

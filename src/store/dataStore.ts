@@ -77,12 +77,12 @@ interface DataState {
   isDemoMode: boolean
 
   // Account Actions
-  addAccount: (input: CreateAccountInput) => Account
-  updateAccount: (id: string, updates: Partial<Account>) => void
-  deleteAccount: (id: string) => void
+  addAccount: (input: CreateAccountInput, requestId?: string) => Promise<Account>
+  updateAccount: (id: string, updates: Partial<Account>) => Promise<void>
+  deleteAccount: (id: string) => Promise<void>
 
   // Category Actions
-  addCategory: (input: CreateCategoryInput) => Category
+  addCategory: (input: CreateCategoryInput, requestId?: string) => Promise<Category>
 
   // Transaction Actions
   addTransaction: (input: CreateTransactionInput) => Transaction
@@ -223,7 +223,7 @@ function serializeCurrentWorkspace() {
   return JSON.stringify({ state: { ...workspace, moneyUnit: 'minor', isDemoMode: state.isDemoMode && !realWorkspaceInDemo }, version: 5 })
 }
 
-type FinancialPatch = Pick<DataState, 'transactions' | 'transfers'> & Partial<Pick<DataState, 'obligations' | 'obligationEvents' | 'goals'>>
+type FinancialPatch = Pick<DataState, 'transactions' | 'transfers'> & Partial<Pick<DataState, 'obligations' | 'obligationEvents' | 'goals' | 'accounts' | 'categories'>>
 function changeFinancialRecords<T>(change: (state: DataState) => {
   patch: FinancialPatch; result: T
 }): Promise<T> {
@@ -233,7 +233,9 @@ function changeFinancialRecords<T>(change: (state: DataState) => {
     if (patch.transactions === state.transactions && patch.transfers === state.transfers &&
       (!patch.obligations || patch.obligations === state.obligations) &&
       (!patch.obligationEvents || patch.obligationEvents === state.obligationEvents) &&
-      (!patch.goals || patch.goals === state.goals)) return result
+      (!patch.goals || patch.goals === state.goals) &&
+      (!patch.accounts || patch.accounts === state.accounts) &&
+      (!patch.categories || patch.categories === state.categories)) return result
     const apply = () => {
       const current = useDataStore.getState()
       skipNextWorkspaceWrite()
@@ -243,6 +245,8 @@ function changeFinancialRecords<T>(change: (state: DataState) => {
         ...(patch.obligations ? { obligations: mergeChanges(state.obligations, patch.obligations, current.obligations) } : {}),
         ...(patch.obligationEvents ? { obligationEvents: mergeChanges(state.obligationEvents, patch.obligationEvents, current.obligationEvents) } : {}),
         ...(patch.goals ? { goals: mergeChanges(state.goals, patch.goals, current.goals) } : {}),
+        ...(patch.accounts ? { accounts: mergeChanges(state.accounts, patch.accounts, current.accounts) } : {}),
+        ...(patch.categories ? { categories: mergeChanges(state.categories, patch.categories, current.categories) } : {}),
       })
     }
     if (!state.isDemoMode) {
@@ -337,12 +341,18 @@ export const useDataStore = create<DataState>()(
       obligationEvents: [],
       isDemoMode: false,
 
-      addAccount: (input) => {
+      addAccount: (input, requestId = crypto.randomUUID()) => changeFinancialRecords((state) => {
+        const id = `acc-${requestId}`
+        const existing = state.accounts.find((account) => account.id === id)
+        if (existing) return { patch: { transactions: state.transactions, transfers: state.transfers }, result: existing }
+        if (!input.name.trim() || !Number.isFinite(input.initial_balance) || Math.abs(input.initial_balance) > MAX_AMOUNT) {
+          throw new Error('Escribe un nombre y un saldo válido para la cuenta.')
+        }
         const nowIso = new Date().toISOString()
-        const isFirst = get().accounts.length === 0
+        const isFirst = state.accounts.length === 0
         const newAccount: Account = {
-          id: `acc-${Date.now()}`,
-          user_id: get().profile.id,
+          id,
+          user_id: state.profile.id,
           name: input.name.trim(),
           provider: input.provider.trim(),
           type: input.type,
@@ -356,36 +366,35 @@ export const useDataStore = create<DataState>()(
           updated_at: nowIso,
         }
 
-        set((state) => ({
-          accounts: [...state.accounts, newAccount],
-        }))
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          accounts: [...state.accounts, newAccount] }, result: newAccount }
+      }),
 
-        return newAccount
-      },
-
-      updateAccount: (id, updates) => {
-        set((state) => ({
+      updateAccount: (id, updates) => changeFinancialRecords((state) => ({
+        patch: { transactions: state.transactions, transfers: state.transfers,
           accounts: state.accounts.map((acc) =>
             acc.id === id ? { ...acc, ...updates, updated_at: new Date().toISOString() } : acc
-          ),
-        }))
-      },
+          ) }, result: undefined,
+      })),
 
-      deleteAccount: (id) => {
-        if (get().transactions.some((t) => t.account_id === id)) {
+      deleteAccount: (id) => changeFinancialRecords((state) => {
+        if (state.transactions.some((t) => t.account_id === id)) {
           throw new Error('Esta cuenta tiene movimientos vinculados y debe conservarse para mantener el historial.')
         }
-        set((state) => ({
-          accounts: state.accounts.filter((acc) => acc.id !== id),
-        }))
-      },
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          accounts: state.accounts.filter((acc) => acc.id !== id) }, result: undefined }
+      }),
 
-      addCategory: (input) => {
+      addCategory: (input, requestId = crypto.randomUUID()) => changeFinancialRecords((state) => {
+        const id = `cat-${requestId}`
+        const existing = state.categories.find((category) => category.id === id)
+        if (existing) return { patch: { transactions: state.transactions, transfers: state.transfers }, result: existing }
+        if (!input.name.trim()) throw new Error('Escribe un nombre para la categoría.')
         const nowIso = new Date().toISOString()
         const group = input.group || input.type || 'expense'
         const newCategory: Category = {
-          id: `cat-${Date.now()}`,
-          user_id: get().profile.id,
+          id,
+          user_id: state.profile.id,
           name: input.name.trim(),
           group,
           type: group,
@@ -397,12 +406,9 @@ export const useDataStore = create<DataState>()(
           created_at: nowIso,
         }
 
-        set((state) => ({
-          categories: [...state.categories, newCategory],
-        }))
-
-        return newCategory
-      },
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          categories: [...state.categories, newCategory] }, result: newCategory }
+      }),
 
       addTransaction: (input) => {
         if (input.settlement_status === 'pending') throw new Error('Usa el registro atómico de pendientes')

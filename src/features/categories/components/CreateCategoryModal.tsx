@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   X,
@@ -90,7 +90,11 @@ export function CreateCategoryModal({
   onCategoryCreated,
 }: CreateCategoryModalProps) {
   const { addCategory } = useDataStore()
-  const dialog = useDialogFocus<HTMLDivElement>(onClose, isOpen)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const requestId = useRef(crypto.randomUUID())
+  const close = () => { if (!saving) onClose() }
+  const dialog = useDialogFocus<HTMLDivElement>(close, isOpen)
 
   const [name, setName] = useState('')
   const [type, setType] = useState<TransactionType>(defaultType)
@@ -120,23 +124,27 @@ export function CreateCategoryModal({
     setCurrentSubInput('')
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return
+    if (!name.trim() || saving) return
 
-    const newCat = addCategory({
-      name: name.trim(),
-      type,
-      icon: selectedIconName,
-      color: selectedColor,
-      subcategories: subcategories.length ? subcategories : undefined,
-    })
-
-    handleReset()
-    if (onCategoryCreated) {
-      onCategoryCreated(newCat)
-    }
-    onClose()
+    try {
+      setSaving(true)
+      setError('')
+      const newCat = await addCategory({
+        name: name.trim(),
+        type,
+        icon: selectedIconName,
+        color: selectedColor,
+        subcategories: subcategories.length ? subcategories : undefined,
+      }, requestId.current)
+      requestId.current = crypto.randomUUID()
+      handleReset()
+      onCategoryCreated?.(newCat)
+      onClose()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo guardar la categoría.')
+    } finally { setSaving(false) }
   }
 
   const SelectedIconComp =
@@ -150,7 +158,7 @@ export function CreateCategoryModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
+            onClick={close}
             className="fixed inset-0 bg-black/60 backdrop-blur-sm"
           />
 
@@ -181,7 +189,7 @@ export function CreateCategoryModal({
               </div>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={close}
                 aria-label="Cerrar categoría"
                 className="grid h-8 w-8 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
               >
@@ -340,20 +348,22 @@ export function CreateCategoryModal({
               </div>
 
               {/* Submit Button */}
+              {error && <p role="alert" className="text-error">{error}</p>}
               <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={close}
+                  disabled={saving}
                   className="px-4 py-2 rounded-xl text-label-md font-semibold text-on-surface-variant hover:bg-surface-container transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  disabled={!name.trim()}
+                  disabled={!name.trim() || saving}
                   className="px-5 py-2 rounded-xl bg-primary text-white text-label-md font-bold shadow-md hover:bg-primary/90 disabled:opacity-40 transition-all"
                 >
-                  Crear Categoría
+                  {saving ? 'Guardando…' : 'Crear Categoría'}
                 </button>
               </div>
             </form>

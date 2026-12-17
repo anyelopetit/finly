@@ -40,7 +40,7 @@ function SaveNotice() {
     }
   }, [])
   if (!failed) return null
-  return <aside role="alert" className="fixed bottom-20 left-4 right-4 z-50 rounded-xl bg-surface-container-lowest p-4 shadow-lg text-on-surface">
+  return <aside role="alert" className="sticky top-0 z-50 bg-surface-container-lowest p-4 shadow-lg text-on-surface">
     No se pudo guardar el libro. Mantén esta página abierta y libera espacio antes de reintentar.
     <button className="ml-2 font-bold text-primary" onClick={() => useDataStore.setState({})}>Reintentar</button>
   </aside>
@@ -83,10 +83,10 @@ async function start() {
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter basename={routerBasename}>
+        <SaveNotice />
         <PwaUpdateProvider>
           <App />
         </PwaUpdateProvider>
-        <SaveNotice />
       </BrowserRouter>
     </QueryClientProvider>
   </React.StrictMode>
