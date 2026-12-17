@@ -40,7 +40,7 @@ export default function OnboardingPage() {
     }
     try {
       setSaving(true)
-      updateProfile({ primary_currency: selectedCurrency })
+      await updateProfile({ primary_currency: selectedCurrency })
       if (!skipAccount && accounts.length === 0) {
         const meta = currencyMeta(selectedCurrency)
         await addAccount({

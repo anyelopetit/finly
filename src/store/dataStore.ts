@@ -117,7 +117,8 @@ interface DataState {
   writeOffObligation: (id: string, requestId: string, date: string, fx: ObligationEvent['fx']) => Promise<void>
 
   // Profile & Reset Actions
-  updateProfile: (updates: Partial<Profile>) => void
+  updateProfile: (updates: Partial<Profile>) => Promise<void>
+  saveManualRate: (rate: number) => Promise<void>
   setDemoMode: (enabled: boolean) => void
   resetToDemoData: () => void
   clearAllData: () => void
@@ -223,7 +224,7 @@ function serializeCurrentWorkspace() {
   return JSON.stringify({ state: { ...workspace, moneyUnit: 'minor', isDemoMode: state.isDemoMode && !realWorkspaceInDemo }, version: 5 })
 }
 
-type FinancialPatch = Pick<DataState, 'transactions' | 'transfers'> & Partial<Pick<DataState, 'obligations' | 'obligationEvents' | 'goals' | 'accounts' | 'categories'>>
+type FinancialPatch = Pick<DataState, 'transactions' | 'transfers'> & Partial<Pick<DataState, 'obligations' | 'obligationEvents' | 'goals' | 'accounts' | 'categories' | 'profile' | 'rateHistory'>>
 function changeFinancialRecords<T>(change: (state: DataState) => {
   patch: FinancialPatch; result: T
 }): Promise<T> {
@@ -235,7 +236,9 @@ function changeFinancialRecords<T>(change: (state: DataState) => {
       (!patch.obligationEvents || patch.obligationEvents === state.obligationEvents) &&
       (!patch.goals || patch.goals === state.goals) &&
       (!patch.accounts || patch.accounts === state.accounts) &&
-      (!patch.categories || patch.categories === state.categories)) return result
+      (!patch.categories || patch.categories === state.categories) &&
+      (!patch.profile || patch.profile === state.profile) &&
+      (!patch.rateHistory || patch.rateHistory === state.rateHistory)) return result
     const apply = () => {
       const current = useDataStore.getState()
       skipNextWorkspaceWrite()
@@ -247,7 +250,16 @@ function changeFinancialRecords<T>(change: (state: DataState) => {
         ...(patch.goals ? { goals: mergeChanges(state.goals, patch.goals, current.goals) } : {}),
         ...(patch.accounts ? { accounts: mergeChanges(state.accounts, patch.accounts, current.accounts) } : {}),
         ...(patch.categories ? { categories: mergeChanges(state.categories, patch.categories, current.categories) } : {}),
+        ...(patch.profile ? { profile: patch.profile } : {}),
+        ...(patch.rateHistory ? { rateHistory: patch.rateHistory } : {}),
       })
+      if (patch.rateHistory) {
+        const manual = patch.rateHistory[0]
+        if (manual?.source === 'MANUAL') useCurrencyStore.setState({
+          exchangeRate: manual.price, effectiveDate: manual.effective_date, source: 'MANUAL',
+          isStale: false, ratesHistory: patch.rateHistory,
+        })
+      }
     }
     if (!state.isDemoMode) {
       const workspace = { ...snapshotWorkspace(state), ...patch, moneyUnit: 'minor', isDemoMode: false }
@@ -760,11 +772,21 @@ export const useDataStore = create<DataState>()(
           obligations: book.obligations, obligationEvents: [...book.events, ...events] }, result: undefined }
       }),
 
-      updateProfile: (updates) => {
-        set((state) => ({
-          profile: { ...state.profile, ...updates, updated_at: new Date().toISOString() },
-        }))
-      },
+      updateProfile: (updates) => changeFinancialRecords((state) => ({
+        patch: { transactions: state.transactions, transfers: state.transfers,
+          profile: { ...state.profile, ...updates, updated_at: new Date().toISOString() } }, result: undefined,
+      })),
+
+      saveManualRate: (rate) => changeFinancialRecords((state) => {
+        if (!Number.isFinite(rate) || rate <= 0 || rate > MAX_AMOUNT) throw new Error('Escribe una tasa válida mayor que cero.')
+        const now = new Date().toISOString()
+        const record: ExchangeRateRecord = {
+          id: `rate-manual-${crypto.randomUUID()}`, source: 'MANUAL', currency: 'USD', price: rate,
+          effective_date: now.slice(0, 10), fetched_at: now, is_stale: false,
+        }
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          rateHistory: [record, ...useCurrencyStore.getState().ratesHistory] }, result: undefined }
+      }),
 
       setDemoMode: (enabled) => {
         const state = get()
@@ -967,7 +989,8 @@ export async function replaceWorkspace(workspace: WorkspaceData, isDemoMode = fa
 export function subscribeToRateHistory() {
   setWorkspaceSnapshotReader(serializeCurrentWorkspace)
   return useCurrencyStore.subscribe((state, previous) => {
-    if (state.ratesHistory !== previous.ratesHistory && useDataStore.persist.hasHydrated()) {
+    if (state.ratesHistory !== previous.ratesHistory && useDataStore.persist.hasHydrated() &&
+      useDataStore.getState().rateHistory !== state.ratesHistory) {
       useDataStore.setState({ rateHistory: state.ratesHistory })
     }
   })
