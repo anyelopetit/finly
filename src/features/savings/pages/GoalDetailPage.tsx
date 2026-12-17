@@ -116,7 +116,7 @@ export default function GoalDetailPage() {
       </div>
       {confirmDelete && <ConfirmActionDialog title="Eliminar meta" description={`Se eliminará ${goal.name} y su historial de aportes.`}
         confirmLabel="Eliminar meta" onClose={() => setConfirmDelete(false)}
-        onConfirm={async () => { deleteGoal(goal.id); navigate('/metas') }} />}
+        onConfirm={async () => { await deleteGoal(goal.id); navigate('/metas') }} />}
     </div>
   )
 }
