@@ -12,6 +12,7 @@ import { ArrowRight, Check, Wallet } from 'lucide-react'
 import { pilotTracker } from '@/lib/pilotMetrics'
 import { PilotConsent } from '@/features/profile/components/PilotConsent'
 import { MAX_AMOUNT } from '@/lib/money'
+import { PwaUpdateNotice } from '@/components/common/PwaUpdateNotice'
 
 export default function OnboardingPage() {
   const navigate = useNavigate()
@@ -72,6 +73,8 @@ export default function OnboardingPage() {
           </button>
         )}
       </div>
+
+      <PwaUpdateNotice />
 
       <div className="my-auto flex flex-col items-center py-8 text-center">
         <AnimatePresence mode="wait">
