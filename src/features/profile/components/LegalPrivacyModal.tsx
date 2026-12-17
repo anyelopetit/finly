@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, ShieldCheck, FileText, AlertTriangle, ChevronRight, Lock } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useDialogFocus } from '@/components/common/useDialogFocus'
 
 interface LegalPrivacyModalProps {
   isOpen: boolean
@@ -17,14 +18,10 @@ export function LegalPrivacyModal({
   initialTab = 'privacy',
 }: LegalPrivacyModalProps) {
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab)
+  const dialog = useDialogFocus<HTMLDivElement>(onClose, isOpen)
   useEffect(() => {
-    if (!isOpen) return
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); onClose() }
-    }
-    document.addEventListener('keydown', closeOnEscape)
-    return () => document.removeEventListener('keydown', closeOnEscape)
-  }, [isOpen, onClose])
+    if (isOpen) setActiveTab(initialTab)
+  }, [isOpen, initialTab])
 
   if (!isOpen) return null
 
@@ -32,6 +29,7 @@ export function LegalPrivacyModal({
     <AnimatePresence>
       <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm">
         <motion.div
+          ref={dialog}
           role="dialog"
           aria-modal="true"
           aria-label="Transparencia y Legal"
@@ -47,12 +45,12 @@ export function LegalPrivacyModal({
               <div className="w-8 h-8 rounded-full bg-primary/20 text-primary flex items-center justify-center">
                 <ShieldCheck className="w-4 h-4" />
               </div>
-              <h2 className="text-base font-bold text-white">Transparencia y Legal</h2>
+              <h2 className="text-headline-sm font-bold text-white">Transparencia y Legal</h2>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+              className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
               aria-label="Cerrar modal legal"
             >
               <X className="w-5 h-5" />
@@ -60,12 +58,13 @@ export function LegalPrivacyModal({
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex gap-2 px-5 pt-3 pb-2 border-b border-white/5 flex-shrink-0 bg-[#0A0E18]">
+          <div role="group" aria-label="Secciones legales" className="flex flex-wrap gap-2 px-5 pt-3 pb-2 border-b border-white/5 flex-shrink-0 bg-[#0A0E18]">
             <button
               type="button"
+              aria-pressed={activeTab === 'privacy'}
               onClick={() => setActiveTab('privacy')}
               className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5',
+                'min-h-[44px] px-3 py-1.5 rounded-xl text-body-sm font-semibold transition-all flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
                 activeTab === 'privacy'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
@@ -76,9 +75,10 @@ export function LegalPrivacyModal({
             </button>
             <button
               type="button"
+              aria-pressed={activeTab === 'disclaimer'}
               onClick={() => setActiveTab('disclaimer')}
               className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5',
+                'min-h-[44px] px-3 py-1.5 rounded-xl text-body-sm font-semibold transition-all flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
                 activeTab === 'disclaimer'
                   ? 'bg-[#CCFF00] text-slate-950 font-bold shadow-sm'
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
@@ -89,9 +89,10 @@ export function LegalPrivacyModal({
             </button>
             <button
               type="button"
+              aria-pressed={activeTab === 'terms'}
               onClick={() => setActiveTab('terms')}
               className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5',
+                'min-h-[44px] px-3 py-1.5 rounded-xl text-body-sm font-semibold transition-all flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
                 activeTab === 'terms'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
@@ -103,10 +104,10 @@ export function LegalPrivacyModal({
           </div>
 
           {/* Body Content */}
-          <div className="px-5 py-4 overflow-y-auto space-y-4 text-xs leading-relaxed text-slate-300">
+          <div role="region" aria-label="Contenido legal" tabIndex={0} className="min-h-0 px-5 py-4 overflow-y-auto space-y-4 text-body-md leading-relaxed text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
             {activeTab === 'privacy' && (
               <div className="space-y-3">
-                <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 text-primary-fixed text-xs font-medium">
+                <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 text-primary-fixed text-body-sm font-medium">
                   <strong>Tu libro financiero es local.</strong> Los movimientos, cuentas y respaldos se guardan en tu dispositivo. El diagnóstico voluntario se puede activar desde Ajustes.
                 </div>
 
@@ -199,7 +200,7 @@ export function LegalPrivacyModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium text-xs transition-colors"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium text-body-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
             >
               Entendido
             </button>
