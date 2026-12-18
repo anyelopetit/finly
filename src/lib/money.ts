@@ -29,6 +29,16 @@ export const parseDecimalInput = (raw: string, decimals = 2, signed = false): nu
   return Number.isFinite(parsed) ? parsed : null
 }
 
+// Los campos libres conservan el texto hasta que el importe sea inequívoco.
+export const MONEY_HINT = 'Usa hasta dos decimales, sin separar los miles. Ejemplo 1528,55.'
+
+export function readMoneyField(raw: string): number | null {
+  const value = parseDecimalInput(raw)
+  return value !== null && value <= MAX_AMOUNT ? value : null
+}
+
+export const moneyFieldMinor = (raw: string) => toMinor(readMoneyField(raw) ?? 0)
+
 /** Formats a minor-unit value without a currency symbol. */
 export const formatMinorMoney = (minor: number, digits = 2): string =>
   new Intl.NumberFormat('es-VE', {
@@ -150,7 +160,7 @@ export const formatRate = (value: number): string =>
 /** Accepts "919,8227", "919.8227" and "1.000,50". */
 export const parseRateInput = (input: string): number | null => {
   let value = input.trim().replace(/\s/g, '')
-  if (!value) return null
+  if (!value || !/^[0-9.,]+$/.test(value)) return null
   const hasComma = value.includes(',')
   const hasDot = value.includes('.')
   if (hasComma && hasDot) {
@@ -160,6 +170,7 @@ export const parseRateInput = (input: string): number | null => {
   } else if (hasComma) {
     value = value.replace(',', '.')
   }
+  if (!/^\d+(?:\.\d{1,8})?$/.test(value)) return null
   const parsed = Number(value)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null
 }

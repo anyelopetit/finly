@@ -4,6 +4,8 @@ const config: CapacitorConfig = {
   appId: 'app.finly.finance',
   appName: 'Finly',
   webDir: 'dist',
+  // El puente puede transportar copias privadas. Evitar registrar argumentos, incluso en debug.
+  loggingBehavior: 'none',
   server: {
     androidScheme: 'https',
   },

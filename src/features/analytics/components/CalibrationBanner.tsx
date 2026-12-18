@@ -7,7 +7,7 @@ export function CalibrationBanner() {
   const [open, setOpen] = useState(false)
   return <section className="space-y-2 rounded-2xl border border-hairline bg-surface-container-lowest p-4">
     <h2 className="text-headline-sm font-bold text-on-surface">Planificación personal</h2>
-    <p className="text-body-sm text-on-surface-variant">Añade tus ingresos y gastos básicos para estimar tu margen mensual.</p>
+    <p className="text-body-sm text-on-surface-variant">{calibrated ? 'Revisa tus gastos básicos si cambiaron.' : 'Para estimar cuánto te duraría el dinero, indica tus gastos básicos del mes. Es opcional.'}</p>
     <button type="button" onClick={() => setOpen(true)} className="min-h-12 rounded-xl bg-surface-container-low px-4 font-bold text-primary">
       {calibrated ? 'Editar mis datos' : 'Configurar mis datos'}
     </button>

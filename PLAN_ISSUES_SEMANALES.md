@@ -129,3 +129,11 @@ El [plan de 90 días](docs/VALIDATION_PLAN.md) asigna los issues a hitos con cri
 | Restricciones | Android para M2. iOS queda condicionado al piloto según el plan de validación. |
 | Responsabilidad | CI compila artefactos internos. El fundador coordina dispositivo físico y publicación. |
 | Prueba | Build Android en CI, pruebas de borrador y flujo web. Mediana física y accesibilidad pendientes. |
+
+## PR #59 · Corrección del candidato integrado
+
+- Resultado — Conservar importes, tasas y copias verificadas y facilitar el registro y la corrección sin ayuda.
+- Entradas — Revisión del candidato 1659648, contratos del libro v5, perfiles sintéticos y recorridos de Chrome.
+- Restricciones — Mantener funcionamiento local y registro gratuito. No utilizar datos reales ni ampliar P3.
+- Responsabilidad — Un responsable técnico integra los cambios y las regresiones. El fundador valida las cohortes y el dispositivo.
+- Prueba — Ejecutar npm test, npm run lint y npm run build. Repetir migración, captura, borrado, restauración y consulta offline. Registrar evidencia por hito en docs/VALIDATION_LOG.md.

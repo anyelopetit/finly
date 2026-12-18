@@ -1,18 +1,16 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { usePrivacyStore, useUIStore } from '@/store'
+import { useCurrencyStore, usePrivacyStore, useUIStore } from '@/store'
 import { useDataStore } from '@/store/dataStore'
 import { useDashboard } from '../hooks/useDashboard'
 import { HeroBalanceCard } from '../components/HeroBalanceCard'
-import { SetupChecklist } from '../components/SetupChecklist'
 import { ManageAccountsModal } from '@/features/accounts/components/ManageAccountsModal'
 import { FinancialSummaryPills } from '../components/FinancialSummaryPills'
-import { TransactionItem } from '@/features/transactions'
+import { TransactionItem } from '@/features/transactions/components/TransactionItem'
 import type { TransactionKindFilter } from '@/features/transactions/hooks/useTransactions'
-import { GoalCard } from '@/features/savings'
-import { InsightCard, InsightPlaceholder } from '@/components/common/InsightCard'
-import { Button } from '@/components/ui/Button'
+import { GoalCard } from '@/features/savings/components/GoalCard'
+import { InsightCard } from '@/components/common/InsightCard'
 import { formatPercent } from '@/lib/calculations'
 import { convertMinor } from '@/lib/fx'
 import { matchesMovementFilter } from '@/lib/movementPresentation'
@@ -20,7 +18,7 @@ import type { Currency } from '@/types'
 import { cn } from '@/lib/utils'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { PiggyBank, PlusCircle, Receipt } from 'lucide-react'
+import { PiggyBank, Receipt } from 'lucide-react'
 
 type AccountContext = 'overview' | string
 
@@ -33,25 +31,12 @@ const TYPE_FILTERS: { id: TransactionKindFilter; label: string }[] = [
 
 export default function DashboardPage() {
   const { isHidden } = usePrivacyStore()
-  const { openAddTransaction } = useUIStore()
   const isDemoMode = useDataStore((state) => state.isDemoMode)
   const navigate = useNavigate()
   const [isAccountsOpen, setIsAccountsOpen] = useState(false)
 
-  const {
-    profile,
-    accounts,
-    transactions,
-    activeCurrency,
-    fx,
-    currentFinancials,
-    prevFinancials,
-    accountBalances,
-    accountPositions,
-    insights,
-    topGoals,
-    hasTransactions,
-  } = useDashboard()
+  const accounts = useDataStore((state) => state.accounts)
+  const activeCurrency = useCurrencyStore((state) => state.activeCurrency)
 
   // Single source of truth for Dashboard context
   const [accountContext, setAccountContext] = useState<AccountContext>('overview')
@@ -91,6 +76,19 @@ export default function DashboardPage() {
   const displayCurrency: Currency =
     displayCurrencies[accountContext] ??
     (activeAccount ? activeAccount.currency : defaultOverviewCurrency)
+
+  const {
+    profile,
+    transactions,
+    fx,
+    currentFinancials,
+    prevFinancials,
+    accountBalances,
+    accountPositions,
+    insights,
+    topGoals,
+    hasTransactions,
+  } = useDashboard(displayCurrency, activeAccount?.id)
 
   const handleSelectCurrency = (nextCurrency: Currency) => {
     setDisplayCurrencies((prev) => ({
@@ -161,38 +159,15 @@ export default function DashboardPage() {
   const greeting = now.getHours() < 12 ? 'Buenos días' : now.getHours() < 18 ? 'Buenas tardes' : 'Buenas noches'
   const dateLabel = format(now, "EEEE, d 'de' MMMM", { locale: es })
 
-  const setupSteps = [
-    {
-      id: 'account',
-      title: 'Cuenta y saldo inicial',
-      description: 'Así Finly sabe cuánto dinero tienes hoy. No es un gasto: es tu punto de partida.',
-      done: accounts.length > 0,
-      actionLabel: 'Configurar',
-      onAction: () => setIsAccountsOpen(true),
-    },
-    {
-      id: 'movement',
-      title: 'Tu primer movimiento',
-      description: 'Registra un gasto o ingreso y mira cómo se actualiza todo automáticamente.',
-      done: transactions.length > 0,
-      actionLabel: 'Registrar',
-      onAction: openAddTransaction,
-    },
-    {
-      id: 'calibration',
-      title: 'Tu contexto mensual',
-      description: 'Ingreso estimado y gastos fijos para darte un diagnóstico real.',
-      done: Boolean(profile?.is_financial_profile_calibrated),
-      actionLabel: 'Completar',
-      onAction: () => navigate('/analisis?plan=1'),
-    },
-  ]
+  const accountLabel = (account: typeof accounts[number]) =>
+    account.name.toUpperCase().endsWith(' ' + account.currency) || account.name === account.currency
+      ? account.name : account.name + ' · ' + account.currency
 
   return (
     <div className="flex flex-col w-full pb-8 space-y-4 pt-1">
       {/* 1. Greeting */}
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-col break-words">
           <span className="text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold capitalize">
             {dateLabel}
           </span>
@@ -200,6 +175,12 @@ export default function DashboardPage() {
             {greeting}{profile?.display_name ? `, ${profile.display_name}` : ''} 👋
           </h1>
         </div>
+        {accounts.length > 0 && (
+          <button type="button" onClick={() => setIsAccountsOpen(true)}
+            className="min-h-12 shrink-0 rounded-xl px-2 text-body-sm font-bold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            Mis cuentas
+          </button>
+        )}
       </div>
 
       {/* 2. Demo mode banner */}
@@ -220,7 +201,13 @@ export default function DashboardPage() {
 
       {accounts.length > 0 && (
         <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-0 flex-[1_1_12rem] space-y-1">
+          {accounts.length === 1 ? <p className="flex-1 break-words font-semibold">{accountLabel(accounts[0])}</p>
+            : accounts.length <= 3 ? <div role="group" aria-label="Ver saldo de" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              {[{ id: 'overview', label: 'Todas' }, ...accounts.map((a) => ({ id: a.id, label: accountLabel(a) }))].map(({ id, label }) =>
+                <button type="button" key={id} onClick={() => setAccountContext(id)} aria-pressed={accountContext === id}
+                  className={cn('min-h-12 break-words rounded-2xl px-3 text-sm font-semibold', accountContext === id
+                    ? 'bg-primary text-white' : 'bg-surface-container-lowest text-on-surface')}>{label}</button>)}
+            </div> : <label className="min-w-0 flex-[1_1_12rem] space-y-1">
             <span className="block text-body-sm font-semibold text-on-surface">Ver saldo de</span>
             <select
               value={accountContext}
@@ -228,19 +215,18 @@ export default function DashboardPage() {
               className="min-h-12 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-lg font-semibold text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             >
               <option value="overview">Todas las cuentas</option>
-              {accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+              {accounts.map((account) => <option key={account.id} value={account.id}>{accountLabel(account)}</option>)}
             </select>
-          </label>
-          <button type="button" onClick={() => setIsAccountsOpen(true)}
-            className="min-h-12 shrink-0 rounded-xl px-2 text-body-sm font-bold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-            Mis cuentas
-          </button>
+          </label>}
+
         </div>
       )}
 
       {/* 4. Hero Balance Card */}
       <HeroBalanceCard
-        title={activeAccount ? activeAccount.name : 'Balance general'}
+        title={(activeAccount ? [activeAccount] : accounts).some((a) => a.initial_balance_known === false)
+          ? 'Saldo provisional'
+          : activeAccount ? 'Disponible en ' + activeAccount.name : 'Disponible en tus cuentas'}
         balance={heroBalance}
         currency={displayCurrency}
         fx={fx}
@@ -249,29 +235,31 @@ export default function DashboardPage() {
         accountPositions={accountPositions}
         activeAccount={activeAccount}
         unconfigured={accounts.length === 0}
-        hasMovements={hasTransactions}
         onChangeCurrency={handleSelectCurrency}
         onConfigure={() => setIsAccountsOpen(true)}
       />
 
-      {/* 5. Guided setup while the workspace is still empty */}
-      <SetupChecklist steps={setupSteps} />
+      {(activeAccount ? [activeAccount] : accounts).some((a) => a.initial_balance_known === false) && (
+        <p className="rounded-2xl bg-surface-container-lowest p-4 text-body-md text-on-surface">
+          Falta el saldo inicial. El cálculo parte de cero. Puedes completarlo en <strong>Mis cuentas</strong>.
+        </p>
+      )}
 
       {/* 6. Monthly Income / Expense pills */}
-      <FinancialSummaryPills
+      {hasTransactions && <FinancialSummaryPills
         currentFinancials={currentFinancials}
         prevFinancials={prevFinancials}
         currency={displayCurrency}
         empty={!hasTransactions}
-      />
+      />}
 
       {/* 7. Contextual "Mis movimientos" */}
-      <div className="bg-surface-container-lowest rounded-3xl p-space-lg shadow-sm space-y-3">
+      {accounts.length > 0 && <div className="bg-surface-container-lowest rounded-3xl p-space-lg shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-headline-sm font-bold text-on-surface">Mis movimientos</h2>
-          <Link to={viewAllHref} className="text-label-sm text-primary font-bold hover:underline">
+          {hasTransactions && <Link to={viewAllHref} className="text-label-sm text-primary font-bold hover:underline">
             Ver todos →
-          </Link>
+          </Link>}
         </div>
 
         {/* Filter pills */}
@@ -283,7 +271,7 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => setTypeFilter(item.id)}
                 className={cn(
-                  'rounded-full px-2.5 py-[5px] text-[0.875rem] font-bold transition-colors cursor-pointer',
+                  'min-h-12 rounded-full px-3 py-2 text-[0.875rem] font-bold transition-colors cursor-pointer',
                   typeFilter === item.id
                     ? 'bg-primary text-on-primary'
                     : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
@@ -301,20 +289,12 @@ export default function DashboardPage() {
               <Receipt className="h-5 w-5" />
             </div>
             <p className="text-body-sm font-semibold text-on-surface">
-              Aquí verás tus primeros movimientos
+              Toca + Registrar para anotar tu primera compra
             </p>
             <p className="mt-0.5 text-label-sm text-on-surface-variant">
-              Un gasto como un café o un ingreso como tu sueldo.
+              Elige la cuenta, escribe cuánto pagaste y toca Guardar gasto. Si recibiste dinero, elige Ingreso.
             </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={openAddTransaction}
-              className="mt-3"
-            >
-              <PlusCircle className="w-4 h-4 mr-1" />
-              Registrar mi primer movimiento
-            </Button>
+
           </div>
         ) : contextualMovements.length === 0 ? (
           <div className="rounded-2xl bg-surface-container-low/40 p-5 text-center space-y-1">
@@ -334,13 +314,11 @@ export default function DashboardPage() {
             </AnimatePresence>
           </motion.div>
         )}
-      </div>
+      </div>}
 
       {/* 8. Smart insight */}
-      {insights.length > 0 ? (
+      {!isHidden && !activeAccount && insights.length > 0 && (
         <InsightCard insight={insights[0]} />
-      ) : (
-        <InsightPlaceholder />
       )}
 
       {/* 9. Goals summary */}

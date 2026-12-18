@@ -17,6 +17,7 @@ interface AmountDisplayProps {
   onCurrencyChange: (currency: Currency) => void
   amountRef: React.RefObject<HTMLButtonElement>
   hideCurrency?: boolean
+  showEquivalent?: boolean
 }
 
 const prettyToken = (token: string, index: number) => {
@@ -39,6 +40,7 @@ export function AmountDisplay({
   onCurrencyChange,
   amountRef,
   hideCurrency = false,
+  showEquivalent = true,
 }: AmountDisplayProps) {
   const parts = splitAmount(entry)
   const empty = entry === ''
@@ -68,7 +70,7 @@ export function AmountDisplay({
               aria-pressed={active}
               onClick={() => onCurrencyChange(option)}
               className={cn(
-                'relative z-10 rounded-full py-1 text-[0.875rem] font-bold tracking-[0.08em] transition-colors duration-150',
+                'relative z-10 min-h-12 rounded-full py-1 text-[0.875rem] font-bold tracking-[0.08em] transition-colors duration-150',
                 active ? 'text-white' : 'text-on-surface-variant hover:text-on-surface'
               )}
             >
@@ -150,7 +152,7 @@ export function AmountDisplay({
       </button>
 
       {/* Conversion — moves in the same direction as the currency */}
-      <div className="mt-1.5 flex h-[22px] items-center justify-center overflow-hidden">
+      {showEquivalent && <div className="mt-1.5 flex h-[22px] items-center justify-center overflow-hidden">
         <AnimatePresence initial={false} mode="popLayout" custom={direction}>
           <motion.p
             key={currency}
@@ -170,7 +172,7 @@ export function AmountDisplay({
             </span>
           </motion.p>
         </AnimatePresence>
-      </div>
+      </div>}
     </div>
   )
 }

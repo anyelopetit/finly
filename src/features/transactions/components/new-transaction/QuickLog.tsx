@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { parseQuickLog, type QuickNature, type QuickSelection } from '@/lib/quickLogParser'
-import { formatMinorMoney, parseRawAmount, sanitizeEntry, toMinor } from '@/lib/money'
+import { formatMinorMoney, readMoneyField, MONEY_HINT, moneyFieldMinor } from '@/lib/money'
 import type { Account, Currency } from '@/types'
 
 const natureLabels: Record<QuickNature, string> = {
@@ -30,7 +30,7 @@ export function QuickLog({ accounts, activeAccountId, onApply, onClose }: Props)
   const debt = parsed.nature === 'receivable_principal' || parsed.nature === 'payable_principal'
   const target = accounts.find((a) => a.id === parsed.targetAccount)
   const mismatch = parsed.nature === 'internal_transfer' && !needs('currency') && target && parsed.currency && target.currency !== parsed.currency
-  const ready = Boolean(phrase.trim() && parsed.amount && parsed.currency && parsed.account && parsed.nature &&
+  const ready = Boolean((manualAmountText === null || moneyFieldMinor(manualAmountText) > 0) && phrase.trim() && parsed.amount && parsed.currency && parsed.account && parsed.nature &&
     !debt && !mismatch && (parsed.nature !== 'internal_transfer' || (target && target.id !== parsed.account)) &&
     !parsed.ambiguities.some((item) => item.requiresConfirmation))
 
@@ -64,10 +64,11 @@ export function QuickLog({ accounts, activeAccountId, onApply, onClose }: Props)
       {(manualAmountText !== null || parsed.ambiguities.some((item) => item.field === 'amount' && !item.alternatives.length)) &&
         <input aria-label="Monto total" inputMode="decimal" placeholder="Monto total" value={manualAmountText ?? ''} className={fieldClass('amount')}
           onChange={(e) => {
-            const value = sanitizeEntry(e.target.value)
+            const value = e.target.value
             setManualAmountText(value)
-            update('amount', toMinor(parseRawAmount(value)))
+            update('amount', moneyFieldMinor(value))
           }} />}
+      {manualAmountText && readMoneyField(manualAmountText) === null && <p role="alert">{MONEY_HINT}</p>}
       {!needs('nature') && <label className="block text-sm font-bold">Tipo
         <select className={fieldClass('nature')} value={parsed.nature ?? ''} onChange={(e) => update('nature', e.target.value as QuickNature)}>
           <option value="">Elige el tipo</option>{Object.entries(natureLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}

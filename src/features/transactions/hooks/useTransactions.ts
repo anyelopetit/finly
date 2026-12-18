@@ -174,15 +174,18 @@ export function useTransactions() {
     })
   }, [filteredTransactions, filters.sort, activeCurrency, exchangeRate, usdtRate, eurRate])
 
+  const [limit, setLimit] = useState(50)
+  useEffect(() => { setLimit(50) }, [filterType, filters, search])
+  const visible = useMemo(() => sortedTransactions.slice(0, limit), [sortedTransactions, limit])
   const groupedByDate = useMemo(() => {
     const groups: Record<string, Transaction[]> = {}
-    sortedTransactions.forEach((transaction) => {
+    visible.forEach((transaction) => {
       const dateKey = transaction.date
       if (!groups[dateKey]) groups[dateKey] = []
       groups[dateKey].push(transaction)
     })
     return Object.entries(groups).sort((a, b) => b[0].localeCompare(a[0]))
-  }, [sortedTransactions])
+  }, [visible])
 
   return {
     transactions,
@@ -198,7 +201,9 @@ export function useTransactions() {
     activeFilterCount,
     hasActiveFilters,
     filteredTransactions,
-    sortedTransactions,
+    sortedTransactions: visible,
+    hasMore: visible.length < sortedTransactions.length,
+    loadMore: () => setLimit((n) => n + 50),
     groupedByDate,
     addTransaction,
     deleteTransaction,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { HumanDateInput } from '@/components/common/HumanDateInput'
-import { fromMinor, parseRawAmount, sanitizeEntry, toEntryValue, toMinor } from '@/lib/money'
+import { fromMinor, toEntryValue, readMoneyField, MONEY_HINT, moneyFieldMinor } from '@/lib/money'
 import { scanPaymentReceipt } from '@/lib/scanPaymentReceipt'
 import type { PaymentReceiptDraft } from '@/lib/paymentReceipt'
 import { pilotTracker } from '@/lib/pilotMetrics'
@@ -50,7 +50,7 @@ export function ReceiptScan({ accounts, activeAccountId, kind, onApply, onClose 
         ? cause.message : 'No se pudo leer la imagen. Puedes registrar el movimiento manualmente.')
     } finally { if (!current.signal.aborted) setBusy(false) }
   }
-  const minor = toMinor(parseRawAmount(amount))
+  const minor = moneyFieldMinor(amount)
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date
   const ready = Boolean(original && minor > 0 && minor <= 99_999_999_999 && currency && validDate &&
     accounts.some((a) => a.id === accountId && a.currency === currency))
@@ -70,9 +70,10 @@ export function ReceiptScan({ accounts, activeAccountId, kind, onApply, onClose 
     {error && <p role="alert" className="text-sm text-error">{error}</p>}
     {original && <>
       <p className="font-bold text-primary">Revisa los datos encontrados</p>
+      {amount && readMoneyField(amount) === null && <p role="alert">{MONEY_HINT}</p>}
       {original.amountMinor === null && <p className="text-sm">No se reconoció el monto. Escríbelo desde el comprobante.</p>}
       <label className="block font-semibold">Monto
-        <input inputMode="decimal" value={amount} onChange={(e) => setAmount(sanitizeEntry(e.target.value))} className="mt-1 block min-h-12 w-full rounded-xl border bg-white px-3" />
+        <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-1 block min-h-12 w-full rounded-xl border bg-white px-3" />
       </label>
       <label className="block font-semibold">Moneda
         <select value={currency} onChange={(e) => { const next = e.target.value as Currency | ''; setCurrency(next); setAccountId(chooseAccount(next)) }}
@@ -98,7 +99,7 @@ export function ReceiptScan({ accounts, activeAccountId, kind, onApply, onClose 
       }}>Usar estos datos</button>
     </>}
     <button type="button" className="min-h-12 rounded-xl px-3 font-bold text-primary" onClick={() => { controller.current?.abort(); onClose() }}>
-      Volver al formulario
+      {busy ? 'Cancelar y escribir a mano' : 'Volver al formulario'}
     </button>
   </section>
 }

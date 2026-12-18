@@ -50,3 +50,17 @@ En cada revisión decidir si se repite, corrige o amplía el piloto. Anotar el m
 - La suite local aprobó 156 pruebas, lint y build. CI aprobó test-and-build, secrets y android-build.
 - Los PR #55–58 cubren la entrada decimal, la confirmación de escrituras y la recuperación tras fallos en metas, cuentas, categorías, perfil y tasas. Chrome verificó los recorridos con datos sintéticos en 390×844 y 1280×900.
 - El [artefacto Android](https://github.com/anyelopetit/finly/actions/runs/49952553766/artifacts/17070167948) estaba disponible al revisar CI. Quedan pendientes la instalación física, las pruebas de usabilidad y la conciliación del fundador. La evaluación de OCR requiere comprobantes autorizados.
+
+## Correcciones del candidato #59 · 18 dic 2026
+
+La revisión detectó errores de importes, monedas, restauración, borrado y procedencia de tasas. Se añadieron pruebas de regresión y se corrigieron los flujos locales. Las capturas de revisión se conservan en los commits originales y fuera del árbol de la aplicación.
+
+En Chrome con datos sintéticos se verificaron captura, deuda y recarga sin red en 320, 390 y 1280 px. Se probaron además transferencias, restauración y migración en perfiles aislados de Chrome. La prueba de 3.000 movimientos redujo la mediana de apertura de 1.282 ms a 63 ms en este equipo. La medida incluye navegación, consulta del DOM y dos cuadros de renderizado. No representa un teléfono físico ni el tiempo de guardado.
+
+La suite local incluye las pruebas del motor y la exportación, y las pruebas del analizador de cohortes. La compilación web y lint se ejecutan localmente. El puente de archivos Android tiene pruebas de contrato en JavaScript. La compilación Android, el selector real de documentos, la actualización de una instalación previa y CI sobre estos cambios quedan pendientes de un entorno con JDK, SDK y una revisión publicada.
+
+La conciliación de 14 días, los diez participantes externos, cien comprobantes autorizados, la prueba en teléfono físico, la retención por cohorte y los tres pagos reales siguen sin evidencia nueva. La autorización para ampliar el piloto depende de esos resultados.
+
+En un origen local de Chrome se instalaron dos compilaciones consecutivas de la PWA. La nueva quedó en espera hasta confirmar «Actualizar». El libro conservó cuentas, importes, vínculos, transferencias y tasas en ocho movimientos, también tras recargar sin red. El lector sintético volvió a funcionar sin conexión con el modelo en caché. La actualización en un teléfono físico sigue pendiente.
+
+El análisis automático de accesibilidad con axe no detectó infracciones WCAG 2 A/AA y 2.1 A/AA en las siete vistas muestreadas a 390 y 1280 px. Esta comprobación cubre reglas automáticas y requiere complementarse con lectores de pantalla y participantes reales.

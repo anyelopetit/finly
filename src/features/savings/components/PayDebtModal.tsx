@@ -5,7 +5,7 @@ import { useCurrencyStore, usePrivacyStore, useUIStore } from '@/store'
 import { useDataStore } from '@/store/dataStore'
 import { convertMinor } from '@/lib/fx'
 import { formatCurrency, todayISO } from '@/lib/calculations'
-import { fromMinor, sanitizeEntry, toMinor } from '@/lib/money'
+import { fromMinor, readMoneyField, MONEY_HINT, moneyFieldMinor } from '@/lib/money'
 import { previewObligationPayment, type ObligationPosition } from '@/lib/obligations'
 import { ObligationDialog, selectClass } from './ObligationDialog'
 import { HumanDateInput } from '@/components/common/HumanDateInput'
@@ -33,20 +33,21 @@ export function PayDebtModal({ obligation, onClose }: { obligation: ObligationPo
   const account = accounts.find((a) => a.id === accountId)
   const installment = open.find((i) => i.id === installmentId)
   let preview: ReturnType<typeof previewObligationPayment> | undefined
-  let previewError = ''
-  if (account && Number(amount) > 0) {
+  let previewError = amount && readMoneyField(amount) === null ? MONEY_HINT : ''
+  if (account && moneyFieldMinor(amount) > 0) {
     try {
-      preview = previewObligationPayment(obligation, obligation.events, toMinor(Number(amount)), account.currency, fx)
+      preview = previewObligationPayment(obligation, obligation.events, moneyFieldMinor(amount), account.currency, fx)
       if (installment && preview.amountMinor > installment.remainingMinor) previewError = 'El abono supera el pendiente de la cuota'
     } catch (err) { previewError = err instanceof Error ? err.message : 'Revisa el monto' }
   }
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
+    if (!preview || previewError || busy) return
     setBusy(true)
     setError('')
     try {
       await pay({ requestId: requestId.current, obligationId: obligation.id, installmentId, accountId,
-        amountMinor: toMinor(Number(amount)), date, fx })
+        amountMinor: moneyFieldMinor(amount), date, fx })
       showNotice(obligation.kind === 'receivable' ? 'Cobro registrado' : 'Abono registrado')
       onClose()
     } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo registrar el abono') }
@@ -74,12 +75,12 @@ export function PayDebtModal({ obligation, onClose }: { obligation: ObligationPo
       </label>
       {!accounts.length && <p className="text-body-sm text-error">Crea una cuenta para registrar dinero real.</p>}
       <Input label={`Monto del abono (${accounts.find((a) => a.id === accountId)?.currency ?? 'moneda de cuenta'})`}
-        inputMode="decimal" required value={amount} onChange={(e) => setAmount(sanitizeEntry(e.target.value))} />
+        inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} />
       <details><summary className="cursor-pointer font-bold text-primary">Ajustar fecha</summary>
         <HumanDateInput label="Fecha del abono" value={date} onChange={setDate} required />
       </details>
       {preview && !previewError && <div className="rounded-xl bg-surface-container-low p-3 text-body-sm space-y-1" aria-live="polite">
-        <p>{obligation.kind === 'receivable' ? 'Recibes en' : 'Pagas desde'} {account?.name} {formatCurrency(toMinor(Number(amount)), account?.currency ?? obligation.currency, hidden)}</p>
+        <p>{obligation.kind === 'receivable' ? 'Recibes en' : 'Pagas desde'} {account?.name} {formatCurrency(moneyFieldMinor(amount), account?.currency ?? obligation.currency, hidden)}</p>
         <p className="font-bold">Quedan {formatCurrency(Math.max(0, obligation.remainingMinor - preview.amountMinor), obligation.currency, hidden)} {obligation.kind === 'receivable' ? 'por cobrar' : 'por pagar'}</p>
         {preview.interestMinor > 0 && <p>{formatCurrency(preview.interestMinor, obligation.currency, hidden)} corresponden a intereses</p>}
       </div>}

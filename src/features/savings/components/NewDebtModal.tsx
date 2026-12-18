@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useDataStore } from '@/store/dataStore'
 import { formatCurrency, todayISO } from '@/lib/calculations'
-import { fromMinor, sanitizeEntry, toMinor } from '@/lib/money'
+import { fromMinor, readMoneyField, MONEY_HINT, moneyFieldMinor } from '@/lib/money'
 import { useUIStore } from '@/store'
 import { HumanDateInput } from '@/components/common/HumanDateInput'
 import { splitInstallments, type ObligationPosition } from '@/lib/obligations'
@@ -42,10 +42,10 @@ export function NewDebtModal({ onClose, activeCurrency, obligation }: Props) {
     : [{ id: 'i1', amount: '', date: '', paid: 0 }])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const total = obligation?.expectedTotalMinor ?? (toMinor(Number(principal)) + (hasInterest ? toMinor(Number(interest)) : 0))
-  const sum = rows.reduce((n, row) => n + toMinor(Number(row.amount)), 0)
-  const valid = total > 0 && sum === total && rows.every((r) => toMinor(Number(r.amount)) > 0 && toMinor(Number(r.amount)) >= r.paid) &&
-    (!hasInterest || toMinor(Number(interest)) > 0)
+  const total = obligation?.expectedTotalMinor ?? (moneyFieldMinor(principal) + (hasInterest ? moneyFieldMinor(interest) : 0))
+  const sum = rows.reduce((n, row) => n + moneyFieldMinor(row.amount), 0)
+  const valid = total > 0 && sum === total && rows.every((r) => moneyFieldMinor(r.amount) > 0 && moneyFieldMinor(r.amount) >= r.paid) &&
+    (!hasInterest || moneyFieldMinor(interest) > 0)
 
   const rebuild = (nextTotal: number, nextCount: number, generate = false, firstDate = start) => {
     if (!Number.isInteger(nextCount) || nextCount < 1 || nextCount > 360) return
@@ -53,7 +53,7 @@ export function NewDebtModal({ onClose, activeCurrency, obligation }: Props) {
       setError('Las cuotas con abonos deben conservarse')
       return
     }
-    const protectedTotal = rows.filter((r) => r.paid > 0).reduce((n, r) => n + toMinor(Number(r.amount)), 0)
+    const protectedTotal = rows.filter((r) => r.paid > 0).reduce((n, r) => n + moneyFieldMinor(r.amount), 0)
     const freeCount = nextCount - rows.slice(0, nextCount).filter((r) => r.paid > 0).length
     let amounts: number[] = []
     if (nextTotal > 0) {
@@ -89,7 +89,7 @@ export function NewDebtModal({ onClose, activeCurrency, obligation }: Props) {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (step === 1) {
-      if (!name.trim() || toMinor(Number(principal)) <= 0) { setError('Escribe un nombre y un monto mayor a cero'); return }
+      if (!name.trim() || moneyFieldMinor(principal) <= 0) { setError('Escribe un nombre y un monto mayor a cero'); return }
       setError('')
       setStep(2)
       return
@@ -98,14 +98,14 @@ export function NewDebtModal({ onClose, activeCurrency, obligation }: Props) {
     setError('')
     setBusy(true)
     try {
-      const installments = rows.map((r) => ({ amountMinor: toMinor(Number(r.amount)), dueDate: r.date || null }))
+      const installments = rows.map((r) => ({ amountMinor: moneyFieldMinor(r.amount), dueDate: r.date || null }))
       if (obligation) {
         await update(obligation.id, installments.map((i, index) => ({
           ...i, id: obligation.installments.find((old) => old.id === rows[index].id)?.id ?? `${obligation.id}-${requestId.current}-${index}`,
         })), requestId.current)
       } else {
         await create({ requestId: requestId.current, kind: receivable ? 'receivable' : 'payable',
-          counterparty: name, currency, principalMinor: toMinor(Number(principal)), expectedTotalMinor: total, installments })
+          counterparty: name, currency, principalMinor: moneyFieldMinor(principal), expectedTotalMinor: total, installments })
       }
       showNotice(obligation ? 'Cuotas actualizadas' : receivable ? 'Préstamo guardado' : 'Deuda guardada')
       onClose()
@@ -132,12 +132,12 @@ export function NewDebtModal({ onClose, activeCurrency, obligation }: Props) {
             <Button type="button" fullWidth className={`min-w-0 px-2 ${receivable ? '!text-white' : ''}`} variant={receivable ? 'primary' : 'outline'} aria-pressed={receivable} onClick={() => setReceivable(true)}>Me deben</Button>
           </div>
         </fieldset>
-        <Input label="Nombre" placeholder="Ej. Préstamo del carro" required value={name} onChange={(e) => setName(e.target.value)} />
+        <Input label={receivable ? '¿Quién te debe?' : '¿A quién le debes?'} placeholder="Ej. Marta"  required value={name} onChange={(e) => setName(e.target.value)} />
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(5rem,0.45fr)] gap-2 items-end">
           <Input label="Monto" inputMode="decimal" required value={principal} onChange={(e) => {
-            const value = sanitizeEntry(e.target.value)
+            const value = e.target.value
             setPrincipal(value)
-            rebuild(toMinor(Number(value)) + (hasInterest ? toMinor(Number(interest)) : 0), inInstallments ? Number(count) : 1)
+            rebuild(moneyFieldMinor(value) + (hasInterest ? moneyFieldMinor(interest) : 0), inInstallments ? Number(count) : 1)
           }} />
           <label className="text-label-md font-semibold">Moneda
             <select className={selectClass} value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
@@ -151,13 +151,13 @@ export function NewDebtModal({ onClose, activeCurrency, obligation }: Props) {
         <label className="flex gap-2 items-center text-label-md font-semibold">
           <input type="checkbox" checked={hasInterest} onChange={(e) => {
             setHasInterest(e.target.checked)
-            rebuild(toMinor(Number(principal)) + (e.target.checked ? toMinor(Number(interest)) : 0), inInstallments ? Number(count) : 1)
+            rebuild(moneyFieldMinor(principal) + (e.target.checked ? moneyFieldMinor(interest) : 0), inInstallments ? Number(count) : 1)
           }} /> ¿Tiene intereses?
         </label>
         {hasInterest && <Input label="Intereses previstos" inputMode="decimal" required value={interest} onChange={(e) => {
-          const value = sanitizeEntry(e.target.value)
+          const value = e.target.value
           setInterest(value)
-          rebuild(toMinor(Number(principal)) + toMinor(Number(value)), inInstallments ? Number(count) : 1)
+          rebuild(moneyFieldMinor(principal) + moneyFieldMinor(value), inInstallments ? Number(count) : 1)
         }} />}
         <fieldset className="space-y-2">
           <legend className="text-label-md font-semibold">¿Cómo se paga?</legend>
@@ -195,7 +195,7 @@ export function NewDebtModal({ onClose, activeCurrency, obligation }: Props) {
             <p className="text-label-md font-bold">Cuota {index + 1}{row.paid > 0 ? ' · Con abonos' : ''}</p>
             {row.paid > 0 && <p className="text-body-sm">Abonado: {formatCurrency(row.paid, currency)}</p>}
             <Input label={`Monto cuota ${index + 1}`} inputMode="decimal" required value={row.amount}
-              onChange={(e) => changeRow(index, 'amount', sanitizeEntry(e.target.value))} />
+              onChange={(e) => changeRow(index, 'amount', e.target.value)} />
             <HumanDateInput label={`Vencimiento cuota ${index + 1}`} value={row.date} onChange={(value) => changeRow(index, 'date', value)} />
           </div>
         })}
@@ -210,6 +210,8 @@ export function NewDebtModal({ onClose, activeCurrency, obligation }: Props) {
         Calendario: {formatCurrency(sum, currency)} de {formatCurrency(total, currency)}
       </p>}
       </>}
+      {([principal, ...(hasInterest ? [interest] : []), ...rows.map((r) => r.amount)].some((v) => v && readMoneyField(v) === null)) &&
+        <p role="alert" className="text-error">{MONEY_HINT}</p>}
       {error && <p role="alert" className="text-error">{error}</p>}
       <div className="sticky bottom-0 bg-surface-container-lowest py-2 grid grid-cols-2 gap-2">
         <Button type="button" variant="outline" fullWidth className="min-w-0 px-2" onClick={() => step === 2 && !obligation ? setStep(1) : onClose()}>

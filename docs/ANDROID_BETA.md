@@ -25,3 +25,11 @@ Atrás cierra el diálogo activo, vuelve a la pantalla anterior o minimiza la ap
 - Escribir un monto, enviar la app a segundo plano durante dos minutos y regresar. Verificar borrador, repetir tras cierre del proceso y confirmar un solo guardado.
 - Probar Atrás, teclado, texto ampliado, TalkBack, modo avión, reinicio, respaldo y recuperación con datos sintéticos.
 - Revisar declaraciones de privacidad y seguridad de datos antes de publicar. La firma y distribución en tienda requieren aprobación del responsable.
+
+## Recuperación entre instalaciones
+
+En Android, «Guardar una copia» abre el selector de documentos del sistema. Elegir una ubicación fuera de la instalación y comprobar que el archivo JSON aparece allí. La aplicación informa cuando termina la escritura o se cancela. La PWA solicita una descarga del navegador y la persona debe comprobar que llegó a Descargas.
+
+Con datos ficticios, crear una cuenta, una transferencia, un reembolso y una deuda. Guardar la copia en la PWA y abrirla en una instalación Android limpia. Revisar fecha y recuentos antes de confirmar. Comparar los saldos por moneda, vínculos, obligaciones, eventos, tasas y resultado del periodo. Reiniciar en modo avión y repetir la comparación. Repetir en sentido inverso y con un archivo truncado, cancelación del selector y almacenamiento insuficiente. La instalación de origen debe conservarse durante todo el ensayo.
+
+Registrar modelo, versión, compilación, condiciones de red y ayuda recibida. Un resultado en Chrome o una compilación de CI no acredita la recuperación en un teléfono físico. El puente nativo transporta el contenido de la copia a la aplicación local, con registro de argumentos desactivado. Si el proceso termina durante el selector, verificar el archivo antes de usarlo y repetir la exportación si fuera necesario.

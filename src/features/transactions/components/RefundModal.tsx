@@ -5,7 +5,7 @@ import { useDataStore } from '@/store/dataStore'
 import { convertMinor, fxForTransaction } from '@/lib/fx'
 import { expenseNetBreakdown, isRefundableExpense, type RefundInput } from '@/lib/refunds'
 import { formatCurrency, todayISO } from '@/lib/calculations'
-import { fromMinor, sanitizeEntry, toMinor } from '@/lib/money'
+import { fromMinor, readMoneyField, MONEY_HINT, moneyFieldMinor } from '@/lib/money'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { HumanDateInput } from '@/components/common/HumanDateInput'
@@ -41,7 +41,7 @@ export function RefundModal({ target, onClose }: {
   const submitting = useRef(false)
   const requestId = useRef(`refund-${crypto.randomUUID()}`)
   const snapshot = useMemo(() => ({ usd: Number(fx.usd), usdt: Number(fx.usdt), eur: Number(fx.eur) }), [fx])
-  const minor = toMinor(Number(amount))
+  const minor = moneyFieldMinor(amount)
   const previousRefunds = transactions.filter((t) => t.id !== existing?.id)
   const refunded = parent ? expenseNetBreakdown(parent, previousRefunds, snapshot).refundedMinor : 0
   const currentRefund = parent && account && status === 'settled' ? convertMinor(minor, account.currency, parent.currency, snapshot) : 0
@@ -53,7 +53,7 @@ export function RefundModal({ target, onClose }: {
     event.preventDefault()
     if (submitting.current) return
     if (!parent || !account || !Number.isSafeInteger(minor) || minor <= 0 || !date) {
-      setError('Selecciona el gasto, la cuenta y un monto válido.')
+      setError(readMoneyField(amount) === null ? MONEY_HINT : 'Selecciona el gasto, la cuenta y un monto válido.')
       return
     }
     if (step === 1) { setError(''); setStep(2); return }
@@ -109,7 +109,7 @@ export function RefundModal({ target, onClose }: {
       </label>
       <label className="block text-sm font-semibold">Monto {account?.currency}
         <input required inputMode="decimal" value={amount}
-          onChange={(e) => { setAmount(sanitizeEntry(e.target.value)); setConfirmed(false) }} className="mt-1 min-h-12 w-full rounded-xl border p-3" />
+          onChange={(e) => { setAmount(e.target.value); setConfirmed(false) }} className="mt-1 min-h-12 w-full rounded-xl border p-3" />
       </label>
       </>}
       {step === 2 && <>

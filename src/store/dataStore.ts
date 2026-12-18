@@ -23,7 +23,7 @@ import { MAX_AMOUNT, toMinor } from '@/lib/money'
 import { applyObligationPayment, createObligationRecord, obligationPosition, projectObligationBook, validateSchedule, writeOffEvents } from '@/lib/obligations'
 import { convertMinor, fxForTransaction, normalizeRate } from '@/lib/fx'
 import { defaultNature, normalizeTransaction, validateTransactionChange } from '@/lib/transactionNature'
-import { commitStoredWorkspace, replaceStoredWorkspace, setWorkspaceSnapshotReader, skipNextWorkspaceWrite, workspaceStorage } from '@/store/workspaceStorage'
+import { eraseStoredWorkspace, commitStoredWorkspace, replaceStoredWorkspace, setWorkspaceSnapshotReader, skipNextWorkspaceWrite, workspaceStorage } from '@/store/workspaceStorage'
 import { buildTransfer, linkTransfer, unlinkTransferRecords, transitionTransfer } from '@/lib/transfers'
 import { buildRefund, expenseNetBreakdown, isRefundableExpense, resolveRefunds, validateRefundAmount, type RefundInput, type RefundResolution } from '@/lib/refunds'
 import {
@@ -52,11 +52,15 @@ function restoreRateHistory(rateHistory: ExchangeRateRecord[]) {
   const usd = latest('USD')
   const eur = latest('EUR')
   const usdt = latest('USDT')
+  const defaults = useCurrencyStore.getInitialState()
   useCurrencyStore.setState({
+    exchangeRate: defaults.exchangeRate, eurRate: defaults.eurRate, usdtRate: defaults.usdtRate,
+    effectiveDate: defaults.effectiveDate, source: defaults.source, isStale: true,
     ratesHistory: rateHistory,
     ...(usd ? {
       exchangeRate: usd.price, effectiveDate: usd.effective_date,
-      source: usd.source === 'MANUAL' ? 'MANUAL' : 'BCV',
+      source: usd.source === 'BANCO' ? 'MANUAL' : usd.source,
+      isStale: Boolean(usd.is_stale || usd.source === 'SEED' || (usd.source === 'BCV' && usd.effective_date < new Date().toISOString().slice(0, 10))),
     } : {}),
     ...(eur ? { eurRate: eur.price } : {}),
     ...(usdt ? { usdtRate: usdt.price } : {}),
@@ -121,7 +125,7 @@ interface DataState {
   saveManualRate: (rate: number) => Promise<void>
   setDemoMode: (enabled: boolean) => void
   resetToDemoData: () => void
-  clearAllData: () => void
+  clearAllData: () => Promise<void>
 }
 
 function buildTransaction(input: CreateTransactionInput, state: DataState, requestId?: string): Transaction {
@@ -370,6 +374,7 @@ export const useDataStore = create<DataState>()(
           type: input.type,
           currency: input.currency,
           initial_balance: toMinor(input.initial_balance),
+          initial_balance_known: input.initial_balance_known ?? true,
           color: input.color || '#5D39AE',
           icon: input.icon || 'Wallet',
           account_number: input.account_number?.trim() || null,
@@ -814,12 +819,29 @@ export const useDataStore = create<DataState>()(
       },
 
       clearAllData: () => {
-        if (typeof window !== 'undefined') {
-          window.localStorage.removeItem(REAL_DATA_BACKUP_KEY)
-        }
-        clearWorkspaceStorageKeys()
-        realWorkspaceInDemo = null
-        set({ ...createEmptyWorkspace(), obligations: [], obligationEvents: [], isDemoMode: false })
+        const operation = financialChanges.then(async () => {
+          const empty = { ...createEmptyWorkspace(), obligations: [], obligationEvents: [],
+            rateHistory: [], moneyUnit: 'minor' as const, isDemoMode: false }
+          await eraseStoredWorkspace('finly-local-storage-data', JSON.stringify({ state: empty, version: 5 }))
+          realWorkspaceInDemo = null
+          skipNextWorkspaceWrite()
+          set(empty)
+          useCurrencyStore.setState({ ...useCurrencyStore.getInitialState(), ratesHistory: empty.rateHistory })
+          try {
+            for (const key of Object.keys(localStorage)) {
+              if ([REAL_DATA_BACKUP_KEY, LAST_ACCOUNT_KEY, 'finly-local-storage-data', 'finly-android-movement-draft-v1',
+                'finly-currency'].includes(key) || key.startsWith('finly-migration-backup-') ||
+                key.startsWith('finly-storage-recovery-') || key.startsWith('finly-local-storage-data-')) {
+                localStorage.removeItem(key)
+              }
+            }
+            localStorage.setItem('finly-book-erased', crypto.randomUUID())
+          } catch {
+            throw new Error('El libro se vació, pero faltó limpiar copias locales. Vuelve a intentar el borrado.')
+          }
+        })
+        financialChanges = operation.catch(() => {})
+        return operation
       },
     }),
     {
@@ -831,7 +853,7 @@ export const useDataStore = create<DataState>()(
         ...state,
         ...(state.isDemoMode && realWorkspaceInDemo ? realWorkspaceInDemo : {}),
         isDemoMode: state.isDemoMode && realWorkspaceInDemo ? false : state.isDemoMode,
-        rateHistory: useCurrencyStore.getState().ratesHistory,
+        rateHistory: state.rateHistory ?? useCurrencyStore.getState().ratesHistory,
       }),
       onRehydrateStorage: () => (state, error) => {
         if (!error && state?.rateHistory) restoreRateHistory(state.rateHistory)

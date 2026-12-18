@@ -42,6 +42,7 @@ describe('medición local del piloto', () => {
     expect(tracker.exportSummary()!.secondWeek.returned).toBeNull()
     advance(7 * 86_400_000)
     expect(tracker.exportSummary()!.secondWeek).toEqual({ activationDay: '2026-12-01', completeWindow: true, returned: true })
+    expect(tracker.exportSummary()!.secondWeekCapture).toBe(false)
     expect(tracker.read()!.days['2026-12-01'].counts.transaction_capture_abandoned).toBe(1)
   })
 
@@ -74,4 +75,17 @@ describe('medición local del piloto', () => {
       transaction_capture_started: 500, transaction_capture_completed: 500, first_transaction_saved: 1,
     })
   })
+})
+
+it('distingue el segundo registro en semana dos y el umbral exacto de cinco segundos', () => {
+  const { tracker, advance } = setup()
+  tracker.setConsent(true)
+  tracker.startCapture()!(true, true)
+  advance(7 * 86_400_000)
+  const finish = tracker.startCapture()!
+  advance(5000)
+  finish(true)
+  advance(7 * 86_400_000)
+  expect(tracker.exportSummary()?.secondWeekCapture).toBe(true)
+  expect(tracker.read()?.days['2026-12-08'].withinFiveSeconds).toBe(1)
 })

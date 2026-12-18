@@ -3,18 +3,17 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   X,
   Plus,
-  Trash2,
   Check,
   Search,
   Sparkles,
 } from 'lucide-react'
 import { useDataStore } from '@/store'
-import { useCurrencyStore, usePrivacyStore } from '@/store'
+import { useCurrencyStore, usePrivacyStore, useUIStore } from '@/store'
 import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
 import { useDialogFocus } from '@/components/common/useDialogFocus'
 import { ACCOUNT_CURRENCIES, currencyMeta, formatMinor } from '@/lib/currency'
 import { convertMinor } from '@/lib/fx'
-import { MAX_AMOUNT, parseDecimalInput } from '@/lib/money'
+import { MAX_AMOUNT, parseDecimalInput, toMinor, MONEY_HINT } from '@/lib/money'
 import {
   calculateAccountBalances,
   getAccountIconComponent,
@@ -29,6 +28,41 @@ interface ManageAccountsModalProps {
   isOpen: boolean
   onClose: () => void
   onSelectAccount?: (account: Account) => void
+}
+
+function OpeningBalance({ account, available }: { account: Account; available: number }) {
+  const [value, setValue] = useState(account.initial_balance_known === false
+    ? '' : (account.initial_balance / 100).toFixed(2).replace('.', ','))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const update = useDataStore((state) => state.updateAccount)
+  const parsed = parseDecimalInput(value, 2, true)
+  const valid = parsed !== null && Math.abs(parsed) <= MAX_AMOUNT
+  return (
+    <form className="space-y-2 text-left" onSubmit={async (event) => {
+      event.preventDefault()
+      if (!valid || saving) return
+      const details = event.currentTarget.closest('details')
+      setSaving(true)
+      try {
+        await update(account.id, { initial_balance: toMinor(parsed), initial_balance_known: true })
+        useUIStore.getState().showNotice('Saldo inicial actualizado')
+        details?.removeAttribute('open')
+      } catch { setError('No se pudo guardar el saldo. Inténtalo de nuevo.') }
+      finally { setSaving(false) }
+    }}>
+      <label className="block text-sm font-semibold">Saldo antes del primer movimiento en {account.currency}
+        <input inputMode="decimal" value={value} onChange={(e) => { setValue(e.target.value); setError('') }}
+          className="mt-1 min-h-12 w-full rounded-xl border border-outline-variant bg-surface p-2 text-base" />
+      </label>
+      <p className="text-sm">{valid
+        ? 'Quedarán ' + formatMinor(available - account.initial_balance + toMinor(parsed), account.currency) + ' disponibles. Tus ingresos y gastos se mantienen.'
+        : MONEY_HINT}</p>
+      {error && <p role="alert" className="text-sm text-error">{error}</p>}
+      <button type="submit" disabled={!valid || saving}
+        className="min-h-12 rounded-xl bg-primary px-3 font-semibold text-white disabled:opacity-50">Guardar saldo inicial</button>
+    </form>
+  )
 }
 
 export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: ManageAccountsModalProps) {
@@ -136,6 +170,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
         type,
         currency,
         initial_balance: balance,
+        initial_balance_known: initialBalance.trim() !== '',
         color,
         icon,
         account_number: accountNumber || undefined,
@@ -265,8 +300,13 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                             })()}
                           </div>
 
-                          {accounts.length > 1 && (
-                            <button
+                          <details className="w-full" onClick={(e) => e.stopPropagation()}>
+                            <summary className="min-h-12 cursor-pointer py-3 text-sm font-semibold text-primary">
+                              {acc.initial_balance_known === false ? 'Completar saldo inicial' : 'Opciones'}
+                            </summary>
+                            {isHidden ? <p className="text-sm">Muestra los montos para editar el saldo inicial.</p> :
+                              <OpeningBalance key={acc.initial_balance} account={acc} available={bal} />}
+                            {accounts.length > 1 && <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
@@ -275,9 +315,9 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                               className="min-h-11 min-w-11 p-2 text-on-surface-variant hover:text-error hover:bg-error-container/40 rounded-lg transition-all"
                               aria-label={`Desactivar ${acc.name}`}
                             >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
+                              Desactivar cuenta
+                            </button>}
+                          </details>
                         </div>
                       </div>
                     )

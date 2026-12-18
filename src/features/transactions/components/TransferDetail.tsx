@@ -8,7 +8,7 @@ import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
 import { HumanDateInput } from '@/components/common/HumanDateInput'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { sanitizeEntry, toMinor } from '@/lib/money'
+import { readMoneyField, MONEY_HINT, moneyFieldMinor } from '@/lib/money'
 import type { CreateTransferInput, Transfer } from '@/types'
 
 export function TransferDetail({ transfer }: { transfer: Transfer }) {
@@ -43,9 +43,10 @@ export function TransferDetail({ transfer }: { transfer: Transfer }) {
     finally { setBusy(false) }
   }
   const save = () => {
+    if (form.fee && readMoneyField(form.fee) === null) { setError(MONEY_HINT); return }
     const input: CreateTransferInput = {
-      from_account_id: form.from, to_account_id: form.to, source_total: Number(form.gross),
-      amount: Number(form.received), fee: Number(form.fee), date: form.date,
+      from_account_id: form.from, to_account_id: form.to, source_total: moneyFieldMinor(form.gross) / 100,
+      amount: moneyFieldMinor(form.received) / 100, fee: moneyFieldMinor(form.fee) / 100, date: form.date,
       exchange_rate: Number(form.usd), market_rate: Number(form.usdt), eur_rate: Number(form.eur),
       exchange_rate_source: 'MANUAL', exchange_rate_date: form.date, note: transfer.note ?? undefined,
     }
@@ -89,14 +90,15 @@ export function TransferDetail({ transfer }: { transfer: Transfer }) {
       {([['gross', 'Total que salió de tu cuenta'], ['received', 'Monto recibido']] as const).map(([key, label]) =>
         <label key={key} className="block text-label-md font-semibold">{label}
           <input inputMode="decimal" value={form[key]}
-            onChange={(e) => setForm({ ...form, [key]: sanitizeEntry(e.target.value) })} className="mt-1 block w-full rounded-xl border p-3" />
+            onChange={(e) => setForm({ ...form, [key]: e.target.value })} className="mt-1 block w-full rounded-xl border p-3" />
         </label>)}
-      <button disabled={form.from === form.to || Number(form.gross) <= 0 || Number(form.received) <= 0}
+      {[form.gross, form.received].some((v) => v && readMoneyField(v) === null) && <p role="alert">{MONEY_HINT}</p>}
+      <button disabled={form.from === form.to || !moneyFieldMinor(form.gross) || !moneyFieldMinor(form.received)}
         onClick={() => setStep(2)} className="min-h-12 rounded-xl bg-primary px-4 font-bold text-white disabled:opacity-50">Continuar</button>
       </>}
       {step === 2 && <>
       <label className="block font-semibold">Comisión
-        <input inputMode="decimal" value={form.fee} onChange={(e) => setForm({ ...form, fee: sanitizeEntry(e.target.value) })}
+        <input inputMode="decimal" value={form.fee} onChange={(e) => setForm({ ...form, fee: e.target.value })}
           className="mt-1 block w-full rounded-xl border p-3" />
       </label>
       <HumanDateInput label="Fecha" value={form.date} onChange={(date) => setForm({ ...form, date })} required />
@@ -108,8 +110,8 @@ export function TransferDetail({ transfer }: { transfer: Transfer }) {
           </label>)}
       </details>
       <p className="rounded-xl bg-surface-container-low p-3 text-sm">
-        Sale de {accounts.find((a) => a.id === form.from)?.name} {formatCurrency(toMinor(Number(form.gross)), accounts.find((a) => a.id === form.from)?.currency ?? transfer.currency_out, hidden)}
-        {' → '} entra en {accounts.find((a) => a.id === form.to)?.name} {formatCurrency(toMinor(Number(form.received)), accounts.find((a) => a.id === form.to)?.currency ?? transfer.currency_in, hidden)}.
+        Sale de {accounts.find((a) => a.id === form.from)?.name} {formatCurrency(moneyFieldMinor(form.gross), accounts.find((a) => a.id === form.from)?.currency ?? transfer.currency_out, hidden)}
+        {' → '} entra en {accounts.find((a) => a.id === form.to)?.name} {formatCurrency(moneyFieldMinor(form.received), accounts.find((a) => a.id === form.to)?.currency ?? transfer.currency_in, hidden)}.
       </p>
       <button disabled={busy} onClick={save} className="min-h-12 rounded-xl bg-primary px-4 font-bold text-white">Guardar cambios</button>
       <button disabled={busy} onClick={() => setStep(1)} className="ml-2 text-primary">Atrás</button>

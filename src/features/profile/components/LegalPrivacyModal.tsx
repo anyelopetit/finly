@@ -128,7 +128,7 @@ export function LegalPrivacyModal({
                 <section className="space-y-1.5">
                   <h3 className="font-bold text-white text-sm">3. Control total y eliminación</h3>
                   <p>
-                    Puedes desactivar el diagnóstico en Ajustes. También puedes borrar los datos locales desde «Borrar todos los datos». Las copias que hayas exportado se conservan donde las guardaste.
+                    Puedes desactivar el diagnóstico en Ajustes. También puedes borrar los datos locales desde «Borrar datos locales y empezar de cero». También se eliminan las copias internas. Los archivos que descargaste quedan donde los guardaste. Puedes borrar el resumen del piloto por separado.
                   </p>
                 </section>
               </div>

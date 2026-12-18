@@ -27,6 +27,9 @@ export default defineConfig({
       writeFileSync('dist/sw.js', worker)
     },
   }],
+  define: {
+    'import.meta.env.VITE_BUILD_ID': JSON.stringify(process.env.GITHUB_SHA?.slice(0, 8) || process.env.VITE_BUILD_ID || 'local'),
+  },
   base: process.env.VITE_BASE_PATH || '/',
   build: { rollupOptions: { input: { app: 'index.html', presentationPreview: 'presentation-app.html' } } },
   resolve: {

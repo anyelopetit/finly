@@ -30,7 +30,11 @@ export function DebtCard({ obligation: o, onPay, onEdit }: Props) {
   const [options, setOptions] = useState(false)
   const [page, setPage] = useState(0)
   const [historyPage, setHistoryPage] = useState(0)
-  const progress = o.paidMinor / o.expectedTotalMinor * 100
+  const loss = o.events.filter((e) => e.type === 'write_off').reduce((sum, e) => sum + e.amountMinor, 0)
+  const progress = (o.paidMinor - loss) / o.expectedTotalMinor * 100
+  const status = o.remainingMinor > 0 ? 'Pendiente' : loss > 0
+    ? loss === o.expectedTotalMinor ? 'Dado por perdido' : 'Cobrado en parte · resto perdido'
+    : o.kind === 'receivable' ? 'Cobrado' : 'Pagado'
   const nextIndex = o.installments.findIndex((i) => i.remainingMinor > 0)
   const next = o.installments[nextIndex]
   const operations = [...new Set(o.events.map((e) => e.operationId))].reverse()
@@ -44,19 +48,19 @@ export function DebtCard({ obligation: o, onPay, onEdit }: Props) {
   return <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-sm space-y-3">
     <div className="flex justify-between gap-2 items-start">
       <div><h3 className="text-label-lg font-bold text-on-surface">{o.counterparty}</h3>
-        <p className="text-body-sm text-on-surface-variant">{o.kind === 'receivable' ? 'Por cobrar' : 'Por pagar'}</p></div>
+        <p className="text-body-sm text-on-surface-variant">{o.remainingMinor > 0 ? o.kind === 'receivable' ? 'Te debe' : 'Debes' : 'Cerrada'}</p></div>
       <div className="text-right"><span className="text-label-lg font-bold text-on-surface">{money(o.remainingMinor)}</span>
-        <p className="text-label-sm text-on-surface-variant">Pendiente</p></div>
+        <p className="text-label-sm text-on-surface-variant">{status}</p></div>
     </div>
-    {!isHidden && <ProgressBar value={progress} barClassName="bg-secondary" />}
+    {!isHidden && !loss && <ProgressBar value={progress} barClassName="bg-secondary" />}
     {next && <p className="text-body-sm text-on-surface-variant">
-      Cuota {nextIndex + 1} · {next.dueDate ? `Vence ${formatObligationDate(next.dueDate)}` : 'Sin vencimiento'}
+      Cuota {nextIndex + 1} · {money(next.remainingMinor)} · {next.dueDate ? `Vence ${formatObligationDate(next.dueDate)}` : 'Sin vencimiento'}
     </p>}
     <div className="flex flex-wrap items-center gap-3">
       {next && <Button size="sm" className="!text-white" onClick={onPay}>
         {o.kind === 'receivable' ? 'Registrar cobro' : `Abonar cuota ${nextIndex + 1}`}
       </Button>}
-      <button className="text-primary text-label-md font-bold" onClick={() => setOptions(!options)} aria-expanded={options}>
+      <button className="min-h-12 px-3 text-primary text-label-md font-bold" onClick={() => setOptions(!options)} aria-expanded={options}>
         Opciones
       </button>
     </div>

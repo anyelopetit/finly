@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, lazy } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { useCurrencyStore } from '@/store'
@@ -7,16 +7,16 @@ import { pilotTracker } from '@/lib/pilotMetrics'
 import { AndroidLifecycle } from '@/components/common/AndroidLifecycle'
 
 import { DashboardPage } from '@/features/dashboard'
-import {
-  TransactionsPage,
-  TransactionDetailPage,
-  AddTransactionModal,
-} from '@/features/transactions'
-import { SavingsPage, GoalDetailPage } from '@/features/savings'
-import { AnalyticsPage } from '@/features/analytics'
-import { ProfilePage } from '@/features/profile'
+import { AddTransactionModal } from '@/features/transactions/components/AddTransactionModal'
 import { OnboardingPage } from '@/features/onboarding'
 import { PlusSheet } from '@/features/plus'
+
+const TransactionsPage = lazy(() => import('@/features/transactions/pages/TransactionsPage'))
+const TransactionDetailPage = lazy(() => import('@/features/transactions/pages/TransactionDetailPage'))
+const SavingsPage = lazy(() => import('@/features/savings/pages/SavingsPage'))
+const GoalDetailPage = lazy(() => import('@/features/savings/pages/GoalDetailPage'))
+const ProfilePage = lazy(() => import('@/features/profile/pages/ProfilePage'))
+const AnalyticsPage = lazy(() => import('@/features/analytics/pages/AnalyticsPage'))
 
 export default function App() {
   const location = useLocation()

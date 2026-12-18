@@ -1,3 +1,4 @@
+import { saveLocalFile } from '@/lib/csv'
 import { useEffect, useState } from 'react'
 import { pilotTracker } from '@/lib/pilotMetrics'
 import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
@@ -39,13 +40,8 @@ export function PilotConsent({ compact = false }: { compact?: boolean }) {
       <button type="button" className="min-h-12 rounded-xl border px-3 font-bold text-primary" onClick={() => {
         const summary = pilotTracker.exportSummary()
         if (!summary) { setNotice('No hay resumen disponible.'); return }
-        const url = URL.createObjectURL(new Blob([JSON.stringify(summary, null, 2)], { type: 'application/json' }))
-        const link = document.createElement('a')
-        link.href = url
-        link.download = 'finly-resumen-piloto.json'
-        link.click()
-        URL.revokeObjectURL(url)
-        setNotice('Resumen preparado. Compártelo solo si lo decides.')
+        void saveLocalFile('finly-resumen-piloto.json', JSON.stringify(summary, null, 2), 'application/json')
+          .then(setNotice).catch(() => setNotice('No se pudo guardar el resumen.'))
       }}>Descargar resumen</button>
       <button type="button" className="min-h-12 rounded-xl border px-3 font-bold text-error" onClick={() => setConfirm(true)}>Borrar resumen</button>
     </div>}

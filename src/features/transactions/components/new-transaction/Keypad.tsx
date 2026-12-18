@@ -42,7 +42,7 @@ function Key({ children, label, onClick, tone = 'digit', className }: KeyProps) 
         tone === 'operator' && 'bg-primary-fixed/40 text-primary font-bold hover:bg-primary-fixed/70',
         tone === 'utility' && 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface',
         tone === 'equals' &&
-          'bg-secondary-fixed text-on-secondary-fixed font-bold shadow-fab glow-lime hover:bg-[#D2FF62]',
+          'bg-primary-fixed text-on-primary-fixed font-bold hover:bg-primary-fixed-dim',
         className
       )}
     >

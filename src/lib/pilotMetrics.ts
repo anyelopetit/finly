@@ -10,6 +10,7 @@ const count = z.number().int().nonnegative().safe()
 const daySchema = z.object({
   counts: z.partialRecord(z.enum(events), count),
   durations: z.partialRecord(z.enum(buckets), count),
+  withinFiveSeconds: count.optional(),
   firstCaptureSeconds: z.number().nonnegative().finite().optional(),
   ocrConfirmed: count.optional(),
 }).strict()
@@ -52,7 +53,7 @@ export function createPilotTracker(options: {
       return saved
     } catch { return false }
   }
-  const record = (event: PilotEvent, duration?: Bucket, firstCaptureSeconds?: number, fromOcr = false) => {
+  const record = (event: PilotEvent, duration?: Bucket, firstCaptureSeconds?: number, fromOcr = false, withinFive = false) => {
     const state = read()
     if (stopped || !state?.consent || !events.includes(event)) return
     const day = date()
@@ -63,6 +64,7 @@ export function createPilotTracker(options: {
     entry.counts[event] = (entry.counts[event] ?? 0) + 1
     if (duration) entry.durations[duration] = (entry.durations[duration] ?? 0) + 1
     if (firstCaptureSeconds !== undefined) entry.firstCaptureSeconds = firstCaptureSeconds
+    if (withinFive) entry.withinFiveSeconds = (entry.withinFiveSeconds ?? 0) + 1
     if (fromOcr) entry.ocrConfirmed = (entry.ocrConfirmed ?? 0) + 1
     state.days[day] = entry
     write(state)
@@ -87,7 +89,7 @@ export function createPilotTracker(options: {
         if (!completed) { record('transaction_capture_abandoned'); return }
         const seconds = Math.max(0, (options.now() - started) / 1000)
         const bucket: Bucket = seconds < 5 ? 'under_5s' : seconds < 15 ? '5_to_15s' : seconds < 60 ? '15_to_60s' : 'over_60s'
-        record('transaction_capture_completed', bucket, undefined, fromOcr)
+        record('transaction_capture_completed', bucket, undefined, fromOcr, seconds <= 5)
         if (first) record('first_transaction_saved', undefined, Math.round(seconds * 10) / 10)
       }
     },
@@ -97,13 +99,14 @@ export function createPilotTracker(options: {
       const activation = Object.keys(state.days).sort().find((d) => state.days[d].counts.first_transaction_saved) ?? null
       const dayDifference = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse(b)) / 86_400_000)
       const completeWindow = activation !== null && dayDifference(date(), activation) >= 14
-      const returned = activation !== null && Object.keys(state.days).some((d) => {
+      const returned = (event: PilotEvent) => activation !== null && Object.keys(state.days).some((d) => {
         const difference = dayDifference(d, activation)
-        return difference >= 7 && difference <= 13 && Boolean(state.days[d].counts.app_opened)
+        return difference >= 7 && difference <= 13 && Boolean(state.days[d].counts[event])
       })
       return {
-        version: 1, studyId: state.studyId, cohortDay: state.startedOn, days: state.days,
-        secondWeek: { activationDay: activation, completeWindow, returned: completeWindow ? returned : null },
+        version: 1, exportedAt: new Date(options.now()).toISOString(), studyId: state.studyId, cohortDay: state.startedOn, days: state.days,
+        secondWeekCapture: completeWindow ? returned('transaction_capture_completed') : null,
+        secondWeek: { activationDay: activation, completeWindow, returned: completeWindow ? returned('app_opened') : null },
       }
     },
     clear: () => {

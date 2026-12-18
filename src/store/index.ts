@@ -43,7 +43,7 @@ interface CurrencyState {
   eurRate: number // 1 EUR = X VES (BCV)
   usdtRate: number // 1 USDT = X VES (market / P2P)
   effectiveDate: string
-  source: 'BCV' | 'MANUAL' | 'BINANCE_P2P'
+  source: RateQuote['source']
   isStale: boolean
   isLoadingRates: boolean
   lastSyncAt: string | null
@@ -65,7 +65,7 @@ export function selectRateQuotes(state: Pick<CurrencyState, 'ratesHistory' | 'is
       status: Number.isFinite(price) && price > 0 ? 'stale' : 'unavailable',
     }
     const quote = toRateQuote(record)
-    if (state.isStale && quote.source === 'BCV') return { ...quote, status: 'stale' }
+    if (quote.source === 'BCV' && quote.effectiveAt < new Date().toISOString().slice(0, 10)) return { ...quote, status: 'stale' }
     return quote
   }
   return { USD: quoteFor('USD'), EUR: quoteFor('EUR'), USDT: quoteFor('USDT') }
@@ -79,8 +79,8 @@ export const useCurrencyStore = create<CurrencyState>()(
       eurRate: DEFAULT_EUR_RATE,
       usdtRate: DEFAULT_USD_RATE,
       effectiveDate: DEFAULT_EFFECTIVE_DATE,
-      source: 'BCV',
-      isStale: false,
+      source: 'SEED',
+      isStale: true,
       isLoadingRates: false,
       lastSyncAt: null,
       ratesHistory: INITIAL_RATES_HISTORY,
@@ -131,7 +131,8 @@ export const useCurrencyStore = create<CurrencyState>()(
 
       syncRates: async (force = false) => {
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
-          set({ isStale: true, isLoadingRates: false })
+          set((state) => ({ isStale: true, isLoadingRates: false,
+            ratesHistory: state.ratesHistory.map((rate) => rate.source === 'BCV' ? { ...rate, is_stale: true } : rate) }))
           return
         }
         const state = get()
@@ -147,55 +148,27 @@ export const useCurrencyStore = create<CurrencyState>()(
         set({ isLoadingRates: true })
         try {
           const { usdRecord, eurRecord } = await fetchLatestBcvRates()
-          const currentHistory = get().ratesHistory
-
-          // Deduplicate: check if this effective_date + currency + source exists
-          const existingIndex = currentHistory.findIndex(
-            (r) =>
-              r.effective_date === usdRecord.effective_date &&
-              r.currency === usdRecord.currency &&
-              r.source === usdRecord.source
-          )
-
-          let updatedHistory = [...currentHistory]
-          if (existingIndex >= 0) {
-            // Update the existing entry if price changed or update timestamp
-            updatedHistory[existingIndex] = usdRecord
-          } else {
-            // Insert at beginning
-            updatedHistory = [usdRecord, ...updatedHistory]
-          }
-
-          if (eurRecord) {
-            const eurIdx = updatedHistory.findIndex(
-              (r) =>
-                r.effective_date === eurRecord.effective_date &&
-                r.currency === eurRecord.currency &&
-                r.source === eurRecord.source
-            )
-            if (eurIdx >= 0) {
-              updatedHistory[eurIdx] = eurRecord
-            } else {
-              updatedHistory = [eurRecord, ...updatedHistory]
-            }
-          }
-
+          const records = [usdRecord, eurRecord].filter((r): r is ExchangeRateRecord => Boolean(r))
+          const previous = get().ratesHistory
+            .filter((r) => !records.some((next) => next.currency === r.currency &&
+              next.source === r.source && next.effective_date === r.effective_date))
+            .map((r) => r.source === 'BCV' && !records.some((next) => next.currency === r.currency)
+              ? { ...r, is_stale: true } : r)
           set({
-            exchangeRate: usdRecord.price,
-            eurRate: eurRecord?.price ?? get().eurRate,
-            effectiveDate: usdRecord.effective_date,
-            source: 'BCV',
-            isStale: false,
+            ...(usdRecord && { exchangeRate: usdRecord.price, effectiveDate: usdRecord.effective_date, source: 'BCV' as const }),
+            ...(eurRecord && { eurRate: eurRecord.price }),
+            isStale: !usdRecord || Boolean(usdRecord.is_stale),
             isLoadingRates: false,
             lastSyncAt: new Date().toISOString(),
-            ratesHistory: updatedHistory,
+            ratesHistory: [...records, ...previous],
           })
         } catch {
           // Keep last good value and mark as stale
-          set({
+          set((state) => ({
             isStale: true,
             isLoadingRates: false,
-          })
+            ratesHistory: state.ratesHistory.map((rate) => rate.source === 'BCV' ? { ...rate, is_stale: true } : rate),
+          }))
         }
       },
     }),
@@ -206,7 +179,8 @@ export const useCurrencyStore = create<CurrencyState>()(
 // ---- UI Store: global transient UI state ----
 interface UIState {
   notice: string
-  showNotice: (message: string) => void
+  noticeTransactionId?: string
+  showNotice: (message: string, transactionId?: string) => void
   clearNotice: () => void
   dashboardAccountId: string | null
   setDashboardAccountId: (id: string | null) => void
@@ -230,8 +204,8 @@ interface UIState {
 
 export const useUIStore = create<UIState>()((set) => ({
   notice: '',
-  showNotice: (notice) => set({ notice }),
-  clearNotice: () => set({ notice: '' }),
+  showNotice: (notice, noticeTransactionId) => set({ notice, noticeTransactionId }),
+  clearNotice: () => set({ notice: '', noticeTransactionId: undefined }),
   dashboardAccountId: null,
   setDashboardAccountId: (dashboardAccountId) => set({ dashboardAccountId }),
   refundTarget: null,

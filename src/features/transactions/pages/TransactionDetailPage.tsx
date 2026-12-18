@@ -68,6 +68,8 @@ export default function TransactionDetailPage() {
       {/* Main Receipt Card with layoutId */}
       {transfer ? <TransferDetail key={transfer.id} transfer={transfer} /> : <ReceiptCard transaction={transaction} />}
 
+      {!transfer && transaction.settlement_status === 'pending' && transaction.type === 'expense' &&
+        <p>Este monto ya se descontó de lo disponible. ¿Cuánto te cobraron al final?</p>}
       {!transfer && transaction.settlement_status === 'pending' && <div className="flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => setDialog('settle')}>Confirmar monto final</Button>
         <Button variant="outline" onClick={() => setDialog('release')}>{transaction.type === 'expense' ? 'Anular (no se cobró)' : 'Anular (no se acreditó)'}</Button>
@@ -75,14 +77,6 @@ export default function TransactionDetailPage() {
       {(dialog === 'settle' || dialog === 'release') && <PendingTransactionDialog transaction={transaction}
         action={dialog} onClose={() => setDialog(null)} />}
       {isRefundableExpense(transaction) && <ExpenseNetBreakdown transaction={transaction} />}
-      {!transfer && isRefundableExpense(transaction) && <div className="flex flex-wrap gap-2">
-        <Button variant="primary" onClick={() => openRefund({ parentId: transaction.id })}>Registrar reembolso</Button>
-        <Button variant="secondary" onClick={() => setDialog('edit')}>Editar gasto</Button>
-      </div>}
-      {transaction.nature === 'refund' && <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => openRefund({ refundId: transaction.id })}>Editar reembolso</Button>
-        <Button variant="outline" onClick={() => setDialog('resolve')}>Desvincular</Button>
-      </div>}
       {dialog === 'edit' && <EditExpenseDialog id={transaction.id} onClose={() => setDialog(null)} />}
       {dialog === 'delete' && <ConfirmActionDialog title="Eliminar movimiento" confirmLabel="Eliminar movimiento"
         description={account && afterDelete !== undefined ? `El movimiento se eliminará. El disponible de ${account.name} quedará en ${formatCurrency(afterDelete, account.currency, hidden)}.` : 'El movimiento se eliminará del libro.'}
@@ -94,7 +88,18 @@ export default function TransactionDetailPage() {
       {dialog === 'resolve' && <RefundResolutionDialog transactionId={transaction.id} deletingParent={linkedRefunds.length > 0}
         onClose={() => setDialog(null)} onDone={() => { setDialog(null); if (linkedRefunds.length) navigate('/movimientos') }} />}
       {/* Actions */}
-      {!transfer && <div className="flex gap-3">
+      {!transfer && <div className="space-y-3">
+        <details className="rounded-2xl bg-white p-3">
+          <summary className="min-h-12 cursor-pointer py-3 font-semibold text-primary">Opciones del movimiento</summary>
+      {!transfer && isRefundableExpense(transaction) && <div className="flex flex-wrap gap-2">
+        <Button variant="primary" onClick={() => openRefund({ parentId: transaction.id })}>Me devolvieron dinero</Button>
+        <Button variant="outline" onClick={() => setDialog('edit')}>Editar gasto</Button>
+      </div>}
+      {transaction.nature === 'refund' && <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => openRefund({ refundId: transaction.id })}>Editar reembolso</Button>
+        <Button variant="outline" onClick={() => setDialog('resolve')}>Desvincular</Button>
+      </div>}
+          <div className="mt-4 border-t pt-3">
         <Button
           variant="outline"
           fullWidth
@@ -104,13 +109,15 @@ export default function TransactionDetailPage() {
           <Trash2 className="w-4.5 h-4.5 mr-1" />
           Eliminar
         </Button>
+          </div>
+        </details>
         <Button
           variant="secondary"
           fullWidth
           onClick={() => navigate('/movimientos')}
           className="font-bold shadow-fab"
         >
-          Aceptar
+          Volver a movimientos
         </Button>
       </div>}
     </div>

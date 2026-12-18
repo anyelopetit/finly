@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  MAX_AMOUNT,
+  MAX_AMOUNT, readMoneyField, moneyFieldMinor,
   applyPercent,
   centsOf,
   convertAmount,
@@ -49,6 +49,7 @@ describe('money.ts — unidades menores y aritmética exacta', () => {
     expect(parseRateInput('')).toBeNull()
     expect(parseRateInput('0')).toBeNull()
     expect(parseRateInput('-10')).toBeNull()
+    for (const invalid of ['1e3', '0x10', '1,2,3', 'Infinity', '930 Bs']) expect(parseRateInput(invalid)).toBeNull()
   })
 
   it('sanitiza y formatea entradas manuales del teclado monetario', () => {
@@ -79,5 +80,17 @@ describe('money.ts — unidades menores y aritmética exacta', () => {
     expect(convertAmount(100, 'USD', 'VES', 930)).toBe(93000)
     expect(convertAmount(93000, 'VES', 'USD', 930)).toBe(100)
     expect(convertAmount(100, 'USD', 'VES', 0)).toBe(0)
+  })
+})
+
+describe('importes escritos o pegados', () => {
+  it.each(['1.528,55', '1,528.55', '-12', '1e3', 'USD 12', '1,234', '1000000000'])('no recorta %s', (raw) => {
+    expect(readMoneyField(raw)).toBeNull()
+    expect(moneyFieldMinor(raw)).toBe(0)
+  })
+  it('interpreta únicamente decimales completos dentro del límite', () => {
+    expect(moneyFieldMinor('1528,55')).toBe(152855)
+    expect(moneyFieldMinor('1528.55')).toBe(152855)
+    expect(readMoneyField('0')).toBe(0)
   })
 })

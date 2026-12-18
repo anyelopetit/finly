@@ -40,12 +40,12 @@ export async function scanPaymentReceipt(file: File, signal: AbortSignal): Promi
     const cancellation = new Promise<never>((_, reject) => {
       abort = () => { stopped = true; reject(new Error('Lectura cancelada o agotada.')) }
       signal.addEventListener('abort', abort, { once: true })
-      timer = setTimeout(abort, 60_000)
+      timer = setTimeout(abort, 20_000)
     })
     const work = (async () => {
       const created = await createWorker('spa', 1, {
         workerPath: base + 'worker.min.js', corePath: base, langPath: base,
-        workerBlobURL: false, cacheMethod: 'none', errorHandler: () => {},
+        workerBlobURL: false, cacheMethod: 'write', errorHandler: () => {},
       })
       if (stopped) { await created.terminate(); throw new Error('Lectura cancelada.') }
       worker = created

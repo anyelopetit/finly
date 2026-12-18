@@ -25,3 +25,27 @@ Los mensajes de error, rutas, montos, notas, nombres de cuentas y credenciales n
 ## Evidencia de salida
 
 Registrar pruebas por versión en `VALIDATION_LOG.md`. Las pruebas automatizadas usan un destino simulado. El piloto requiere comprobar la entrega real, la recuperación en un entorno limpio y las condiciones de salida de `RELEASE_GATES.md`. La revisión de privacidad y la aprobación del fundador siguen pendientes antes de activar servicios remotos.
+
+## Publicación y respuesta a incidentes
+
+- La publicación de Pages espera a los trabajos de pruebas, lint, compilación y secretos. Registrar el SHA del artefacto y verificar su versión en Ajustes. Android se distribuye primero a la cohorte interna mediante el flujo de beta.
+- El fundador coordina la salida. Antes de ampliar, asignar un suplente y acordar un canal privado de soporte. Registrar responsables, horario, versión y fecha de la decisión en el registro de validación.
+- Ante un saldo inexplicable, pérdida de acceso al libro o exposición después del borrado, detener nuevas invitaciones y publicaciones. Conservar la versión afectada y reproducir con datos ficticios. Solicitar primero una descripción sin montos ni archivos personales.
+- Revertir la publicación solo después de comprobar que la versión de destino lee el esquema actual. Las instalaciones existentes pueden continuar usando la versión anterior hasta actualizarse. Probar una pestaña antigua y una PWA instalada con un libro existente. Nunca restaurar automáticamente una copia antigua sobre cambios recientes.
+- Comprobar en un entorno de prueba la entrega y el apagado del diagnóstico voluntario. Registrar fallos, recuperaciones y consultas por mil activos. Sin servicio configurado ni consentimiento no se envían diagnósticos.
+- Confirmar condiciones de redistribución y capacidad del proveedor de tasas antes de ampliar. La captura local permanece disponible cuando el proveedor falla. Antes de tráfico amplio, medir errores y latencia por proveedor y definir reintentos escalonados en el servicio que se opere.
+
+## Procedimiento de reversión de Pages
+
+1. El fundador coordina el incidente. El suplente operativo será un mantenedor con permiso de despliegue, cuyo nombre debe quedar registrado antes de ampliar el piloto.
+2. Ante un descuadre o exposición, detener invitaciones y nuevas publicaciones. Anotar hora, SHA, versión y síntoma sin datos financieros.
+3. Consultar el último despliegue conocido como válido y conservar su SHA, los resultados de CI y el enlace del despliegue.
+4. Comprobar con un libro sintético que esa versión puede abrir el esquema actual y que conserva los saldos. Incluir una pestaña y una PWA ya instaladas.
+5. Si hay compatibilidad, preparar una reversión mediante un PR al código publicado. Ejecutar pruebas, lint, build y secretos antes de integrar.
+6. Si la versión anterior no es compatible, mantener detenida la distribución y preparar una corrección compatible. Evitar reemplazar libros locales por copias antiguas.
+7. Tras aprobar el PR, integrar en `main` y esperar a que Pages publique el artefacto validado. Registrar el nuevo SHA.
+8. Verificar inicio, registro, saldo, exportación, actualización de la PWA y recarga sin red con datos sintéticos.
+9. Confirmar el estado de las instalaciones previas y comunicar al piloto cómo actualizar desde la propia aplicación.
+10. Registrar resultado, responsable y hora. Reabrir la distribución cuando las verificaciones pasen y el fundador lo autorice.
+
+El ensayo de reversión queda pendiente de ejecución en un entorno de prueba. El nombre del suplente debe confirmarse antes de distribuir ampliamente.

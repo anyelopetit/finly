@@ -53,7 +53,7 @@ export function OnboardingStep3({
         placeholder="0.00"
         value={initialBalance}
         onChange={(event) => setInitialBalance(event.target.value)}
-        hint="No es un gasto: es el dinero que ya tienes hoy."
+        hint="Si lo dejas en blanco, partiremos de cero hasta que lo completes en Mis cuentas."
         error={error}
       />
 

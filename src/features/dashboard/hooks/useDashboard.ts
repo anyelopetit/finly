@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useDataStore } from '@/store/dataStore'
 import { useCurrencyStore } from '@/store'
 import {
+  filterTransactionsByMonth,
   getMonthlyFinancials,
   getCategoryBreakdown,
   generateInsights,
@@ -10,14 +11,14 @@ import { calculateAccountPositions } from '@/lib/accounts'
 import { convertMinor } from '@/lib/fx'
 import type { Currency } from '@/types'
 
-export function useDashboard() {
+export function useDashboard(activeCurrency: Currency, accountId?: string) {
   const profile = useDataStore((s) => s.profile)
   const accounts = useDataStore((s) => s.accounts)
   const transactions = useDataStore((s) => s.transactions)
   const transfers = useDataStore((s) => s.transfers)
   const goals = useDataStore((s) => s.goals)
   const categories = useDataStore((s) => s.categories)
-  const { activeCurrency, exchangeRate, eurRate, usdtRate } = useCurrencyStore()
+  const { exchangeRate, eurRate, usdtRate } = useCurrencyStore()
 
   const now = new Date()
   const year = now.getFullYear()
@@ -25,19 +26,21 @@ export function useDashboard() {
   const prevMonth = month === 1 ? 12 : month - 1
   const prevYear = month === 1 ? year - 1 : year
 
+  const scoped = useMemo(() => accountId ? transactions.filter((t) => t.account_id === accountId) : transactions,
+    [transactions, accountId])
   const currentFinancials = useMemo(
-    () => getMonthlyFinancials(transactions, year, month, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate }),
-    [transactions, year, month, activeCurrency, exchangeRate, usdtRate, eurRate]
+    () => getMonthlyFinancials(scoped, year, month, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate }),
+    [scoped, year, month, activeCurrency, exchangeRate, usdtRate, eurRate]
   )
 
   const prevFinancials = useMemo(
-    () => getMonthlyFinancials(transactions, prevYear, prevMonth, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate }),
-    [transactions, prevYear, prevMonth, activeCurrency, exchangeRate, usdtRate, eurRate]
+    () => getMonthlyFinancials(scoped, prevYear, prevMonth, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate }),
+    [scoped, prevYear, prevMonth, activeCurrency, exchangeRate, usdtRate, eurRate]
   )
 
   const breakdown = useMemo(
-    () => getCategoryBreakdown(transactions, categories, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate }),
-    [transactions, categories, activeCurrency, exchangeRate, usdtRate, eurRate]
+    () => getCategoryBreakdown(filterTransactionsByMonth(scoped, year, month), categories, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate }),
+    [scoped, year, month, categories, activeCurrency, exchangeRate, usdtRate, eurRate]
   )
 
   // Balances are computed per account in its own currency (minor units) and
@@ -75,10 +78,10 @@ export function useDashboard() {
     return Array.from({ length: 6 }, (_, i) => {
       const m = ((month - 6 + i + 12) % 12) + 1
       const y = m > month ? year - 1 : year
-      const f = getMonthlyFinancials(transactions, y, m, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate })
+      const f = getMonthlyFinancials(scoped, y, m, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate })
       return f.total_expenses
     })
-  }, [transactions, month, year, activeCurrency, exchangeRate, usdtRate, eurRate])
+  }, [scoped, month, year, activeCurrency, exchangeRate, usdtRate, eurRate])
 
   const insights = useMemo(
     () => generateInsights(currentFinancials, prevFinancials, breakdown, goals),

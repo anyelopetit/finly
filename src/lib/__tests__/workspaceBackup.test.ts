@@ -97,3 +97,40 @@ describe('respaldo completo en IndexedDB', () => {
     db.close()
   })
 })
+
+describe('integridad al abrir copias y eliminar el libro', () => {
+  it('rechaza una comisión de salida diferente aun cuando cuadra el débito', () => {
+    const current = financialFixture()
+    const out = current.transactions.find((t) => t.transfer_direction === 'out')!
+    out.transfer_fee_minor = 50000
+    expect(() => parseWorkspaceBackup(JSON.stringify(createWorkspaceBackup(current)))).toThrow('comisión')
+  })
+
+  it.each(['fecha-invalida', '2026-02-30', ''])('rechaza la fecha %s antes de restaurar', (date) => {
+    const current = financialFixture()
+    current.transactions[0].date = date
+    expect(() => parseWorkspaceBackup(JSON.stringify(createWorkspaceBackup(current)))).toThrow()
+  })
+
+  it('conserva el libro ante un fallo y al reintentar retira copias internas y borradores', async () => {
+    const { useDataStore, replaceWorkspace } = await import('@/store/dataStore')
+    const { readPreviousWorkspaceBackup } = await import('@/store/workspaceStorage')
+    const current = financialFixture()
+    await replaceWorkspace(current)
+    await replaceWorkspace(current)
+    const oldKeys = ['finly-migration-backup-v4', 'finly-local-storage-data', 'finly-storage-recovery-123', 'finly-android-movement-draft-v1']
+    for (const key of oldKeys) localStorage.setItem(key, 'ejemplo')
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => {
+      throw new DOMException('Sin espacio', 'QuotaExceededError')
+    })
+    try { await expect(useDataStore.getState().clearAllData()).rejects.toThrow('No hay espacio') }
+    finally { put.mockRestore() }
+    expect(await readPreviousWorkspaceBackup()).not.toBeNull()
+    expect(useDataStore.getState().transactions).toEqual(current.transactions)
+    await useDataStore.getState().clearAllData()
+    await useDataStore.persist.rehydrate()
+    expect(useDataStore.getState().accounts).toHaveLength(0)
+    expect(await readPreviousWorkspaceBackup()).toBeNull()
+    for (const key of oldKeys) expect(localStorage.getItem(key)).toBeNull()
+  })
+})

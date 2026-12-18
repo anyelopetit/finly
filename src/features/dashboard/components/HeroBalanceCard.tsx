@@ -25,7 +25,6 @@ interface HeroBalanceCardProps {
   accountPositions: Record<string, AccountBalanceBreakdown>
   activeAccount: Account | null
   unconfigured?: boolean
-  hasMovements?: boolean
   onChangeCurrency: (currency: Currency) => void
   onConfigure?: () => void
 }
@@ -47,7 +46,6 @@ export function HeroBalanceCard({
   accountPositions,
   activeAccount,
   unconfigured = false,
-  hasMovements = true,
   onChangeCurrency,
   onConfigure,
 }: HeroBalanceCardProps) {
@@ -115,10 +113,6 @@ export function HeroBalanceCard({
             <span className="text-label-sm bg-secondary-fixed/20 text-secondary-fixed font-bold px-2.5 py-1 rounded-full">
               Paso 1 pendiente
             </span>
-          ) : !hasMovements ? (
-            <span className="text-label-sm bg-surface-container-highest/20 font-bold px-2.5 py-1 rounded-full text-surface-container-high">
-              Sin movimientos aún
-            </span>
           ) : null}
           <motion.button
             type="button"
@@ -134,7 +128,6 @@ export function HeroBalanceCard({
 
       {/* Main Balance + Currency Selector */}
       <div className="relative z-20 my-3">
-        {hasPending && <p className="text-label-sm text-surface-container-high">Disponible</p>}
         <div className="flex items-baseline gap-2 flex-wrap">
           <span className="max-w-full break-words text-display tracking-tight text-white font-bold tabular-nums">
             {unconfigured ? '—' : isHidden ? '••••••' : formatCurrency(balance, currency)}

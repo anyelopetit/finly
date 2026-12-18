@@ -29,7 +29,7 @@ export default function TransactionsPage() {
     hasActiveFilters,
     filteredTransactions,
     sortedTransactions,
-    groupedByDate,
+    groupedByDate, hasMore, loadMore,
   } = useTransactions()
 
   const [isFilterOpen, setIsFilterOpen] = useState(false)
@@ -240,6 +240,9 @@ export default function TransactionsPage() {
         </div>
       )}
 
+      {hasMore && <button type="button" onClick={loadMore} className="min-h-12 w-full rounded-2xl bg-surface-container-low font-bold text-primary">
+        Ver más movimientos ({filteredTransactions.length - sortedTransactions.length} restantes)
+      </button>}
       <TransactionFilterSheet
         isOpen={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}

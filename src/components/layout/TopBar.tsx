@@ -14,7 +14,9 @@ export function TopBar({ showLogo = true }: TopBarProps) {
   const currencyState = useCurrencyStore()
   const { activeCurrency, setActiveCurrency, exchangeRate } = currencyState
   const quote = selectRateQuotes(currencyState).USD
-  const rateLabel = quote.source === 'BCV' ? 'BCV' : quote.status === 'manual' ? 'Manual' : 'Referencia'
+  const rateLabel = quote.source === 'BCV'
+    ? quote.status === 'stale' ? 'Última · ' + quote.effectiveAt.slice(5).split('-').reverse().join('/') : 'BCV'
+    : quote.status === 'manual' ? 'Manual' : 'Referencia'
   const [isRateModalOpen, setIsRateModalOpen] = useState(false)
 
   return (
@@ -41,7 +43,7 @@ export function TopBar({ showLogo = true }: TopBarProps) {
             onClick={() => setIsRateModalOpen(true)}
             title="Ver tasas de cambio e historial"
             aria-label={`Ver tasas de cambio, ${rateLabel} ${exchangeRate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.`}
-            className="finly-rate-pill flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/30 hover:bg-surface-container transition-all cursor-pointer shadow-xs min-h-[36px]"
+            className="finly-rate-pill flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/30 hover:bg-surface-container transition-all cursor-pointer shadow-xs min-h-11"
           >
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
@@ -107,7 +109,7 @@ export function TopBar({ showLogo = true }: TopBarProps) {
               >
                 <User className="w-4.5 h-4.5 text-on-primary" />
               </motion.div>
-              <span className="finly-profile-label hidden text-body-sm font-semibold text-primary min-[380px]:inline">Perfil</span>
+              <span className="finly-profile-label hidden text-body-sm font-semibold text-primary min-[460px]:inline">Perfil</span>
             </Link>
           </div>
         </div>

@@ -48,7 +48,10 @@
   .finly-nav-compact { display: none; }
   .finly-rate-short { display: none; }
 
-  @container finly-header (max-width: 20rem) {
+  @container finly-header (max-width: 27rem) {
+    .finly-header .finly-rate-trend { display: none; }
+  }
+  @container finly-header (max-width: 23rem) {
     .finly-header .finly-header-content { padding-inline: 12px; gap: 8px; }
     .finly-header .finly-brand-name, .finly-header .finly-profile-label, .finly-header .finly-rate-trend { display: none; }
     .finly-header-content svg { width: 32px; height: 32px; }
@@ -57,7 +60,7 @@
     .finly-header-content a[aria-label="Perfil y ajustes"] svg { width: 20px; height: 20px; }
   }
 
-  @container finly-header (max-width: 12rem) {
+  @container finly-header (max-width: 19rem) {
     .finly-header .finly-rate-value { display: none; }
     .finly-header .finly-rate-short { display: inline; }
   }
@@ -167,3 +170,7 @@
     box-shadow: 0 4px 16px rgba(93, 57, 174, 0.3);
   }
 }
+
+html { scroll-padding-block: calc(76px + env(safe-area-inset-top)) calc(132px + env(safe-area-inset-bottom)); }
+main.finly-main { max-width: 58rem; margin-inline: auto; padding-bottom: calc(8rem + env(safe-area-inset-bottom)); }
+.finly-main :focus-visible { scroll-margin-block: 12px; }

@@ -52,7 +52,8 @@ async function fetchText(url, accept = 'text/html') {
 export function parseRate(raw) {
   if (typeof raw === 'number') return Number.isFinite(raw) && raw > 0 ? raw : null
   if (typeof raw !== 'string') return null
-  let value = raw.replace(/\s/g, '').replace(/[^\d.,]/g, '')
+  let value = raw.trim()
+  if (!/^[\d.,]+$/.test(value)) return null
   if (!value) return null
   const hasComma = value.includes(',')
   const hasDot = value.includes('.')
@@ -95,7 +96,7 @@ function parseBcvHtml(html) {
   const dateMatch = html.match(/Fecha\s+Valor[\s\S]{0,220}?(\d{1,2}\s+[A-Za-zÁÉÍÓÚáéíóú]+\s+\d{4})/i)
   return {
     USD: rate,
-    effective_date: parseSpanishDate(dateMatch?.[1]) || new Date().toISOString().slice(0, 10),
+    effective_date: parseSpanishDate(dateMatch?.[1]),
     provider: 'bcv.org.ve',
     source: 'BCV',
   }
@@ -117,7 +118,7 @@ async function fromBcvJson() {
   return {
     USD: usd,
     EUR: eur ?? undefined,
-    effective_date: data.effective_date || data.date || new Date().toISOString().slice(0, 10),
+    effective_date: data.effective_date || data.date,
     provider: 'bcv.today',
     source: 'BCV',
   }
@@ -131,8 +132,7 @@ async function fromDolarApi() {
   return {
     USD: usd,
     effective_date:
-      (data.fechaActualizacion || data.fecha_actualizacion || '').slice(0, 10) ||
-      new Date().toISOString().slice(0, 10),
+      (data.fechaActualizacion || data.fecha_actualizacion || '').slice(0, 10),
     provider: 'dolarapi.com',
     source: 'BCV',
   }
@@ -147,6 +147,10 @@ export async function fetchBcvRate() {
   for (const attempt of [fromBcvHtml, fromBcvJson, fromDolarApi]) {
     try {
       const data = await attempt()
+      const day = data.effective_date
+      if (!day || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) {
+        throw new Error('Fecha de cotización ausente o inválida')
+      }
       return {
         ...data,
         fetched_at: new Date().toISOString(),

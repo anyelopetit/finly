@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { useLocation } from 'react-router-dom'
 import { TopBar } from './TopBar'
@@ -41,7 +41,7 @@ export function AppShell({ children, hideNav = false }: AppShellProps) {
           transition={pageTransition}
           className="flex flex-col w-full pb-4"
         >
-          {children}
+          <Suspense fallback={<p role="status">Cargando…</p>}>{children}</Suspense>
         </motion.div>
       </main>
 

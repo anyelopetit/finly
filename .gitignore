@@ -41,3 +41,6 @@ finly-pitch/tmp/
 .env.local
 .env.*.local
 !.env.example
+
+# Capturas de revisión conservadas fuera del código de la aplicación
+/.github/pr-assets/

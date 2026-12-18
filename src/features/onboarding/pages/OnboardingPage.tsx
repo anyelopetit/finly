@@ -49,6 +49,7 @@ export default function OnboardingPage() {
           type: 'cash',
           currency: selectedCurrency,
           initial_balance: balanceNum ?? 0,
+          initial_balance_known: initialBalance.trim() !== '',
           color: selectedCurrency === 'VES' ? '#E31B23' : '#4D6700',
           icon: selectedCurrency === 'USDT' ? 'Coins' : 'Wallet',
         }, requestId.current)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useDataStore } from '@/store/dataStore'
-import { fromMinor, sanitizeEntry, toMinor } from '@/lib/money'
+import { fromMinor, MONEY_HINT, moneyFieldMinor } from '@/lib/money'
 import { calculateAccountPositions } from '@/lib/accounts'
 import { formatCurrency } from '@/lib/calculations'
 import { usePrivacyStore, useUIStore } from '@/store'
@@ -22,14 +22,15 @@ export function PendingTransactionDialog({ transaction, action, onClose }: {
   const account = accounts.find((a) => a.id === transaction.account_id)
   const before = account ? calculateAccountPositions(accounts, transactions)[account.id]?.availableBalance : undefined
   const after = account ? calculateAccountPositions(accounts, transactions.map((t) => t.id === transaction.id
-    ? { ...t, amount: action === 'settle' && Number(amount) > 0 ? toMinor(Number(amount)) : t.amount,
+    ? { ...t, amount: action === 'settle' && moneyFieldMinor(amount) > 0 ? moneyFieldMinor(amount) : t.amount,
       settlement_status: action === 'settle' ? 'settled' : 'cancelled' } : t))[account.id]?.availableBalance : undefined
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (saving) return
+    if (action === 'settle' && !moneyFieldMinor(amount)) { setError(MONEY_HINT); return }
     try {
       setSaving(true)
-      if (action === 'settle') await settleTransaction(transaction.id, toMinor(Number(amount)), confirmed)
+      if (action === 'settle') await settleTransaction(transaction.id, moneyFieldMinor(amount), confirmed)
       else await releaseTransaction(transaction.id)
       showNotice(action === 'settle' ? 'Monto final confirmado' : 'Movimiento anulado')
       onClose()
@@ -42,7 +43,7 @@ export function PendingTransactionDialog({ transaction, action, onClose }: {
       <h2 className="text-xl font-bold">{action === 'settle' ? 'Confirmar monto final' : 'Anular movimiento'}</h2>
       {action === 'settle' ? <label className="block text-sm font-semibold">Monto final ({transaction.currency})
         <input required type="text" inputMode="decimal" value={amount}
-          onChange={(e) => { setAmount(sanitizeEntry(e.target.value)); setConfirmed(false); setError('') }} className="mt-1 min-h-12 w-full rounded-xl border p-2" />
+          onChange={(e) => { setAmount(e.target.value); setConfirmed(false); setError('') }} className="mt-1 min-h-12 w-full rounded-xl border p-2" />
       </label> : <p>{transaction.type === 'expense' ? 'No se cobró. Se liberará el dinero retenido.' : 'No se acreditó. La entrada dejará de figurar como pendiente.'}</p>}
       {account && before !== undefined && after !== undefined && <div className="rounded-xl bg-surface-container-low p-3 text-base">
         <p>Disponible en {account.name}</p>

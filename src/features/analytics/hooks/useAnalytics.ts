@@ -89,18 +89,8 @@ export function useAnalytics() {
 
   // Emergency Fund Health
   const emergencyFund = useMemo(() => {
-    // Average monthly expenses from past 3 months with data
-    const nonZeroExpenses = monthlyData
-      .map((d) => d.Gastos)
-      .filter((g) => g > 0)
-
-    // Use calibrated fixed expenses if set by user, otherwise calculate from history
-    const avgExpense =
-      profile.is_financial_profile_calibrated && planned.expenses > 0
-        ? planned.expenses
-        : nonZeroExpenses.length > 0
-        ? nonZeroExpenses.reduce((a, b) => a + b, 0) / nonZeroExpenses.length
-        : 0
+    // Un mes parcial no acredita el gasto indispensable de un hogar.
+    const avgExpense = profile.is_financial_profile_calibrated && planned.expenses > 0 ? planned.expenses : 0
 
     const monthsCovered = avgExpense > 0 ? currentBalance / avgExpense : 0
     const targetFund3Months = avgExpense * 3
@@ -119,11 +109,11 @@ export function useAnalytics() {
       targetFund6Months,
       status,
     }
-  }, [monthlyData, currentBalance, profile.is_financial_profile_calibrated, planned])
+  }, [currentBalance, profile.is_financial_profile_calibrated, planned])
 
   // Gastos hormiga (Micro-expenses: Cafeterías, Delivery, etc.)
   const microExpenses = useMemo(() => {
-    const antCategories = new Set(['Cafeterías', 'Comida a domicilio', 'Otros gastos', 'Entretenimiento'])
+    const antCategories = new Set(['Cafeterías', 'Comida a domicilio', 'Entretenimiento'])
     const antItems = breakdown.filter((b) => antCategories.has(b.category.name))
     const totalAnts = antItems.reduce((acc, b) => acc + b.total, 0)
     const percentageOfExpenses = totalExpense > 0 ? Math.round((totalAnts / totalExpense) * 100) : 0

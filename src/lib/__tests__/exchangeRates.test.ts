@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRateValue, toRateQuote } from '@/lib/exchangeRates'
+import { parseBcvQuotes, parseRateValue, toRateQuote } from '@/lib/exchangeRates'
 import type { ExchangeRateRecord } from '@/types'
 
 const record = (overrides: Partial<ExchangeRateRecord> = {}): ExchangeRateRecord => ({
@@ -50,5 +50,17 @@ describe('exchangeRates.ts — tasas como cotizaciones independientes', () => {
 
     const fresh = toRateQuote(record({ currency: 'USD' }))
     expect(fresh.status).toBe('fresh')
+  })
+})
+
+describe('respuesta parcial de cotizaciones', () => {
+  it.each([{}, { EUR: 1101 }, { USD: 930, date: '2026-02-30' }, { USD: '-44', date: '2026-12-17' }])('rechaza %j sin inventar fecha o tasa', (data) => {
+    expect(() => parseBcvQuotes(data)).toThrow()
+  })
+  it.each([undefined, 0, -10, Infinity, '930 Bs', '1e3', '930.40.50'])('no fabrica USD con %s', (USD) => {
+    const now = new Date('2026-12-17T12:00:00Z')
+    const quotes = parseBcvQuotes({ USD, EUR: '1100,5', date: '2026-12-17' }, now)
+    expect(quotes.usdRecord).toBeUndefined()
+    expect(quotes.eurRecord).toMatchObject({ currency: 'EUR', price: 1100.5, is_stale: false })
   })
 })
