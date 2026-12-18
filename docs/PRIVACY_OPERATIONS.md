@@ -48,4 +48,4 @@ Registrar pruebas por versión en `VALIDATION_LOG.md`. Las pruebas automatizadas
 9. Confirmar el estado de las instalaciones previas y comunicar al piloto cómo actualizar desde la propia aplicación.
 10. Registrar resultado, responsable y hora. Reabrir la distribución cuando las verificaciones pasen y el fundador lo autorice.
 
-El ensayo de reversión queda pendiente de ejecución en un entorno de prueba. El nombre del suplente debe confirmarse antes de distribuir ampliamente.
+Se ensayó la reversión local entre dos compilaciones de la PWA con nueve movimientos, incluido uno recién guardado. El libro y la recarga offline se conservaron. El despliegue de reversión en Pages y el nombre del suplente quedan pendientes antes de ampliar la distribución.

@@ -64,3 +64,5 @@ La conciliación de 14 días, los diez participantes externos, cien comprobantes
 En un origen local de Chrome se instalaron dos compilaciones consecutivas de la PWA. La nueva quedó en espera hasta confirmar «Actualizar». El libro conservó cuentas, importes, vínculos, transferencias y tasas en ocho movimientos, también tras recargar sin red. El lector sintético volvió a funcionar sin conexión con el modelo en caché. La actualización en un teléfono físico sigue pendiente.
 
 El análisis automático de accesibilidad con axe no detectó infracciones WCAG 2 A/AA y 2.1 A/AA en las siete vistas muestreadas a 390 y 1280 px. Esta comprobación cubre reglas automáticas y requiere complementarse con lectores de pantalla y participantes reales.
+
+El 18 dic se ensayó la reversión local entre las dos compilaciones de la PWA. Tras guardar un noveno movimiento en la versión nueva, la anterior conservó cuentas, importes, vínculos y tasas y abrió el libro sin conexión. El despliegue real de reversión y la prueba física Android siguen pendientes.

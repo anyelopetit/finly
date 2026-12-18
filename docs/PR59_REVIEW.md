@@ -21,9 +21,9 @@ Cada hito tiene cinco criterios de hasta 20 puntos. La nota refleja evidencia di
 | Persistencia y recuperación | 94 | Restauración, migración y fallos sintéticos. Selector Android pendiente de prueba física |
 | PWA y rendimiento | 98 | Recarga offline, actualización entre dos compilaciones en Chrome y medición local. Falta repetir en dispositivos físicos |
 | Experiencia accesible | 94 | Formularios guiados y pruebas de tamaños. Falta observación con participantes |
-| Operación y entrega | 86 | CI configurado y controles locales. Faltan ejecución remota del candidato, soporte y ensayo de entrega Android |
+| Operación y entrega | 89 | CI configurado, controles locales y reversión simulada con un movimiento reciente. Faltan el despliegue de reversión, la prueba Android física y el suplente confirmado |
 
-Media técnica orientativa 94/100. Las notas parciales reflejan las limitaciones de las pruebas. CI y la compilación nativa deben verificarse sobre el commit que se publique.
+Media técnica orientativa 94,6/100. Las notas parciales reflejan las limitaciones de las pruebas. CI y la compilación nativa deben verificarse sobre el commit que se publique.
 
 ## Decisión de inversión
 
