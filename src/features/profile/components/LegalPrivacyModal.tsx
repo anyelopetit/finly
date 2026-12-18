@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, ShieldCheck, FileText, AlertTriangle, ChevronRight, Lock } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useDialogFocus } from '@/components/common/useDialogFocus'
 
 interface LegalPrivacyModalProps {
   isOpen: boolean
@@ -17,13 +18,21 @@ export function LegalPrivacyModal({
   initialTab = 'privacy',
 }: LegalPrivacyModalProps) {
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab)
+  const dialog = useDialogFocus<HTMLDivElement>(onClose, isOpen)
+  useEffect(() => {
+    if (isOpen) setActiveTab(initialTab)
+  }, [isOpen, initialTab])
 
   if (!isOpen) return null
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm">
+      <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm">
         <motion.div
+          ref={dialog}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Transparencia y Legal"
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 40 }}
@@ -36,12 +45,12 @@ export function LegalPrivacyModal({
               <div className="w-8 h-8 rounded-full bg-primary/20 text-primary flex items-center justify-center">
                 <ShieldCheck className="w-4 h-4" />
               </div>
-              <h2 className="text-base font-bold text-white">Transparencia y Legal</h2>
+              <h2 className="text-headline-sm font-bold text-white">Transparencia y Legal</h2>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+              className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
               aria-label="Cerrar modal legal"
             >
               <X className="w-5 h-5" />
@@ -49,12 +58,13 @@ export function LegalPrivacyModal({
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex gap-2 px-5 pt-3 pb-2 border-b border-white/5 flex-shrink-0 bg-[#0A0E18]">
+          <div role="group" aria-label="Secciones legales" className="flex flex-wrap gap-2 px-5 pt-3 pb-2 border-b border-white/5 flex-shrink-0 bg-[#0A0E18]">
             <button
               type="button"
+              aria-pressed={activeTab === 'privacy'}
               onClick={() => setActiveTab('privacy')}
               className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5',
+                'min-h-[44px] px-3 py-1.5 rounded-xl text-body-sm font-semibold transition-all flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
                 activeTab === 'privacy'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
@@ -65,9 +75,10 @@ export function LegalPrivacyModal({
             </button>
             <button
               type="button"
+              aria-pressed={activeTab === 'disclaimer'}
               onClick={() => setActiveTab('disclaimer')}
               className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5',
+                'min-h-[44px] px-3 py-1.5 rounded-xl text-body-sm font-semibold transition-all flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
                 activeTab === 'disclaimer'
                   ? 'bg-[#CCFF00] text-slate-950 font-bold shadow-sm'
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
@@ -78,9 +89,10 @@ export function LegalPrivacyModal({
             </button>
             <button
               type="button"
+              aria-pressed={activeTab === 'terms'}
               onClick={() => setActiveTab('terms')}
               className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5',
+                'min-h-[44px] px-3 py-1.5 rounded-xl text-body-sm font-semibold transition-all flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
                 activeTab === 'terms'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
@@ -92,31 +104,31 @@ export function LegalPrivacyModal({
           </div>
 
           {/* Body Content */}
-          <div className="px-5 py-4 overflow-y-auto space-y-4 text-xs leading-relaxed text-slate-300">
+          <div role="region" aria-label="Contenido legal" tabIndex={0} className="min-h-0 px-5 py-4 overflow-y-auto space-y-4 text-body-md leading-relaxed text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
             {activeTab === 'privacy' && (
               <div className="space-y-3">
-                <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 text-primary-fixed text-xs font-medium">
-                  <strong>Política de Privacidad 100% Local:</strong> Tus datos financieros son exclusivamente tuyos. Finly no vende, no transfiere y no rastrea tu actividad con terceros.
+                <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 text-primary-fixed text-body-sm font-medium">
+                  <strong>Tu libro financiero es local.</strong> Los movimientos, cuentas y respaldos se guardan en tu dispositivo. El diagnóstico voluntario se puede activar desde Ajustes.
                 </div>
 
                 <section className="space-y-1.5">
                   <h3 className="font-bold text-white text-sm">1. Recopilación y almacenamiento de datos</h3>
                   <p>
-                    Finly opera bajo un modelo prioritariamente local (Offline-first / Local Storage). Todos los movimientos, cuentas registradas, metas de ahorro y perfiles se almacenan de forma local en tu dispositivo mediante almacenamiento seguro del navegador o app.
+                    Finly guarda el libro en el almacenamiento local del navegador o la app. Para conservar una copia fuera de este dispositivo, exporta un respaldo JSON y guárdalo en un lugar seguro.
                   </p>
                 </section>
 
                 <section className="space-y-1.5">
                   <h3 className="font-bold text-white text-sm">2. Ausencia de rastreadores y publicidad</h3>
                   <p>
-                    No integramos SDKs de publicidad invasiva, brokers de datos ni rastreadores de comportamiento entre aplicaciones. No recopilamos identidades bancarias reales ni credenciales de acceso a tus cuentas.
+                    Finly consulta un servicio público de tasas cuando hay conexión. Esa solicitud puede compartir datos técnicos de conexión con el proveedor. Si activas el diagnóstico y hay un servicio configurado, se envían códigos de fallos y la hora aproximada. La medición opcional del piloto guarda conteos en el dispositivo y solo se comparte si descargas y entregas el resumen. El lector procesa las imágenes en el dispositivo y no las guarda ni envía.
                   </p>
                 </section>
 
                 <section className="space-y-1.5">
                   <h3 className="font-bold text-white text-sm">3. Control total y eliminación</h3>
                   <p>
-                    Puedes borrar toda la información guardada en cualquier momento desde la sección de Ajustes mediante el botón «Borrar todos los datos». Al desinstalar la app o limpiar el almacenamiento, tus registros se eliminan definitivamente.
+                    Puedes desactivar el diagnóstico en Ajustes. También puedes borrar los datos locales desde «Borrar datos locales y empezar de cero». También se eliminan las copias internas. Los archivos que descargaste quedan donde los guardaste. Puedes borrar el resumen del piloto por separado.
                   </p>
                 </section>
               </div>
@@ -129,7 +141,7 @@ export function LegalPrivacyModal({
                     <AlertTriangle className="w-4 h-4 text-amber-400" />
                     Declaración de Servicios Financieros y Criptoactivos
                   </div>
-                  <p className="text-[11px] leading-normal text-amber-300/90">
+                  <p className="text-[0.875rem] leading-normal text-amber-300/90">
                     Cumplimiento con directrices de Apple App Store (5.1.1(ix)) y Google Play Financial Services Policy.
                   </p>
                 </div>
@@ -188,7 +200,7 @@ export function LegalPrivacyModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium text-xs transition-colors"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium text-body-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
             >
               Entendido
             </button>

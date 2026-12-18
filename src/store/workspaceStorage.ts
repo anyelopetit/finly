@@ -33,7 +33,14 @@ export function setWorkspaceSnapshotReader(reader: () => string) {
 }
 
 function enqueueWrite<T>(operation: () => Promise<T>): Promise<T> {
-  const result = pendingWrite.then(operation)
+  const result = pendingWrite.then(operation).catch((cause: unknown) => {
+    const message = cause instanceof Error || cause instanceof DOMException ? cause.name + ' ' + cause.message : ''
+    if (/QuotaExceeded|Sin espacio/i.test(message)) {
+      throw new Error('No hay espacio para guardar. Libera espacio en el dispositivo sin borrar los datos de Finly y vuelve a intentar.')
+    }
+    if (cause instanceof Error && cause.name === 'Error' && /otra pestaña|migración|libro|movimientos|saldos/i.test(message)) throw cause
+    throw new Error('No pudimos guardar el cambio. Revisa el almacenamiento del dispositivo y vuelve a intentar.')
+  })
   pendingWrite = result.catch(() => {})
   return result
 }
@@ -48,7 +55,10 @@ async function writeBook(key: string, value: string, backupCurrent = false) {
     checkRevision(current)
     const backup = await database.books.get(`${key}-legacy-backup`)
     if (!current && backup) verifyMigration(JSON.parse(backup.value), JSON.parse(value))
-    if (backupCurrent && current) await database.books.put({ key: `${key}-backup-${Date.now()}`, value: current.value })
+    if (backupCurrent && current) {
+      await database.books.where('key').startsWith(key + '-backup-').delete()
+      await database.books.put({ key: key + '-backup-' + Date.now(), value: current.value })
+    }
     await database.books.put({ key, value, revision: revision + 1 })
   })
   revision += 1
@@ -101,8 +111,9 @@ function verifyMigration(original: { state: Record<string, any>; version: number
       new Set(current.map((item) => item.id)).size !== current.length) {
       throw new Error('La migración no conserva los recuentos del libro original')
     }
+    const byId = new Map(current.map((entry) => [entry.id, entry] as const))
     for (const item of previous) {
-      const match = current.find((entry) => entry.id === item.id)
+      const match = byId.get(item.id)
       if (!match || properties.some((field) => {
         const expected = collection === 'transactions' && (field === 'nature' || field === 'settlement_status')
           ? normalizeTransaction(item as Transaction)[field]
@@ -110,6 +121,9 @@ function verifyMigration(original: { state: Record<string, any>; version: number
         return (match[field] ?? null) !== (expected ?? null)
       })) throw new Error('La migración no conserva los datos del libro original')
     }
+  }
+  if (before.rateHistory && JSON.stringify(before.rateHistory) !== JSON.stringify(after.rateHistory)) {
+    throw new Error('La migración no conserva el historial de tasas')
   }
   for (const collection of ['obligations', 'obligationEvents']) {
     if (JSON.stringify(before[collection] || []) !== JSON.stringify(after[collection] || [])) {
@@ -197,4 +211,17 @@ export async function readPreviousWorkspaceBackup(): Promise<unknown | null> {
 
 export async function replaceStoredWorkspace(key: string, value: string) {
   await enqueueWrite(() => writeBook(key, value, true))
+}
+
+// Mantener una revisión vacía impide que una pestaña con el libro anterior lo vuelva a escribir.
+export function eraseStoredWorkspace(key: string, empty: string) {
+  return enqueueWrite(async () => {
+    await database.transaction('rw', database.books, async () => {
+      checkRevision(await database.books.get(key))
+      await database.books.where('key').startsWith(key + '-').delete()
+      await database.books.put({ key, value: empty, revision: revision + 1 })
+    })
+    revision += 1
+    window.dispatchEvent(new Event('finly-book-saved'))
+  })
 }

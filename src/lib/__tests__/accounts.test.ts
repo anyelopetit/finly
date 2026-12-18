@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { calculateAccountBalances } from '@/lib/accounts'
+import { calculateAccountBalances, getSortedAccountPresets } from '@/lib/accounts'
+import { ACCOUNT_CURRENCIES } from '@/lib/currency'
 import type { Account, Currency, Transaction } from '@/types'
+
+describe('monedas disponibles para cuentas', () => {
+  it('ofrece métodos para cada moneda del piloto', () => {
+    expect(ACCOUNT_CURRENCIES).toEqual(['USD', 'VES', 'USDT', 'EUR'])
+    for (const currency of ACCOUNT_CURRENCIES) {
+      const presets = getSortedAccountPresets(currency)
+      expect(presets.length).toBeGreaterThan(0)
+      expect(presets.every((preset) => preset.currency === currency)).toBe(true)
+    }
+  })
+})
 
 const account = (id: string, currency: Currency, initial = 0): Account => ({
   id,

@@ -7,7 +7,7 @@
 import type { Currency } from '@/types'
 
 export const CURRENCIES: Currency[] = ['USD', 'VES', 'USDT', 'EUR']
-export const ACCOUNT_CURRENCIES: Currency[] = ['USD', 'VES', 'USDT']
+export const ACCOUNT_CURRENCIES: Currency[] = ['USD', 'VES', 'USDT', 'EUR']
 
 export interface CurrencyMeta {
   code: Currency
@@ -55,7 +55,7 @@ export const CURRENCY_META: Record<Currency, CurrencyMeta> = {
     decimals: 2,
     scale: 100,
     locale: 'es-VE',
-    free: false,
+    free: true,
   },
   EUR: {
     code: 'EUR',

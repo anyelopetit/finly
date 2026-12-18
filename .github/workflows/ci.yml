@@ -1,13 +1,20 @@
 name: CI
 
 on:
+  workflow_call:
+    inputs:
+      base_path:
+        type: string
+        default: /
+    secrets:
+      GITLEAKS_LICENSE:
+        required: false
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,6 +41,16 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          VITE_BASE_PATH: ${{ inputs.base_path || '/' }}
+
+      - name: Save verified web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: finly-web
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
 
   secrets:
     runs-on: ubuntu-latest

@@ -1,20 +1,22 @@
-import { useEffect } from 'react'
+import { useEffect, lazy } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { useCurrencyStore } from '@/store'
 import { useDataStore } from '@/store/dataStore'
+import { pilotTracker } from '@/lib/pilotMetrics'
+import { AndroidLifecycle } from '@/components/common/AndroidLifecycle'
 
 import { DashboardPage } from '@/features/dashboard'
-import {
-  TransactionsPage,
-  TransactionDetailPage,
-  AddTransactionModal,
-} from '@/features/transactions'
-import { SavingsPage, GoalDetailPage } from '@/features/savings'
-import { AnalyticsPage } from '@/features/analytics'
-import { ProfilePage } from '@/features/profile'
+import { AddTransactionModal } from '@/features/transactions/components/AddTransactionModal'
 import { OnboardingPage } from '@/features/onboarding'
 import { PlusSheet } from '@/features/plus'
+
+const TransactionsPage = lazy(() => import('@/features/transactions/pages/TransactionsPage'))
+const TransactionDetailPage = lazy(() => import('@/features/transactions/pages/TransactionDetailPage'))
+const SavingsPage = lazy(() => import('@/features/savings/pages/SavingsPage'))
+const GoalDetailPage = lazy(() => import('@/features/savings/pages/GoalDetailPage'))
+const ProfilePage = lazy(() => import('@/features/profile/pages/ProfilePage'))
+const AnalyticsPage = lazy(() => import('@/features/analytics/pages/AnalyticsPage'))
 
 export default function App() {
   const location = useLocation()
@@ -22,6 +24,18 @@ export default function App() {
   const isOnboarding = location.pathname === '/onboarding'
   const syncRates = useCurrencyStore((s) => s.syncRates)
   const accountsCount = useDataStore((s) => s.accounts.length)
+
+  useEffect(() => {
+    const opened = () => { if (!useDataStore.getState().isDemoMode) pilotTracker.opened() }
+    const onVisible = () => { if (document.visibilityState === 'visible') opened() }
+    opened()
+    window.addEventListener('pageshow', opened)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('pageshow', opened)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
 
   // R7: a brand-new device starts in the empty state, so the first run is the
   // three-step onboarding. Existing users already have an account and skip it.
@@ -44,6 +58,7 @@ export default function App() {
 
   return (
     <>
+      <AndroidLifecycle />
       <Routes>
         {/* Onboarding */}
         <Route path="/onboarding" element={<OnboardingPage />} />

@@ -7,7 +7,7 @@ import type {
   Currency,
   Transaction,
 } from '@/types'
-import { convertMinor, fxForTransaction } from '@/lib/fx'
+import { matchesMovementFilter, movementAmountInCurrency } from '@/lib/movementPresentation'
 
 export type TransactionKindFilter = 'all' | 'expense' | 'income' | 'transfer'
 
@@ -51,7 +51,7 @@ export function useTransactions() {
     deleteTransaction,
     updateTransaction,
   } = useDataStore()
-  const { activeCurrency, exchangeRate, usdtRate } = useCurrencyStore()
+  const { activeCurrency, exchangeRate, usdtRate, eurRate } = useCurrencyStore()
   const [searchParams] = useSearchParams()
 
   const initialAccount = searchParams.get('accountId') || 'all'
@@ -126,17 +126,9 @@ export function useTransactions() {
     const query = search.trim().toLowerCase()
 
     return transactions.filter((transaction) => {
-      const isTransfer = Boolean(transaction.transfer_id)
       // Each transfer renders once, from its outgoing leg.
       if (transaction.transfer_direction === 'in' && filters.accountId === 'all') return false
-      if (filterType === 'transfer') {
-        if (!isTransfer) return false
-      } else if (filterType === 'all') {
-        // Everything, including transfers.
-      } else {
-        if (isTransfer) return false
-        if (transaction.type !== filterType) return false
-      }
+      if (!matchesMovementFilter(transaction, filterType)) return false
       if (filters.currency !== 'all' && transaction.currency !== filters.currency) {
         return false
       }
@@ -173,26 +165,27 @@ export function useTransactions() {
       })
     }
 
-    const toActiveAmount = (transaction: Transaction) => {
-      const fx = fxForTransaction(transaction, { usd: exchangeRate, usdt: usdtRate })
-      return convertMinor(transaction.amount, transaction.currency, activeCurrency, fx)
-    }
+    const toActiveAmount = (transaction: Transaction) =>
+      movementAmountInCurrency(transaction, activeCurrency, { usd: exchangeRate, usdt: usdtRate, eur: eurRate })
 
     return list.sort((a, b) => {
       const difference = toActiveAmount(a) - toActiveAmount(b)
       return filters.sort === 'amount_desc' ? -difference : difference
     })
-  }, [filteredTransactions, filters.sort, activeCurrency, exchangeRate, usdtRate])
+  }, [filteredTransactions, filters.sort, activeCurrency, exchangeRate, usdtRate, eurRate])
 
+  const [limit, setLimit] = useState(50)
+  useEffect(() => { setLimit(50) }, [filterType, filters, search])
+  const visible = useMemo(() => sortedTransactions.slice(0, limit), [sortedTransactions, limit])
   const groupedByDate = useMemo(() => {
     const groups: Record<string, Transaction[]> = {}
-    sortedTransactions.forEach((transaction) => {
+    visible.forEach((transaction) => {
       const dateKey = transaction.date
       if (!groups[dateKey]) groups[dateKey] = []
       groups[dateKey].push(transaction)
     })
     return Object.entries(groups).sort((a, b) => b[0].localeCompare(a[0]))
-  }, [sortedTransactions])
+  }, [visible])
 
   return {
     transactions,
@@ -208,7 +201,9 @@ export function useTransactions() {
     activeFilterCount,
     hasActiveFilters,
     filteredTransactions,
-    sortedTransactions,
+    sortedTransactions: visible,
+    hasMore: visible.length < sortedTransactions.length,
+    loadMore: () => setLimit((n) => n + 50),
     groupedByDate,
     addTransaction,
     deleteTransaction,

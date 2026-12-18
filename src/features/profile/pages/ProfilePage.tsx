@@ -2,23 +2,29 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { ShieldCheck, AlertTriangle, ChevronRight, FileText, Download } from 'lucide-react'
 import { replaceWorkspace, useDataStore } from '@/store/dataStore'
-import { parseWorkspaceBackup } from '@/lib/workspaceBackup'
+import { createWorkspaceBackup, parseWorkspaceBackup } from '@/lib/workspaceBackup'
 import type { WorkspaceData } from '@/lib/emptyData'
 import { readPreviousWorkspaceBackup } from '@/store/workspaceStorage'
-import { useCurrencyStore, useUIStore, useEntitlementsStore } from '@/store'
+import { useCurrencyStore } from '@/store'
 import { calculateAccountBalances } from '@/lib/accounts'
 import { exportAccountsCsv, exportTransactionsCsv, exportWorkspaceJson } from '@/lib/csv'
 import { ProfileForm } from '../components/ProfileForm'
 import { PreferencesSection } from '../components/PreferencesSection'
+import { DiagnosticsSection } from '../components/DiagnosticsSection'
+import { PilotConsent } from '../components/PilotConsent'
 import { DemoDataSection } from '../components/DemoDataSection'
 import { LegalPrivacyModal } from '../components/LegalPrivacyModal'
 import type { Profile } from '@/types'
-import { Crown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
+import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
+
+const countLabel = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`
 
 export default function ProfilePage() {
   const {
     profile,
     updateProfile,
+    saveManualRate,
     isDemoMode,
     setDemoMode,
     clearAllData,
@@ -28,17 +34,25 @@ export default function ProfilePage() {
     transfers,
     goals,
     debts,
+    obligations,
+    obligationEvents,
   } = useDataStore()
-  const { exchangeRate, setManualRate, ratesHistory } = useCurrencyStore()
-  const openPlusSheet = useUIStore((state) => state.openPlusSheet)
-  const plan = useEntitlementsStore((state) => state.plan)
+  const { exchangeRate, ratesHistory } = useCurrencyStore()
   const [savedNotice, setSavedNotice] = useState(false)
+  const [exportNotice, setExportNotice] = useState('')
+  const [copyDate, setCopyDate] = useState('')
+  const download = async (save: Promise<string>) => {
+    setExportNotice('Preparando el archivo…')
+    try { setExportNotice(await save) }
+    catch { setExportNotice('No se pudo guardar el archivo. Comprueba el espacio disponible y vuelve a intentarlo.') }
+  }
   const [importNotice, setImportNotice] = useState('')
   const [pendingBackup, setPendingBackup] = useState<WorkspaceData | null>(null)
   const [restoring, setRestoring] = useState(false)
   const [previousBackup, setPreviousBackup] = useState<unknown>(null)
   const [legalModalOpen, setLegalModalOpen] = useState(false)
   const [legalTab, setLegalTab] = useState<'privacy' | 'terms' | 'disclaimer'>('privacy')
+  const [confirmClear, setConfirmClear] = useState(false)
 
   useEffect(() => {
     void readPreviousWorkspaceBackup().then(setPreviousBackup).catch(() => {})
@@ -49,10 +63,10 @@ export default function ProfilePage() {
     setLegalModalOpen(true)
   }
 
-  const handleSave = (updates: Partial<Profile>, newRate: number) => {
-    updateProfile(updates)
-    if (newRate > 0) {
-      setManualRate(newRate)
+  const handleSave = async (updates: Partial<Profile>, newRate?: number) => {
+    if (Object.keys(updates).length) await updateProfile(updates)
+    if (newRate != null && newRate > 0) {
+      await saveManualRate(newRate)
     }
     setSavedNotice(true)
     setTimeout(() => setSavedNotice(false), 2500)
@@ -63,13 +77,7 @@ export default function ProfilePage() {
   }
 
   const handleClearAll = () => {
-    if (
-      window.confirm(
-        'Esto borrará tus cuentas, movimientos, metas y deudas guardados en este navegador. No se puede deshacer.'
-      )
-    ) {
-      clearAllData()
-    }
+    setConfirmClear(true)
   }
 
   return (
@@ -99,32 +107,6 @@ export default function ProfilePage() {
       {/* Preferences Section */}
       <PreferencesSection />
 
-      {/* Plan */}
-      <div className="flex items-center justify-between gap-3 rounded-3xl border border-outline-variant/30 bg-surface-container p-5">
-        <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-full bg-primary-fixed/40 text-primary">
-            <Crown className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-title-medium font-bold text-on-surface">
-              {plan === 'plus' ? 'Finly Plus' : 'Plan gratis'}
-            </h2>
-            <p className="text-body-sm text-on-surface-variant">
-              {plan === 'plus'
-                ? 'USDT y cuentas ilimitadas activos en este dispositivo.'
-                : 'Lo esencial es gratis. Plus agrega USDT y cuentas ilimitadas.'}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => openPlusSheet()}
-          className="shrink-0 rounded-full bg-primary px-3.5 py-2 text-label-sm font-bold text-white transition-transform active:scale-95"
-        >
-          {plan === 'plus' ? 'Ver plan' : 'Activar Plus'}
-        </button>
-      </div>
-
       {/* Data export — free, local, no account */}
       <div className="bg-surface-container rounded-3xl p-5 border border-outline-variant/30 space-y-3">
         <div className="flex items-center gap-2">
@@ -132,30 +114,13 @@ export default function ProfilePage() {
           <h2 className="text-title-medium font-bold text-on-surface">Tus datos, siempre tuyos</h2>
         </div>
         <p className="text-body-sm text-on-surface-variant">
-          Exporta lo que registraste en cualquier momento. No pedimos cuenta, no bloqueamos la
-          salida y no enviamos nada a un servidor.
+          Tu libro está en esta instalación. Guarda una copia fuera del teléfono para poder cambiar de dispositivo.
+          El archivo contiene datos financieros legibles. Guárdalo en un lugar privado.
         </p>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button
-            type="button"
-            onClick={() => exportTransactionsCsv(transactions, categories, accounts)}
-            className="flex-1 rounded-2xl bg-primary px-4 py-2.5 text-label-md font-bold text-white transition-transform active:scale-[0.99]"
-          >
-            Movimientos (CSV)
-          </button>
           <button
             type="button"
             onClick={() =>
-              exportAccountsCsv(accounts, calculateAccountBalances(accounts, transactions))
-            }
-            className="flex-1 rounded-2xl border border-hairline bg-surface-container-lowest px-4 py-2.5 text-label-md font-bold text-on-surface transition-colors hover:bg-surface-container-low"
-          >
-            Cuentas (CSV)
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              exportWorkspaceJson({
+              download(exportWorkspaceJson(createWorkspaceBackup({
                 profile,
                 accounts,
                 categories,
@@ -163,19 +128,40 @@ export default function ProfilePage() {
                 transfers,
                 goals,
                 debts,
+                obligations,
+                obligationEvents,
                 rateHistory: ratesHistory,
                 moneyUnit: 'minor',
-                schemaVersion: 5,
-              })
+              })))
+            }
+            className="min-h-12 w-full rounded-2xl bg-primary px-4 py-3 text-base font-bold text-white"
+          >
+            Guardar una copia (JSON)
+          </button>
+        <details>
+          <summary className="min-h-12 cursor-pointer py-3 text-sm font-bold text-primary">Exportar a una hoja de cálculo</summary>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => download(exportTransactionsCsv(transactions, categories, accounts))}
+            className="flex-1 rounded-2xl bg-surface-container-low px-4 py-3 text-label-md font-bold text-primary transition-transform active:scale-[0.99]"
+          >
+            Movimientos (CSV)
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              download(exportAccountsCsv(accounts, calculateAccountBalances(accounts, transactions)))
             }
             className="flex-1 rounded-2xl border border-hairline bg-surface-container-lowest px-4 py-2.5 text-label-md font-bold text-on-surface transition-colors hover:bg-surface-container-low"
           >
-            Respaldo (JSON)
+            Cuentas (CSV)
           </button>
-        </div>
-        <p className="text-body-sm text-on-surface-variant">El respaldo contiene datos financieros sensibles.</p>
+          </div>
+        </details>
+        {exportNotice && <p role="status" className="text-sm text-on-surface">{exportNotice}</p>}
         <label className="block text-label-md font-bold text-primary">
-          Importar respaldo JSON
+          Abrir una copia en este teléfono
           <span className="mt-2 block w-fit cursor-pointer rounded-xl border border-hairline bg-surface-container-lowest px-4 py-2 focus-within:ring-2 focus-within:ring-primary">
             Elegir archivo JSON
           <input type="file" accept=".json,application/json" className="sr-only" onChange={async (event) => {
@@ -185,9 +171,13 @@ export default function ProfilePage() {
             setPendingBackup(null)
             setImportNotice('')
             try {
-              setPendingBackup(parseWorkspaceBackup(await file.text()))
-            } catch {
-              setImportNotice('No se pudo restaurar el respaldo. Revisa el archivo y su versión.')
+              const backup = parseWorkspaceBackup(await file.text())
+              setCopyDate(backup.exportedAt ? new Date(backup.exportedAt).toLocaleString('es-VE') : 'Sin fecha de exportación')
+              setPendingBackup(backup)
+            } catch (cause) {
+              const detail = cause instanceof Error && cause.message.includes('comisión') ? 'Revisa las comisiones de las transferencias.'
+                : cause instanceof Error && cause.message.includes('date') ? 'Revisa las fechas del archivo.' : 'Revisa el archivo y su versión.'
+              setImportNotice('No se pudo restaurar el respaldo. ' + detail)
             } finally {
               input.value = ''
             }
@@ -196,10 +186,19 @@ export default function ProfilePage() {
         </label>
         {pendingBackup && <section aria-label="Vista previa del respaldo" className="space-y-2 rounded-2xl bg-surface-container-lowest p-4">
           <h3 className="font-bold text-on-surface">Vista previa del respaldo</h3>
+          <p className="text-sm">{copyDate}</p>
           <p className="text-body-sm text-on-surface-variant">
-            {pendingBackup.accounts.length} cuentas · {pendingBackup.transactions.length} movimientos · {pendingBackup.transfers.length} transferencias · {pendingBackup.goals.length} metas · {pendingBackup.debts.length} deudas
+            {[
+              countLabel(pendingBackup.accounts.length, 'cuenta', 'cuentas'),
+              countLabel(pendingBackup.transactions.length, 'movimiento', 'movimientos'),
+              countLabel(pendingBackup.transfers.length, 'transferencia', 'transferencias'),
+              countLabel(pendingBackup.rateHistory?.length ?? 0, 'tasa', 'tasas'),
+              countLabel(pendingBackup.goals.length, 'meta', 'metas'),
+              countLabel((pendingBackup.obligations ?? []).length, 'obligación', 'obligaciones'),
+              countLabel(pendingBackup.debts.filter((d) => !(pendingBackup.obligations ?? []).some((o) => o.legacyDebtId === d.id)).length, 'deuda anterior', 'deudas anteriores'),
+            ].join(' · ')}
           </p>
-          <p className="text-body-sm text-on-surface-variant">Se guardará una copia del libro actual antes de reemplazarlo.</p>
+          <p className="text-body-sm text-on-surface-variant">Esta copia reemplazará tu libro actual. Podrás descargar la versión inmediatamente anterior.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={restoring} className="rounded-xl bg-primary px-4 py-2 text-label-md font-bold text-white" onClick={async () => {
               setRestoring(true)
@@ -217,11 +216,16 @@ export default function ProfilePage() {
             <button type="button" disabled={restoring} className="rounded-xl px-4 py-2 text-label-md font-bold text-primary" onClick={() => setPendingBackup(null)}>Cancelar</button>
           </div>
         </section>}
-        {previousBackup != null && <button type="button" className="text-label-md font-bold text-primary" onClick={() => exportWorkspaceJson(previousBackup)}>
+        {previousBackup != null && <button type="button" className="text-label-md font-bold text-primary" onClick={() => download(exportWorkspaceJson(previousBackup))}>
           Descargar copia anterior
         </button>}
         {importNotice && <p role="status" className="text-body-sm text-on-surface">{importNotice}</p>}
       </div>
+
+      <details className="group rounded-3xl bg-surface-container-lowest p-5 shadow-sm">
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between text-headline-sm font-bold text-on-surface">Diagnóstico y participación <ChevronDown aria-hidden="true" className="h-4 w-4 group-open:rotate-180" /></summary>
+        <div className="space-y-3 pt-2"><DiagnosticsSection /><PilotConsent /></div>
+      </details>
 
       {/* Legal & Compliance Section */}
       <div className="bg-surface-container rounded-3xl p-5 border border-outline-variant/30 space-y-3">
@@ -243,7 +247,7 @@ export default function ProfilePage() {
               <ShieldCheck className="w-4 h-4 text-primary" />
               <div>
                 <p className="text-body-md font-semibold text-on-surface">Política de Privacidad</p>
-                <p className="text-body-xs text-on-surface-variant">Datos 100% locales en tu dispositivo</p>
+                <p className="text-body-xs text-on-surface-variant">Cómo se guardan tus datos</p>
               </div>
             </div>
             <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:translate-x-0.5 transition-transform" />
@@ -282,16 +286,15 @@ export default function ProfilePage() {
       </div>
 
       {/* Development / Demo Data Management */}
-      <DemoDataSection
-        isDemoMode={isDemoMode}
-        onToggleDemo={handleToggleDemo}
-        onClearAll={handleClearAll}
-      />
+      <details className="group rounded-3xl bg-surface-container-lowest p-5 shadow-sm">
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between text-headline-sm font-bold text-on-surface">Datos de prueba y recuperación <ChevronDown aria-hidden="true" className="h-4 w-4 group-open:rotate-180" /></summary>
+        <DemoDataSection isDemoMode={isDemoMode} onToggleDemo={handleToggleDemo} onClearAll={handleClearAll} />
+      </details>
 
       {/* Footer Info */}
       <div className="text-center text-body-sm text-on-surface-variant py-4 space-y-1">
-        <p className="font-semibold">Finly MVP · v1.0.0</p>
-        <p>Almacenamiento local activo · Listo para conectar Supabase</p>
+        <p className="font-semibold">Finly · Libro v5 · Versión {import.meta.env.VITE_BUILD_ID || 'local'}</p>
+        <p>Tu libro se guarda en este dispositivo.</p>
       </div>
 
       {/* Legal & Privacy Modal */}
@@ -300,6 +303,16 @@ export default function ProfilePage() {
         onClose={() => setLegalModalOpen(false)}
         initialTab={legalTab}
       />
+      {confirmClear && <ConfirmActionDialog title="Borrar datos locales"
+        description="Se eliminarán el libro, los borradores y las copias internas de esta instalación. Los archivos que descargaste y los conteos del piloto se conservan. Esta acción no se puede deshacer."
+        confirmLabel="Borrar datos" onClose={() => setConfirmClear(false)}
+        onConfirm={async () => {
+          await clearAllData()
+          setPreviousBackup(null)
+          setPendingBackup(null)
+          setImportNotice('')
+          window.location.reload()
+        }} />}
     </div>
   )
 }

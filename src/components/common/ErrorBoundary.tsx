@@ -1,5 +1,6 @@
-import React, { Component, type ErrorInfo, type ReactNode } from 'react'
+import React, { Component, type ReactNode } from 'react'
 import { AlertCircle, RefreshCw } from 'lucide-react'
+import { reportDiagnostic } from '@/lib/diagnostics'
 
 interface Props {
   children: ReactNode
@@ -20,8 +21,8 @@ export class ErrorBoundary extends Component<Props, State> {
     return { hasError: true, error }
   }
 
-  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('[Finly ErrorBoundary] Caught error:', error, errorInfo)
+  public componentDidCatch() {
+    void reportDiagnostic('render_error')
   }
 
   public render() {

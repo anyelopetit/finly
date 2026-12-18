@@ -58,18 +58,18 @@ export function DetailsSection({
   return (
     <div className="pt-4">
       <div className="mb-2 flex items-baseline justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+        <span className="text-[0.875rem] font-semibold uppercase tracking-[0.14em] text-muted">
           Categoría
         </span>
         <div className="flex items-center gap-2">
           {!selectedId && (
-            <span className="text-[11px] font-medium text-muted/70">Requerida</span>
+            <span className="text-[0.875rem] font-medium text-muted/70">Opcional</span>
           )}
           {onOpenCreateCategory && (
             <button
               type="button"
               onClick={onOpenCreateCategory}
-              className="inline-flex items-center gap-1 text-[11.5px] font-bold text-primary hover:text-primary/80 transition-colors"
+              className="inline-flex items-center gap-1 text-[0.875rem] font-bold text-primary hover:text-primary/80 transition-colors"
             >
               <Plus className="h-3 w-3" />
               <span>Nueva</span>
@@ -88,7 +88,7 @@ export function DetailsSection({
           <button
             type="button"
             onClick={onOpenCreateCategory}
-            className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-dashed border-primary/50 bg-primary-fixed/20 px-3 text-[12px] font-bold text-primary hover:bg-primary-fixed/40 transition-colors"
+            className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-dashed border-primary/50 bg-primary-fixed/20 px-3 text-[0.875rem] font-bold text-primary hover:bg-primary-fixed/40 transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Crear</span>
@@ -112,7 +112,7 @@ export function DetailsSection({
               whileTap={{ scale: 0.97 }}
               transition={{ type: 'spring', stiffness: 520, damping: 38 }}
               className={cn(
-                'flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-3 text-[12.5px] font-medium transition-colors duration-150',
+                'flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-3 text-[0.875rem] font-medium transition-colors duration-150',
                 selected
                   ? 'border-primary bg-primary-fixed/40 text-primary font-bold shadow-sm'
                   : 'border-outline-variant/30 bg-surface-container-lowest text-on-surface-variant hover:border-primary/40 hover:bg-surface-container-low'
@@ -145,7 +145,7 @@ export function DetailsSection({
             exit={{ opacity: 0, height: 0 }}
             className="mt-2.5 overflow-hidden"
           >
-            <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted mb-1.5">
+            <div className="flex items-center gap-1.5 text-[0.875rem] font-semibold uppercase tracking-[0.1em] text-muted mb-1.5">
               <span>Subcategoría (opcional)</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -180,7 +180,7 @@ export function DetailsSection({
         <motion.p
           initial={{ opacity: 0, y: reducedMotion ? 0 : -3 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mt-1 text-[11.5px] font-medium text-danger"
+          className="mt-1 text-[0.875rem] font-medium text-danger"
         >
           {error}
         </motion.p>
@@ -196,7 +196,7 @@ export function DetailsSection({
         aria-label="Descripción del movimiento"
         className={cn(
           'mt-3 w-full resize-none rounded-[16px] border border-transparent bg-mist/70 px-4 py-3',
-          'min-h-[46px] text-[14.5px] leading-[22px] text-ink outline-none transition-colors',
+          'min-h-[46px] text-[0.90625rem] leading-[1.375rem] text-ink outline-none transition-colors',
           'placeholder:text-muted/70 focus:border-lav/50 focus:bg-lav-tint'
         )}
       />

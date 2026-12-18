@@ -6,12 +6,19 @@
 
 import type { Account, Category, Transaction } from '@/types'
 import { fromMinor } from '@/lib/money'
+import { Capacitor, registerPlugin } from '@capacitor/core'
+
+const nativeExport = registerPlugin<{
+  save(options: { filename: string; content: string }): Promise<{ saved: boolean }>
+}>('FinlyExport')
 
 type CsvValue = string | number | boolean | null | undefined
 
 const escapeCell = (value: CsvValue): string => {
   if (value === null || value === undefined) return ''
-  const text = String(value)
+  let text = String(value)
+  // Las hojas de cálculo pueden ejecutar fórmulas en nombres y notas.
+  if (typeof value === 'string' && /^\s*[=+@-]/.test(text) && !/^-?\d+(?:[.,]\d+)?$/.test(text.trim())) text = "'" + text
   if (/[",\n\r;]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`
   }
@@ -21,10 +28,14 @@ const escapeCell = (value: CsvValue): string => {
 const toCsv = (rows: CsvValue[][]): string =>
   rows.map((row) => row.map(escapeCell).join(',')).join('\r\n')
 
-const triggerDownload = (filename: string, content: string, mime = 'text/csv;charset=utf-8') => {
-  if (typeof document === 'undefined') return
+export async function saveLocalFile(filename: string, content: string, mime = 'text/csv;charset=utf-8') {
+  const text = mime.startsWith('text/csv') ? '\uFEFF' + content : content
+  if (Capacitor.getPlatform() === 'android') {
+    const { saved } = await nativeExport.save({ filename, content: text })
+    return saved ? 'Archivo guardado en la ubicación elegida.' : 'Cancelaste la exportación.'
+  }
   // The BOM keeps accents readable when the file opens in Excel.
-  const blob = new Blob([...(mime.startsWith('text/csv') ? ['\uFEFF'] : []), content], { type: mime })
+  const blob = new Blob([text], { type: mime })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -34,6 +45,7 @@ const triggerDownload = (filename: string, content: string, mime = 'text/csv;cha
   document.body.removeChild(link)
   // Give the browser a tick before revoking.
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return 'Descarga solicitada. Comprueba que el archivo está en Descargas.'
 }
 
 const stamp = () => new Date().toISOString().slice(0, 10)
@@ -107,16 +119,16 @@ export function exportTransactionsCsv(
   categories: Category[],
   accounts: Account[]
 ) {
-  triggerDownload(`finly-movimientos-${stamp()}.csv`, buildTransactionsCsv(transactions, categories, accounts))
+  return saveLocalFile(`finly-movimientos-${stamp()}.csv`, buildTransactionsCsv(transactions, categories, accounts))
 }
 
 export function exportAccountsCsv(accounts: Account[], balances: Record<string, number>) {
-  triggerDownload(`finly-cuentas-${stamp()}.csv`, buildAccountsCsv(accounts, balances))
+  return saveLocalFile(`finly-cuentas-${stamp()}.csv`, buildAccountsCsv(accounts, balances))
 }
 
 /** Full local backup as JSON, so the user can move devices without a server. */
 export function exportWorkspaceJson(workspace: unknown) {
-  triggerDownload(
+  return saveLocalFile(
     `finly-respaldo-${stamp()}.json`,
     JSON.stringify(workspace, null, 2),
     'application/json;charset=utf-8'

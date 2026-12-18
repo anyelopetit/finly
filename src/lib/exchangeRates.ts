@@ -22,39 +22,39 @@ export interface BcvApiResponse {
 export const INITIAL_RATES_HISTORY: ExchangeRateRecord[] = [
   {
     id: 'rate-bcv-2026-11-19-usd',
-    source: 'BCV',
+    source: 'SEED',
     currency: 'USD',
     price: 915.5025,
     effective_date: '2026-11-19',
     fetched_at: '2026-11-19T16:30:00Z',
-    is_stale: false,
+    is_stale: true,
   },
   {
     id: 'rate-bcv-2026-11-20-usd',
-    source: 'BCV',
+    source: 'SEED',
     currency: 'USD',
     price: 916.854,
     effective_date: '2026-11-20',
     fetched_at: '2026-11-20T16:30:00Z',
-    is_stale: false,
+    is_stale: true,
   },
   {
     id: 'rate-bcv-2026-11-21-usd',
-    source: 'BCV',
+    source: 'SEED',
     currency: 'USD',
     price: 917.7751,
     effective_date: '2026-11-21',
     fetched_at: '2026-11-21T16:30:00Z',
-    is_stale: false,
+    is_stale: true,
   },
   {
     id: 'rate-bcv-2026-11-24-usd',
-    source: 'BCV',
+    source: 'SEED',
     currency: 'USD',
     price: 919.8227,
     effective_date: '2026-11-24',
     fetched_at: '2026-11-24T12:00:00Z',
-    is_stale: false,
+    is_stale: true,
   },
 ]
 
@@ -82,7 +82,7 @@ export function toRateQuote(record: ExchangeRateRecord): RateQuote {
     status:
       source === 'MANUAL'
         ? 'manual'
-        : record.is_stale
+        : source === 'SEED' || record.is_stale
           ? 'stale'
           : 'fresh',
   }
@@ -92,25 +92,14 @@ export function toRateQuote(record: ExchangeRateRecord): RateQuote {
  * Parses numeric rates which may arrive as numbers or strings with commas.
  */
 export function parseRateValue(value: unknown): number | null {
-  if (typeof value === 'number' && !isNaN(value) && value > 0) {
-    return value
-  }
-  if (typeof value === 'string') {
-    let cleaned = value.replace(/[^\d.,]/g, '').trim()
-    if (!cleaned) return null
-    const hasComma = cleaned.includes(',')
-    const hasDot = cleaned.includes('.')
-    if (hasComma && hasDot) {
-      const decimalSep = cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.') ? ',' : '.'
-      const thousandSep = decimalSep === ',' ? '.' : ','
-      cleaned = cleaned.split(thousandSep).join('').replace(decimalSep, '.')
-    } else if (hasComma) {
-      cleaned = cleaned.replace(',', '.')
-    }
-    const parsed = parseFloat(cleaned)
-    if (!isNaN(parsed) && parsed > 0) return parsed
-  }
-  return null
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : null
+  if (typeof value !== 'string') return null
+  let cleaned = value.trim()
+  if (/^\d{1,3}(?:\.\d{3})+,\d+$/.test(cleaned)) cleaned = cleaned.split('.').join('')
+  if (/^\d{1,3}(?:,\d{3})+\.\d+$/.test(cleaned)) cleaned = cleaned.split(',').join('')
+  if (!/^\d+(?:[.,]\d+)?$/.test(cleaned)) return null
+  const parsed = Number(cleaned.replace(',', '.'))
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
 }
 
 /**
@@ -139,8 +128,10 @@ async function fetchRatePayload(): Promise<BcvApiResponse> {
   const timeoutId = setTimeout(() => controller.abort(), 7000)
 
   try {
-    // Preferred path: our backend proxy (cached, no browser scraping).
-    try {
+    // GitHub Pages y la aplicación empaquetada no sirven el proxy.
+    const staticHost = location.hostname.endsWith('.github.io') || location.protocol === 'capacitor:' ||
+      (['localhost', '127.0.0.1'].includes(location.hostname) && import.meta.env.PROD)
+    if (!staticHost) try {
       const local = await fetch(LOCAL_API_URL, {
         signal: controller.signal,
         headers: { Accept: 'application/json' },
@@ -168,44 +159,24 @@ async function fetchRatePayload(): Promise<BcvApiResponse> {
   }
 }
 
-export async function fetchLatestBcvRates(): Promise<{
-  usdRecord: ExchangeRateRecord
-  eurRecord?: ExchangeRateRecord
-  raw: BcvApiResponse
-}> {
-  try {
-    const data = await fetchRatePayload()
-    const nowIso = new Date().toISOString()
-    const effectiveDate = data.effective_date || data.date || nowIso.split('T')[0]
-
-    const parsedUsd = parseRateValue(data.USD) || DEFAULT_USD_RATE
-    const parsedEur = parseRateValue(data.EUR)
-
-    const usdRecord: ExchangeRateRecord = {
-      id: `rate-bcv-${effectiveDate}-usd`,
-      source: 'BCV',
-      currency: 'USD',
-      price: parsedUsd,
-      effective_date: effectiveDate,
-      fetched_at: nowIso,
-      is_stale: false,
+export function parseBcvQuotes(data: BcvApiResponse, now = new Date()) {
+  const date = data.effective_date || data.date
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
+    new Date(date).toISOString().slice(0, 10) !== date) throw new Error('La tasa no tiene una fecha válida')
+  const record = (currency: 'USD' | 'EUR'): ExchangeRateRecord | undefined => {
+    const price = parseRateValue(data[currency])
+    if (!price) return undefined
+    return {
+      id: 'rate-bcv-' + date + '-' + currency.toLowerCase(), currency, price, source: 'BCV',
+      effective_date: date, fetched_at: now.toISOString(), is_stale: date < now.toISOString().slice(0, 10),
     }
-
-    let eurRecord: ExchangeRateRecord | undefined
-    if (parsedEur) {
-      eurRecord = {
-        id: `rate-bcv-${effectiveDate}-eur`,
-        source: 'BCV',
-        currency: 'EUR',
-        price: parsedEur,
-        effective_date: effectiveDate,
-        fetched_at: nowIso,
-        is_stale: false,
-      }
-    }
-
-    return { usdRecord, eurRecord, raw: data }
-  } catch (err) {
-    throw err
   }
+  const usdRecord = record('USD')
+  const eurRecord = record('EUR')
+  if (!usdRecord && !eurRecord) throw new Error('El proveedor no devolvió cotizaciones válidas')
+  return { usdRecord, eurRecord, raw: data }
+}
+
+export async function fetchLatestBcvRates() {
+  return parseBcvQuotes(await fetchRatePayload())
 }

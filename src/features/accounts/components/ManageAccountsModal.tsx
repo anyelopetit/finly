@@ -1,18 +1,19 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   X,
   Plus,
-  Trash2,
   Check,
   Search,
   Sparkles,
-  Lock,
 } from 'lucide-react'
 import { useDataStore } from '@/store'
-import { useCurrencyStore, useUIStore, useIsPlus, FREE_ACCOUNT_LIMIT } from '@/store'
-import { ACCOUNT_CURRENCIES, formatMinor } from '@/lib/currency'
+import { useCurrencyStore, usePrivacyStore, useUIStore } from '@/store'
+import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
+import { useDialogFocus } from '@/components/common/useDialogFocus'
+import { ACCOUNT_CURRENCIES, currencyMeta, formatMinor } from '@/lib/currency'
 import { convertMinor } from '@/lib/fx'
+import { MAX_AMOUNT, parseDecimalInput, toMinor, MONEY_HINT } from '@/lib/money'
 import {
   calculateAccountBalances,
   getAccountIconComponent,
@@ -29,6 +30,41 @@ interface ManageAccountsModalProps {
   onSelectAccount?: (account: Account) => void
 }
 
+function OpeningBalance({ account, available }: { account: Account; available: number }) {
+  const [value, setValue] = useState(account.initial_balance_known === false
+    ? '' : (account.initial_balance / 100).toFixed(2).replace('.', ','))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const update = useDataStore((state) => state.updateAccount)
+  const parsed = parseDecimalInput(value, 2, true)
+  const valid = parsed !== null && Math.abs(parsed) <= MAX_AMOUNT
+  return (
+    <form className="space-y-2 text-left" onSubmit={async (event) => {
+      event.preventDefault()
+      if (!valid || saving) return
+      const details = event.currentTarget.closest('details')
+      setSaving(true)
+      try {
+        await update(account.id, { initial_balance: toMinor(parsed), initial_balance_known: true })
+        useUIStore.getState().showNotice('Saldo inicial actualizado')
+        details?.removeAttribute('open')
+      } catch { setError('No se pudo guardar el saldo. Inténtalo de nuevo.') }
+      finally { setSaving(false) }
+    }}>
+      <label className="block text-sm font-semibold">Saldo antes del primer movimiento en {account.currency}
+        <input inputMode="decimal" value={value} onChange={(e) => { setValue(e.target.value); setError('') }}
+          className="mt-1 min-h-12 w-full rounded-xl border border-outline-variant bg-surface p-2 text-base" />
+      </label>
+      <p className="text-sm">{valid
+        ? 'Quedarán ' + formatMinor(available - account.initial_balance + toMinor(parsed), account.currency) + ' disponibles. Tus ingresos y gastos se mantienen.'
+        : MONEY_HINT}</p>
+      {error && <p role="alert" className="text-sm text-error">{error}</p>}
+      <button type="submit" disabled={!valid || saving}
+        className="min-h-12 rounded-xl bg-primary px-3 font-semibold text-white disabled:opacity-50">Guardar saldo inicial</button>
+    </form>
+  )
+}
+
 export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: ManageAccountsModalProps) {
   const { accounts, transactions, addAccount, deleteAccount } = useDataStore()
   const { exchangeRate, eurRate, usdtRate } = useCurrencyStore()
@@ -36,8 +72,9 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
     () => ({ usd: exchangeRate, usdt: usdtRate, eur: eurRate }),
     [exchangeRate, usdtRate, eurRate]
   )
-  const openPlusSheet = useUIStore((state) => state.openPlusSheet)
-  const isPlus = useIsPlus()
+  const isHidden = usePrivacyStore((state) => state.isHidden)
+  const [deactivating, setDeactivating] = useState<Account | null>(null)
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose, isOpen && !deactivating)
 
   const [isCreating, setIsCreating] = useState(false)
   const [currency, setCurrency] = useState<Currency>('USD')
@@ -49,6 +86,9 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
   const [provider, setProvider] = useState('')
   const [type, setType] = useState<AccountType>('cash')
   const [initialBalance, setInitialBalance] = useState('')
+  const [balanceError, setBalanceError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const requestId = useRef(crypto.randomUUID())
   const [accountNumber, setAccountNumber] = useState('')
   const [color, setColor] = useState('#4D6700')
   const [icon, setIcon] = useState('Banknote')
@@ -82,11 +122,6 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
   }
 
   const handleSwitchCurrency = (nextCurrency: Currency) => {
-    // USDT is a Plus currency; show the value instead of blocking with an error.
-    if (nextCurrency === 'USDT' && !isPlus) {
-      openPlusSheet('usdt')
-      return
-    }
     setCurrency(nextCurrency)
     setSelectedPresetId(null)
     setSearchQuery('')
@@ -98,10 +133,6 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
   }
 
   const handleStartCreating = () => {
-    if (!isPlus && accounts.length >= FREE_ACCOUNT_LIMIT) {
-      openPlusSheet('accounts')
-      return
-    }
     setIsCreating(true)
     handleSwitchCurrency(currency)
   }
@@ -115,35 +146,40 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
     setType('bank_ve')
     setCurrency('USD')
     setInitialBalance('')
+    setBalanceError('')
+    requestId.current = crypto.randomUUID()
     setAccountNumber('')
     setColor('#5D39AE')
     setIcon('Wallet')
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return
-
-    if (!isPlus && accounts.length >= FREE_ACCOUNT_LIMIT) {
-      openPlusSheet('accounts')
+    if (!name.trim() || saving) return
+    const balance = initialBalance.trim() ? parseDecimalInput(initialBalance, 2, true) : 0
+    if (balance === null || Math.abs(balance) > MAX_AMOUNT) {
+      setBalanceError('Escribe un saldo válido con hasta dos decimales.')
       return
     }
 
-    const newAcc = addAccount({
-      name,
-      provider: provider || name,
-      type,
-      currency,
-      initial_balance: parseFloat(initialBalance) || 0,
-      color,
-      icon,
-      account_number: accountNumber || undefined,
-    })
-
-    handleResetForm()
-    if (onSelectAccount) {
-      onSelectAccount(newAcc)
-    }
+    try {
+      setSaving(true)
+      const newAcc = await addAccount({
+        name,
+        provider: provider || name,
+        type,
+        currency,
+        initial_balance: balance,
+        initial_balance_known: initialBalance.trim() !== '',
+        color,
+        icon,
+        account_number: accountNumber || undefined,
+      }, requestId.current)
+      handleResetForm()
+      onSelectAccount?.(newAcc)
+    } catch (cause) {
+      setBalanceError(cause instanceof Error ? cause.message : 'No se pudo guardar la cuenta.')
+    } finally { setSaving(false) }
   }
 
   return (
@@ -159,6 +195,10 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
           />
 
           <motion.div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mis cuentas"
             initial={{ opacity: 0, scale: 0.95, y: 15 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -170,7 +210,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
               <div>
                 <h2 className="text-title-lg font-bold text-on-surface">Mis Cuentas</h2>
                 <p className="text-body-sm text-on-surface-variant">
-                  Gestiona tus bancos venezolanos, billeteras y cuentas USD
+                  Gestiona tus cuentas bancarias, billeteras y efectivo.
                 </p>
               </div>
               <button
@@ -184,11 +224,11 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
+            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 sm:px-6">
               {/* Accounts List */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+                  <span className="text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant">
                     Cuentas activas ({accounts.length})
                   </span>
                   {!isCreating && (
@@ -213,23 +253,23 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                         key={acc.id}
                         onClick={() => onSelectAccount && onSelectAccount(acc)}
                         className={cn(
-                          'group flex items-center justify-between p-3.5 rounded-2xl border border-hairline bg-surface-container-low/40 hover:bg-surface-container-low hover:border-outline-variant transition-all',
+                          'group flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl border border-hairline bg-surface-container-low/40 hover:bg-surface-container-low hover:border-outline-variant transition-all',
                           onSelectAccount && 'cursor-pointer'
                         )}
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex min-w-0 max-w-full items-center gap-3">
                           <div
                             className="w-10 h-10 rounded-xl grid place-items-center text-white shadow-sm flex-shrink-0"
                             style={{ backgroundColor: acc.color || '#5D39AE' }}
                           >
                             <IconComp className="h-5 w-5" />
                           </div>
-                          <div>
-                            <div className="flex items-center gap-2">
+                          <div className="min-w-0 break-words">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="text-body-md font-bold text-on-surface">{acc.name}</span>
                               <span
                                 className={cn(
-                                  'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full',
+                                  'text-[0.875rem] font-bold uppercase px-1.5 py-0.5 rounded-full',
                                   acc.currency === 'USD'
                                     ? 'bg-secondary-fixed/50 text-secondary-fixed-variant'
                                     : 'bg-primary-fixed/50 text-primary'
@@ -244,38 +284,40 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3 text-right">
-                          <div>
+                        <div className="flex max-w-full flex-wrap items-center gap-3 text-right">
+                          <div className="min-w-0 break-words">
                             <p className="text-body-md font-bold text-on-surface font-numeric">
-                              {formatMinor(bal, acc.currency)}
+                              {isHidden ? '••••••' : formatMinor(bal, acc.currency)}
                             </p>
                             {(() => {
                               const refCurrency: Currency = acc.currency === 'VES' ? 'USD' : 'VES'
                               const refMinor = convertMinor(bal, acc.currency, refCurrency, fx)
                               return (
-                                <p className="text-[11px] text-on-surface-variant font-numeric">
-                                  ≈ {formatMinor(refMinor, refCurrency)}
+                                <p className="text-[0.875rem] text-on-surface-variant font-numeric">
+                                  {isHidden ? '••••••' : `≈ ${formatMinor(refMinor, refCurrency)}`}
                                 </p>
                               )
                             })()}
                           </div>
 
-                          {accounts.length > 1 && (
-                            <button
+                          <details className="w-full" onClick={(e) => e.stopPropagation()}>
+                            <summary className="min-h-12 cursor-pointer py-3 text-sm font-semibold text-primary">
+                              {acc.initial_balance_known === false ? 'Completar saldo inicial' : 'Opciones'}
+                            </summary>
+                            {isHidden ? <p className="text-sm">Muestra los montos para editar el saldo inicial.</p> :
+                              <OpeningBalance key={acc.initial_balance} account={acc} available={bal} />}
+                            {accounts.length > 1 && <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
-                                if (confirm(`¿Desactivar la cuenta ${acc.name}?`)) {
-                                  try { deleteAccount(acc.id) }
-                                  catch (cause) { window.alert(cause instanceof Error ? cause.message : 'No se pudo desactivar la cuenta') }
-                                }
+                                setDeactivating(acc)
                               }}
-                              className="opacity-0 group-hover:opacity-100 p-1.5 text-on-surface-variant hover:text-error hover:bg-error-container/40 rounded-lg transition-all"
-                              title="Desactivar cuenta"
+                              className="min-h-11 min-w-11 p-2 text-on-surface-variant hover:text-error hover:bg-error-container/40 rounded-lg transition-all"
+                              aria-label={`Desactivar ${acc.name}`}
                             >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
+                              Desactivar cuenta
+                            </button>}
+                          </details>
                         </div>
                       </div>
                     )
@@ -292,7 +334,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                   onSubmit={handleSubmit}
                   className="rounded-2xl border border-primary/20 bg-primary-fixed-dim/10 p-4 space-y-4"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-primary font-bold text-label-lg">
                       <Sparkles className="h-4 w-4" />
                       <span>Agregar nueva cuenta</span>
@@ -308,17 +350,17 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
 
                   {/* 1. Currency Tabs (Shown FIRST) */}
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
+                    <label className="block text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
                       1. Moneda de la cuenta
                     </label>
-                    <div className="flex rounded-2xl bg-surface-container-lowest border border-hairline p-1 shadow-xs">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,3.5rem),1fr))] rounded-2xl bg-surface-container-lowest border border-hairline p-1 shadow-xs">
                       {ACCOUNT_CURRENCIES.map((code) => {
-                        const locked = code === 'USDT' && !isPlus
                         const isActive = currency === code
                         return (
                           <button
                             key={code}
                             type="button"
+                            aria-pressed={isActive}
                             onClick={() => handleSwitchCurrency(code)}
                             className={cn(
                               'flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-label-md font-bold transition-all',
@@ -329,37 +371,23 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                                 : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
                             )}
                           >
-                            <span className="text-base">
-                              {code === 'USD' ? '💵' : code === 'VES' ? '🇻🇪' : '🪙'}
+                            <span aria-hidden="true" className="text-base">
+                              {currencyMeta(code).emoji}
                             </span>
                             <span>{code}</span>
-                            {locked && <Lock className="h-3 w-3 opacity-60" />}
                           </button>
                         )
                       })}
                     </div>
-                    {!isPlus && (
-                      <p className="mt-1.5 text-[11px] text-on-surface-variant/80">
-                        USDT y las cuentas ilimitadas son parte de{' '}
-                        <button
-                          type="button"
-                          onClick={() => openPlusSheet('usdt')}
-                          className="font-bold text-primary underline-offset-2 hover:underline"
-                        >
-                          Finly Plus
-                        </button>
-                        .
-                      </p>
-                    )}
                   </div>
 
                   {/* 2. Alphabetical Payment Methods / Accounts list (Cash always first) */}
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <label className="block text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant">
                         2. Método de pago o banco ({availablePresets.length})
                       </label>
-                      <span className="text-[10px] text-muted">Efectivo fijado • A-Z</span>
+                      <span className="text-xs text-on-surface-variant">Orden alfabético</span>
                     </div>
 
                     {/* Quick Search */}
@@ -403,16 +431,16 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1">
-                                <p className="text-[12px] font-bold truncate leading-tight">
+                                <p className="text-[0.875rem] font-bold truncate leading-tight">
                                   {preset.name}
                                 </p>
                                 {isCash && (
-                                  <span className="text-[9px] bg-secondary-fixed/50 text-secondary-fixed-variant px-1 rounded font-bold">
+                                  <span className="text-[0.875rem] bg-secondary-fixed/50 text-secondary-fixed-variant px-1 rounded font-bold">
                                     Principal
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[10px] text-on-surface-variant truncate">
+                              <p className="text-[0.875rem] text-on-surface-variant truncate">
                                 {preset.description}
                               </p>
                             </div>
@@ -444,13 +472,13 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                         Saldo inicial ({currency})
                       </label>
                       <input
-                        type="number"
-                        step="any"
+                        inputMode="decimal"
                         value={initialBalance}
-                        onChange={(e) => setInitialBalance(e.target.value)}
-                        placeholder="0.00"
+                        onChange={(e) => { setInitialBalance(e.target.value); setBalanceError('') }}
+                        placeholder="0,00"
                         className="w-full px-3 py-2 rounded-xl bg-surface-container-lowest border border-hairline text-body-sm text-on-surface focus:outline-none focus:border-primary font-numeric"
                       />
+                      {balanceError && <p role="alert" className="text-error">{balanceError}</p>}
                     </div>
 
                     <div>
@@ -467,7 +495,7 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                     </div>
                   </div>
 
-                  <div className="flex justify-end gap-2 pt-2">
+                  <div className="flex flex-wrap justify-end gap-2 pt-2">
                     <button
                       type="button"
                       onClick={handleResetForm}
@@ -477,10 +505,10 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
                     </button>
                     <button
                       type="submit"
-                      disabled={!name.trim()}
+                      disabled={!name.trim() || saving}
                       className="px-5 py-2 rounded-xl bg-primary text-white text-label-md font-bold shadow-md hover:bg-primary/90 disabled:opacity-40 transition-all"
                     >
-                      Guardar Cuenta
+                      {saving ? 'Guardando…' : 'Guardar Cuenta'}
                     </button>
                   </div>
                 </motion.form>
@@ -498,6 +526,10 @@ export function ManageAccountsModal({ isOpen, onClose, onSelectAccount }: Manage
               </button>
             </div>
           </motion.div>
+          {deactivating && <ConfirmActionDialog title="Desactivar cuenta"
+            description={`Se intentará desactivar ${deactivating.name}. Si tiene movimientos vinculados, Finly conservará la cuenta.`}
+            confirmLabel="Desactivar cuenta" onClose={() => setDeactivating(null)}
+            onConfirm={async () => { await deleteAccount(deactivating.id) }} />}
         </div>
       )}
     </AnimatePresence>

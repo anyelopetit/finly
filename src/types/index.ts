@@ -176,6 +176,7 @@ export interface Account {
   provider: string // e.g. 'Binance', 'Zelle', 'Banesco', 'BDV', 'Mercantil', 'Bancamiga', 'Provincial', 'PayPal', 'Zinli', 'Ubii', 'Wally', 'Efectivo USD', 'Efectivo VES'
   currency: Currency // 'USD' | 'VES' | 'USDT'
   initial_balance: number // minor units
+  initial_balance_known?: boolean
   color: string
   icon: string
   account_number?: string | null
@@ -191,6 +192,7 @@ export interface CreateAccountInput {
   provider: string
   currency: Currency
   initial_balance: number
+  initial_balance_known?: boolean
   account_number?: string | null
   color?: string
   icon?: string
@@ -198,7 +200,7 @@ export interface CreateAccountInput {
 
 // ----- Transactions -----
 
-export type RateSource = 'BCV' | 'BINANCE_P2P' | 'BANCO' | 'MANUAL'
+export type RateSource = 'SEED' | 'BCV' | 'BINANCE_P2P' | 'BANCO' | 'MANUAL'
 
 export type TransactionNature = 'consumption' | 'earnings' | 'internal_transfer' | 'refund' |
   'receivable_principal' | 'payable_principal' | 'interest_cost' | 'write_off'
@@ -510,6 +512,7 @@ export interface Profile {
   // Financial diagnosis calibration
   monthly_estimated_income?: number
   monthly_fixed_expenses?: number
+  financial_profile_currency?: Currency
   financial_priority?: FinancialPriority
   is_financial_profile_calibrated?: boolean
   created_at: string

@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { parseWorkspaceBackup } from '@/lib/workspaceBackup'
+import 'fake-indexeddb/auto'
+import { describe, expect, it, vi } from 'vitest'
+import { createWorkspaceBackup, parseWorkspaceBackup } from '@/lib/workspaceBackup'
 import { validateTransactionChange } from '@/lib/transactionNature'
 import type { Transaction } from '@/types'
+import { financialFixture, fixtureFx } from './financialFixture'
+import { calculateAccountPositions } from '@/lib/accounts'
+import { getAnalyticsFinancials } from '@/lib/calculations'
+import Dexie from 'dexie'
 
 const stamp = '2026-01-01T00:00:00Z'
 const transaction: Transaction = {
@@ -44,5 +49,88 @@ describe('respaldo y reglas de movimientos', () => {
     expect(() => validateTransactionChange({ ...transaction, settlement_status: 'pending' }, [transaction], transaction)).toThrow()
     const pending: Transaction = { ...transaction, settlement_status: 'pending' }
     expect(() => validateTransactionChange({ ...pending, settlement_status: 'cancelled' }, [pending], pending)).not.toThrow()
+  })
+})
+
+describe('respaldo completo en IndexedDB', () => {
+  it('restaura vínculos, saldos, tasas y análisis en un libro limpio', async () => {
+    const { useDataStore, replaceWorkspace } = await import('@/store/dataStore')
+    const { createEmptyWorkspace } = await import('@/lib/emptyData')
+    const { useCurrencyStore } = await import('@/store')
+    await useDataStore.persist.rehydrate()
+    const book = financialFixture()
+    const raw = JSON.stringify(createWorkspaceBackup(book))
+    const restored = parseWorkspaceBackup(raw)
+    await replaceWorkspace(createEmptyWorkspace())
+    await replaceWorkspace(restored)
+    const state = useDataStore.getState()
+    expect(state.obligations).toEqual(book.obligations)
+    expect(state.obligationEvents).toEqual(book.obligationEvents)
+    expect(state.transfers).toEqual(book.transfers)
+    expect(state.transactions).toEqual(book.transactions)
+    expect(useCurrencyStore.getState().ratesHistory).toEqual(book.rateHistory)
+    expect(calculateAccountPositions(state.accounts, state.transactions))
+      .toEqual(calculateAccountPositions(book.accounts, book.transactions))
+    expect(getAnalyticsFinancials(state.transactions, 'USD', fixtureFx))
+      .toEqual(getAnalyticsFinancials(book.transactions, 'USD', fixtureFx))
+    await useDataStore.persist.rehydrate()
+    expect(useDataStore.getState().obligationEvents).toEqual(book.obligationEvents)
+  })
+
+  it('conserva el libro previo si el archivo está truncado o falla la escritura', async () => {
+    const { useDataStore, replaceWorkspace } = await import('@/store/dataStore')
+    const book = financialFixture()
+    await replaceWorkspace(book)
+    const before = useDataStore.getState().transactions
+    expect(() => parseWorkspaceBackup('{"schemaVersion":5')).toThrow()
+    const db = new Dexie('finly-books')
+    db.version(1).stores({ books: 'key' })
+    const table = db.table('books')
+    const saved = await table.get('finly-local-storage-data')
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => {
+      throw new DOMException('Sin espacio', 'QuotaExceededError')
+    })
+    try { await expect(replaceWorkspace({ ...book, transactions: [] })).rejects.toThrow() }
+    finally { put.mockRestore() }
+    expect(useDataStore.getState().transactions).toBe(before)
+    expect((await table.get('finly-local-storage-data')).value).toBe(saved.value)
+    db.close()
+  })
+})
+
+describe('integridad al abrir copias y eliminar el libro', () => {
+  it('rechaza una comisión de salida diferente aun cuando cuadra el débito', () => {
+    const current = financialFixture()
+    const out = current.transactions.find((t) => t.transfer_direction === 'out')!
+    out.transfer_fee_minor = 50000
+    expect(() => parseWorkspaceBackup(JSON.stringify(createWorkspaceBackup(current)))).toThrow('comisión')
+  })
+
+  it.each(['fecha-invalida', '2026-02-30', ''])('rechaza la fecha %s antes de restaurar', (date) => {
+    const current = financialFixture()
+    current.transactions[0].date = date
+    expect(() => parseWorkspaceBackup(JSON.stringify(createWorkspaceBackup(current)))).toThrow()
+  })
+
+  it('conserva el libro ante un fallo y al reintentar retira copias internas y borradores', async () => {
+    const { useDataStore, replaceWorkspace } = await import('@/store/dataStore')
+    const { readPreviousWorkspaceBackup } = await import('@/store/workspaceStorage')
+    const current = financialFixture()
+    await replaceWorkspace(current)
+    await replaceWorkspace(current)
+    const oldKeys = ['finly-migration-backup-v4', 'finly-local-storage-data', 'finly-storage-recovery-123', 'finly-android-movement-draft-v1']
+    for (const key of oldKeys) localStorage.setItem(key, 'ejemplo')
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => {
+      throw new DOMException('Sin espacio', 'QuotaExceededError')
+    })
+    try { await expect(useDataStore.getState().clearAllData()).rejects.toThrow('No hay espacio') }
+    finally { put.mockRestore() }
+    expect(await readPreviousWorkspaceBackup()).not.toBeNull()
+    expect(useDataStore.getState().transactions).toEqual(current.transactions)
+    await useDataStore.getState().clearAllData()
+    await useDataStore.persist.rehydrate()
+    expect(useDataStore.getState().accounts).toHaveLength(0)
+    expect(await readPreviousWorkspaceBackup()).toBeNull()
+    for (const key of oldKeys) expect(localStorage.getItem(key)).toBeNull()
   })
 })

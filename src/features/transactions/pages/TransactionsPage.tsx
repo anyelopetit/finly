@@ -13,7 +13,7 @@ import { Plus, SlidersHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export default function TransactionsPage() {
-  const { openAddTransaction } = useUIStore()
+  const { openAddTransaction, openAddTransactionAs } = useUIStore()
   const {
     transactions,
     categories,
@@ -29,7 +29,7 @@ export default function TransactionsPage() {
     hasActiveFilters,
     filteredTransactions,
     sortedTransactions,
-    groupedByDate,
+    groupedByDate, hasMore, loadMore,
   } = useTransactions()
 
   const [isFilterOpen, setIsFilterOpen] = useState(false)
@@ -48,7 +48,7 @@ export default function TransactionsPage() {
       )
     }
 
-    if (transactions.length === 0) {
+    if (transactions.length === 0 && filterType === 'all') {
       return (
         <EmptyState
           icon="receipt"
@@ -77,9 +77,9 @@ export default function TransactionsPage() {
         icon="search_x"
         title={
           filterType === 'expense'
-            ? 'No hay gastos este mes'
+            ? 'No hay gastos todavía'
             : filterType === 'income'
-              ? 'No hay ingresos este mes'
+              ? 'No hay ingresos todavía'
               : 'No hay transferencias todavía'
         }
         description={
@@ -90,7 +90,7 @@ export default function TransactionsPage() {
               : 'Mueve dinero entre tus cuentas sin que el saldo se duplique ni se pierda.'
         }
         actionLabel={filterType === 'expense' ? 'Registrar gasto' : filterType === 'income' ? 'Registrar ingreso' : 'Hacer una transferencia'}
-        onAction={openAddTransaction}
+        onAction={() => openAddTransactionAs(filterType === 'all' ? 'expense' : filterType)}
       />
     )
   }
@@ -98,8 +98,8 @@ export default function TransactionsPage() {
   return (
     <div className="flex flex-col w-full pb-8 space-y-4 pt-1">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <h1 className="text-headline-lg text-on-surface font-bold tracking-tight">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="min-w-0 max-w-full break-words text-headline-lg text-on-surface font-bold tracking-tight">
           Movimientos
         </h1>
         <Button
@@ -113,8 +113,16 @@ export default function TransactionsPage() {
         </Button>
       </div>
 
-      <button type="button" className="self-start rounded-xl border border-hairline bg-surface-container-lowest px-4 py-2 text-label-md font-bold text-primary"
-        onClick={() => setLinkOpen(true)}>Conciliar transferencia</button>
+      <details className="self-start text-body-sm text-on-surface">
+        <summary className="flex min-h-12 cursor-pointer items-center rounded-xl px-2 font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+          Más acciones
+        </summary>
+        <div className="rounded-2xl border border-hairline bg-surface-container-lowest p-3">
+          <p className="mb-2 text-body-sm text-on-surface-variant">Une una salida y una entrada que ya registraste.</p>
+          <button type="button" className="min-h-12 rounded-xl bg-surface-container-low px-4 font-bold text-primary"
+            onClick={() => setLinkOpen(true)}>Conciliar transferencia</button>
+        </div>
+      </details>
       {linkOpen && <LinkTransferModal onClose={() => setLinkOpen(false)} />}
 
       {/* Search + filters */}
@@ -168,7 +176,7 @@ export default function TransactionsPage() {
       )}
 
       {/* Filter Tabs */}
-      <div className="flex p-1 bg-surface-container-low rounded-full">
+      <div className="flex flex-wrap p-1 bg-surface-container-low rounded-3xl">
         {(['all', 'expense', 'income', 'transfer'] as const).map((tab) => {
           const labels = {
             all: 'Todos',
@@ -180,8 +188,9 @@ export default function TransactionsPage() {
           return (
             <button
               key={tab}
+              aria-pressed={isSelected}
               onClick={() => setFilterType(tab)}
-              className={`flex-1 py-1.5 rounded-full text-label-sm font-bold transition-all cursor-pointer ${
+              className={`min-h-12 flex-[1_1_4.5rem] px-1 rounded-full text-label-sm font-bold transition-all cursor-pointer ${
                 isSelected
                   ? 'bg-surface-container-lowest text-primary shadow-sm'
                   : 'text-on-surface-variant'
@@ -231,6 +240,9 @@ export default function TransactionsPage() {
         </div>
       )}
 
+      {hasMore && <button type="button" onClick={loadMore} className="min-h-12 w-full rounded-2xl bg-surface-container-low font-bold text-primary">
+        Ver más movimientos ({filteredTransactions.length - sortedTransactions.length} restantes)
+      </button>}
       <TransactionFilterSheet
         isOpen={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}

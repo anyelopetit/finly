@@ -35,14 +35,14 @@ function Key({ children, label, onClick, tone = 'digit', className }: KeyProps) 
       whileTap={{ scale: 0.955 }}
       transition={{ type: 'spring', stiffness: 650, damping: 40 }}
       className={cn(
-        'flex h-[46px] select-none touch-manipulation items-center justify-center rounded-[13px] text-[20px] font-medium leading-none outline-none',
+        'flex h-[46px] select-none touch-manipulation items-center justify-center rounded-[13px] text-[1.25rem] font-medium leading-none outline-none',
         'transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-lav/70',
         '[-webkit-tap-highlight-color:transparent]',
         tone === 'digit' && 'bg-white text-on-surface shadow-key hover:bg-surface-container-low',
         tone === 'operator' && 'bg-primary-fixed/40 text-primary font-bold hover:bg-primary-fixed/70',
         tone === 'utility' && 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface',
         tone === 'equals' &&
-          'bg-secondary-fixed text-on-secondary-fixed font-bold shadow-fab glow-lime hover:bg-[#D2FF62]',
+          'bg-primary-fixed text-on-primary-fixed font-bold hover:bg-primary-fixed-dim',
         className
       )}
     >
@@ -69,7 +69,7 @@ export function Keypad({
         <Delete className="h-[19px] w-[19px]" strokeWidth={1.9} />
       </Key>
       <Key tone="utility" label="Porcentaje" onClick={onPercent}>
-        <span className="text-[17px] font-medium">%</span>
+        <span className="text-[1.0625rem] font-medium">%</span>
       </Key>
       <Key tone="operator" label="Dividir" onClick={() => onOperator('/')}>
         ÷
@@ -117,7 +117,7 @@ export function Keypad({
         tone="equals"
         label="Calcular resultado"
         onClick={onEquals}
-        className="col-start-4 row-span-2 row-start-4 h-full text-[25px] font-semibold"
+        className="col-start-4 row-span-2 row-start-4 h-full text-[1.5625rem] font-semibold"
       >
         =
       </Key>

@@ -19,11 +19,11 @@ import type {
   FinancialObligation, ObligationEvent, ObligationInstallment, CreateObligationInput, ObligationPaymentInput,
 } from '@/types'
 import { useCurrencyStore } from '@/store'
-import { toMinor } from '@/lib/money'
+import { MAX_AMOUNT, toMinor } from '@/lib/money'
 import { applyObligationPayment, createObligationRecord, obligationPosition, projectObligationBook, validateSchedule, writeOffEvents } from '@/lib/obligations'
 import { convertMinor, fxForTransaction, normalizeRate } from '@/lib/fx'
 import { defaultNature, normalizeTransaction, validateTransactionChange } from '@/lib/transactionNature'
-import { commitStoredWorkspace, replaceStoredWorkspace, setWorkspaceSnapshotReader, skipNextWorkspaceWrite, workspaceStorage } from '@/store/workspaceStorage'
+import { eraseStoredWorkspace, commitStoredWorkspace, replaceStoredWorkspace, setWorkspaceSnapshotReader, skipNextWorkspaceWrite, workspaceStorage } from '@/store/workspaceStorage'
 import { buildTransfer, linkTransfer, unlinkTransferRecords, transitionTransfer } from '@/lib/transfers'
 import { buildRefund, expenseNetBreakdown, isRefundableExpense, resolveRefunds, validateRefundAmount, type RefundInput, type RefundResolution } from '@/lib/refunds'
 import {
@@ -52,11 +52,15 @@ function restoreRateHistory(rateHistory: ExchangeRateRecord[]) {
   const usd = latest('USD')
   const eur = latest('EUR')
   const usdt = latest('USDT')
+  const defaults = useCurrencyStore.getInitialState()
   useCurrencyStore.setState({
+    exchangeRate: defaults.exchangeRate, eurRate: defaults.eurRate, usdtRate: defaults.usdtRate,
+    effectiveDate: defaults.effectiveDate, source: defaults.source, isStale: true,
     ratesHistory: rateHistory,
     ...(usd ? {
       exchangeRate: usd.price, effectiveDate: usd.effective_date,
-      source: usd.source === 'MANUAL' ? 'MANUAL' : 'BCV',
+      source: usd.source === 'BANCO' ? 'MANUAL' : usd.source,
+      isStale: Boolean(usd.is_stale || usd.source === 'SEED' || (usd.source === 'BCV' && usd.effective_date < new Date().toISOString().slice(0, 10))),
     } : {}),
     ...(eur ? { eurRate: eur.price } : {}),
     ...(usdt ? { usdtRate: usdt.price } : {}),
@@ -77,15 +81,16 @@ interface DataState {
   isDemoMode: boolean
 
   // Account Actions
-  addAccount: (input: CreateAccountInput) => Account
-  updateAccount: (id: string, updates: Partial<Account>) => void
-  deleteAccount: (id: string) => void
+  addAccount: (input: CreateAccountInput, requestId?: string) => Promise<Account>
+  updateAccount: (id: string, updates: Partial<Account>) => Promise<void>
+  deleteAccount: (id: string) => Promise<void>
 
   // Category Actions
-  addCategory: (input: CreateCategoryInput) => Category
+  addCategory: (input: CreateCategoryInput, requestId?: string) => Promise<Category>
 
   // Transaction Actions
   addTransaction: (input: CreateTransactionInput) => Transaction
+  saveTransaction: (input: CreateTransactionInput, requestId: string) => Promise<Transaction>
   addPendingTransaction: (input: CreateTransactionInput, requestId: string) => Promise<Transaction>
   settleTransaction: (id: string, amount?: number, confirmExcess?: boolean) => Promise<void>
   releaseTransaction: (id: string) => Promise<void>
@@ -105,9 +110,9 @@ interface DataState {
   deleteTransfer: (id: string) => Promise<void>
 
   // Goal Actions
-  addGoal: (input: CreateGoalInput) => Goal
-  addGoalContribution: (goalId: string, amount: number, note?: string) => void
-  deleteGoal: (id: string) => void
+  addGoal: (input: CreateGoalInput, requestId?: string) => Promise<Goal>
+  addGoalContribution: (goalId: string, amount: number, note?: string, requestId?: string) => Promise<void>
+  deleteGoal: (id: string) => Promise<void>
 
   createObligation: (input: CreateObligationInput) => Promise<FinancialObligation>
   updateObligationSchedule: (id: string, installments: ObligationInstallment[], requestId: string) => Promise<void>
@@ -116,10 +121,11 @@ interface DataState {
   writeOffObligation: (id: string, requestId: string, date: string, fx: ObligationEvent['fx']) => Promise<void>
 
   // Profile & Reset Actions
-  updateProfile: (updates: Partial<Profile>) => void
+  updateProfile: (updates: Partial<Profile>) => Promise<void>
+  saveManualRate: (rate: number) => Promise<void>
   setDemoMode: (enabled: boolean) => void
   resetToDemoData: () => void
-  clearAllData: () => void
+  clearAllData: () => Promise<void>
 }
 
 function buildTransaction(input: CreateTransactionInput, state: DataState, requestId?: string): Transaction {
@@ -222,7 +228,7 @@ function serializeCurrentWorkspace() {
   return JSON.stringify({ state: { ...workspace, moneyUnit: 'minor', isDemoMode: state.isDemoMode && !realWorkspaceInDemo }, version: 5 })
 }
 
-type FinancialPatch = Pick<DataState, 'transactions' | 'transfers'> & Partial<Pick<DataState, 'obligations' | 'obligationEvents'>>
+type FinancialPatch = Pick<DataState, 'transactions' | 'transfers'> & Partial<Pick<DataState, 'obligations' | 'obligationEvents' | 'goals' | 'accounts' | 'categories' | 'profile' | 'rateHistory'>>
 function changeFinancialRecords<T>(change: (state: DataState) => {
   patch: FinancialPatch; result: T
 }): Promise<T> {
@@ -231,7 +237,12 @@ function changeFinancialRecords<T>(change: (state: DataState) => {
     const { patch, result } = change(state)
     if (patch.transactions === state.transactions && patch.transfers === state.transfers &&
       (!patch.obligations || patch.obligations === state.obligations) &&
-      (!patch.obligationEvents || patch.obligationEvents === state.obligationEvents)) return result
+      (!patch.obligationEvents || patch.obligationEvents === state.obligationEvents) &&
+      (!patch.goals || patch.goals === state.goals) &&
+      (!patch.accounts || patch.accounts === state.accounts) &&
+      (!patch.categories || patch.categories === state.categories) &&
+      (!patch.profile || patch.profile === state.profile) &&
+      (!patch.rateHistory || patch.rateHistory === state.rateHistory)) return result
     const apply = () => {
       const current = useDataStore.getState()
       skipNextWorkspaceWrite()
@@ -240,7 +251,19 @@ function changeFinancialRecords<T>(change: (state: DataState) => {
         transactions: mergeChanges(state.transactions, patch.transactions, current.transactions),
         ...(patch.obligations ? { obligations: mergeChanges(state.obligations, patch.obligations, current.obligations) } : {}),
         ...(patch.obligationEvents ? { obligationEvents: mergeChanges(state.obligationEvents, patch.obligationEvents, current.obligationEvents) } : {}),
+        ...(patch.goals ? { goals: mergeChanges(state.goals, patch.goals, current.goals) } : {}),
+        ...(patch.accounts ? { accounts: mergeChanges(state.accounts, patch.accounts, current.accounts) } : {}),
+        ...(patch.categories ? { categories: mergeChanges(state.categories, patch.categories, current.categories) } : {}),
+        ...(patch.profile ? { profile: patch.profile } : {}),
+        ...(patch.rateHistory ? { rateHistory: patch.rateHistory } : {}),
       })
+      if (patch.rateHistory) {
+        const manual = patch.rateHistory[0]
+        if (manual?.source === 'MANUAL') useCurrencyStore.setState({
+          exchangeRate: manual.price, effectiveDate: manual.effective_date, source: 'MANUAL',
+          isStale: false, ratesHistory: patch.rateHistory,
+        })
+      }
     }
     if (!state.isDemoMode) {
       const workspace = { ...snapshotWorkspace(state), ...patch, moneyUnit: 'minor', isDemoMode: false }
@@ -334,17 +357,24 @@ export const useDataStore = create<DataState>()(
       obligationEvents: [],
       isDemoMode: false,
 
-      addAccount: (input) => {
+      addAccount: (input, requestId = crypto.randomUUID()) => changeFinancialRecords((state) => {
+        const id = `acc-${requestId}`
+        const existing = state.accounts.find((account) => account.id === id)
+        if (existing) return { patch: { transactions: state.transactions, transfers: state.transfers }, result: existing }
+        if (!input.name.trim() || !Number.isFinite(input.initial_balance) || Math.abs(input.initial_balance) > MAX_AMOUNT) {
+          throw new Error('Escribe un nombre y un saldo válido para la cuenta.')
+        }
         const nowIso = new Date().toISOString()
-        const isFirst = get().accounts.length === 0
+        const isFirst = state.accounts.length === 0
         const newAccount: Account = {
-          id: `acc-${Date.now()}`,
-          user_id: get().profile.id,
+          id,
+          user_id: state.profile.id,
           name: input.name.trim(),
           provider: input.provider.trim(),
           type: input.type,
           currency: input.currency,
           initial_balance: toMinor(input.initial_balance),
+          initial_balance_known: input.initial_balance_known ?? true,
           color: input.color || '#5D39AE',
           icon: input.icon || 'Wallet',
           account_number: input.account_number?.trim() || null,
@@ -353,36 +383,35 @@ export const useDataStore = create<DataState>()(
           updated_at: nowIso,
         }
 
-        set((state) => ({
-          accounts: [...state.accounts, newAccount],
-        }))
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          accounts: [...state.accounts, newAccount] }, result: newAccount }
+      }),
 
-        return newAccount
-      },
-
-      updateAccount: (id, updates) => {
-        set((state) => ({
+      updateAccount: (id, updates) => changeFinancialRecords((state) => ({
+        patch: { transactions: state.transactions, transfers: state.transfers,
           accounts: state.accounts.map((acc) =>
             acc.id === id ? { ...acc, ...updates, updated_at: new Date().toISOString() } : acc
-          ),
-        }))
-      },
+          ) }, result: undefined,
+      })),
 
-      deleteAccount: (id) => {
-        if (get().transactions.some((t) => t.account_id === id)) {
+      deleteAccount: (id) => changeFinancialRecords((state) => {
+        if (state.transactions.some((t) => t.account_id === id)) {
           throw new Error('Esta cuenta tiene movimientos vinculados y debe conservarse para mantener el historial.')
         }
-        set((state) => ({
-          accounts: state.accounts.filter((acc) => acc.id !== id),
-        }))
-      },
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          accounts: state.accounts.filter((acc) => acc.id !== id) }, result: undefined }
+      }),
 
-      addCategory: (input) => {
+      addCategory: (input, requestId = crypto.randomUUID()) => changeFinancialRecords((state) => {
+        const id = `cat-${requestId}`
+        const existing = state.categories.find((category) => category.id === id)
+        if (existing) return { patch: { transactions: state.transactions, transfers: state.transfers }, result: existing }
+        if (!input.name.trim()) throw new Error('Escribe un nombre para la categoría.')
         const nowIso = new Date().toISOString()
         const group = input.group || input.type || 'expense'
         const newCategory: Category = {
-          id: `cat-${Date.now()}`,
-          user_id: get().profile.id,
+          id,
+          user_id: state.profile.id,
           name: input.name.trim(),
           group,
           type: group,
@@ -394,12 +423,9 @@ export const useDataStore = create<DataState>()(
           created_at: nowIso,
         }
 
-        set((state) => ({
-          categories: [...state.categories, newCategory],
-        }))
-
-        return newCategory
-      },
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          categories: [...state.categories, newCategory] }, result: newCategory }
+      }),
 
       addTransaction: (input) => {
         if (input.settlement_status === 'pending') throw new Error('Usa el registro atómico de pendientes')
@@ -407,6 +433,21 @@ export const useDataStore = create<DataState>()(
         set((state) => ({ transactions: [transaction, ...state.transactions] }))
         return transaction
       },
+
+      saveTransaction: (input, requestId) => changeFinancialRecords((state) => {
+        if (!state.accounts.some((account) => account.id === input.account_id)) throw new Error('Selecciona una cuenta válida')
+        if (input.settlement_status === 'pending') throw new Error('Usa el registro atómico de pendientes')
+        const existing = state.transactions.find((transaction) => transaction.id === requestId)
+        if (existing) {
+          if (existing.type !== input.type || existing.amount !== input.amount || existing.account_id !== input.account_id ||
+            existing.currency !== input.currency || existing.category_id !== input.category_id || existing.date !== input.date) {
+            throw new Error('Identificador de operación duplicado')
+          }
+          return { patch: { transfers: state.transfers, transactions: state.transactions }, result: existing }
+        }
+        const transaction = buildTransaction(input, state, requestId)
+        return { patch: { transfers: state.transfers, transactions: [transaction, ...state.transactions] }, result: transaction }
+      }),
 
       addPendingTransaction: (input, requestId) => changeFinancialRecords((state) => {
         if (!state.accounts.some((a) => a.id === input.account_id)) throw new Error('Selecciona una cuenta válida')
@@ -570,12 +611,18 @@ export const useDataStore = create<DataState>()(
           transactions: state.transactions.filter((t) => t.transfer_id !== id) }, result: undefined }
       }),
 
-      addGoal: (input) => {
+      addGoal: (input, requestId = crypto.randomUUID()) => changeFinancialRecords((state) => {
+        const id = `goal-${requestId}`
+        const existing = state.goals.find((goal) => goal.id === id)
+        if (existing) return { patch: { transactions: state.transactions, transfers: state.transfers }, result: existing }
+        if (!input.name.trim() || !Number.isFinite(input.target_amount) || input.target_amount <= 0 || input.target_amount > MAX_AMOUNT) {
+          throw new Error('Escribe un nombre y un monto válido para la meta.')
+        }
         const nowIso = new Date().toISOString()
         const newGoal: Goal = {
-          id: `goal-${Date.now()}`,
-          user_id: get().profile.id,
-          name: input.name,
+          id,
+          user_id: state.profile.id,
+          name: input.name.trim(),
           emoji: input.emoji || '🎯',
           target_amount: toMinor(input.target_amount),
           currency: input.currency,
@@ -585,22 +632,22 @@ export const useDataStore = create<DataState>()(
           contributions: [],
         }
 
-        set((state) => ({
-          goals: [...state.goals, newGoal],
-        }))
+        return { patch: { transactions: state.transactions, transfers: state.transfers, goals: [...state.goals, newGoal] }, result: newGoal }
+      }),
 
-        return newGoal
-      },
-
-      addGoalContribution: (goalId, amount, note) => {
+      addGoalContribution: (goalId, amount, note, requestId = crypto.randomUUID()) => changeFinancialRecords((state) => {
         const nowIso = new Date().toISOString()
         const nowFormatted = new Date().toISOString().split('T')[0]
-        const state = get()
         const targetGoal = state.goals.find((g) => g.id === goalId)
-        if (!targetGoal) return
+        if (!targetGoal) throw new Error('No se encontró la meta.')
+        const id = `gc-${requestId}`
+        if (targetGoal.contributions?.some((item) => item.id === id)) {
+          return { patch: { transactions: state.transactions, transfers: state.transfers }, result: undefined }
+        }
+        if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) throw new Error('Escribe un monto válido para el aporte.')
 
         const contribution = {
-          id: `gc-${Date.now()}`,
+          id,
           goal_id: goalId,
           user_id: state.profile.id,
           amount: toMinor(amount),
@@ -610,8 +657,8 @@ export const useDataStore = create<DataState>()(
           created_at: nowIso,
         }
 
-        set((s) => ({
-          goals: s.goals.map((g) =>
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          goals: state.goals.map((g) =>
             g.id === goalId
               ? {
                   ...g,
@@ -619,15 +666,13 @@ export const useDataStore = create<DataState>()(
                   updated_at: nowIso,
                 }
               : g
-          ),
-        }))
-      },
+          ) }, result: undefined }
+      }),
 
-      deleteGoal: (id) => {
-        set((state) => ({
-          goals: state.goals.filter((g) => g.id !== id),
-        }))
-      },
+      deleteGoal: (id) => changeFinancialRecords((state) => ({
+        patch: { transactions: state.transactions, transfers: state.transfers, goals: state.goals.filter((g) => g.id !== id) },
+        result: undefined,
+      })),
 
       createObligation: (input) => changeFinancialRecords((state) => {
         const book = projectObligationBook(state.obligations, state.obligationEvents, state.debts)
@@ -732,11 +777,21 @@ export const useDataStore = create<DataState>()(
           obligations: book.obligations, obligationEvents: [...book.events, ...events] }, result: undefined }
       }),
 
-      updateProfile: (updates) => {
-        set((state) => ({
-          profile: { ...state.profile, ...updates, updated_at: new Date().toISOString() },
-        }))
-      },
+      updateProfile: (updates) => changeFinancialRecords((state) => ({
+        patch: { transactions: state.transactions, transfers: state.transfers,
+          profile: { ...state.profile, ...updates, updated_at: new Date().toISOString() } }, result: undefined,
+      })),
+
+      saveManualRate: (rate) => changeFinancialRecords((state) => {
+        if (!Number.isFinite(rate) || rate <= 0 || rate > MAX_AMOUNT) throw new Error('Escribe una tasa válida mayor que cero.')
+        const now = new Date().toISOString()
+        const record: ExchangeRateRecord = {
+          id: `rate-manual-${crypto.randomUUID()}`, source: 'MANUAL', currency: 'USD', price: rate,
+          effective_date: now.slice(0, 10), fetched_at: now, is_stale: false,
+        }
+        return { patch: { transactions: state.transactions, transfers: state.transfers,
+          rateHistory: [record, ...useCurrencyStore.getState().ratesHistory] }, result: undefined }
+      }),
 
       setDemoMode: (enabled) => {
         const state = get()
@@ -764,12 +819,29 @@ export const useDataStore = create<DataState>()(
       },
 
       clearAllData: () => {
-        if (typeof window !== 'undefined') {
-          window.localStorage.removeItem(REAL_DATA_BACKUP_KEY)
-        }
-        clearWorkspaceStorageKeys()
-        realWorkspaceInDemo = null
-        set({ ...createEmptyWorkspace(), obligations: [], obligationEvents: [], isDemoMode: false })
+        const operation = financialChanges.then(async () => {
+          const empty = { ...createEmptyWorkspace(), obligations: [], obligationEvents: [],
+            rateHistory: [], moneyUnit: 'minor' as const, isDemoMode: false }
+          await eraseStoredWorkspace('finly-local-storage-data', JSON.stringify({ state: empty, version: 5 }))
+          realWorkspaceInDemo = null
+          skipNextWorkspaceWrite()
+          set(empty)
+          useCurrencyStore.setState({ ...useCurrencyStore.getInitialState(), ratesHistory: empty.rateHistory })
+          try {
+            for (const key of Object.keys(localStorage)) {
+              if ([REAL_DATA_BACKUP_KEY, LAST_ACCOUNT_KEY, 'finly-local-storage-data', 'finly-android-movement-draft-v1',
+                'finly-currency'].includes(key) || key.startsWith('finly-migration-backup-') ||
+                key.startsWith('finly-storage-recovery-') || key.startsWith('finly-local-storage-data-')) {
+                localStorage.removeItem(key)
+              }
+            }
+            localStorage.setItem('finly-book-erased', crypto.randomUUID())
+          } catch {
+            throw new Error('El libro se vació, pero faltó limpiar copias locales. Vuelve a intentar el borrado.')
+          }
+        })
+        financialChanges = operation.catch(() => {})
+        return operation
       },
     }),
     {
@@ -781,7 +853,7 @@ export const useDataStore = create<DataState>()(
         ...state,
         ...(state.isDemoMode && realWorkspaceInDemo ? realWorkspaceInDemo : {}),
         isDemoMode: state.isDemoMode && realWorkspaceInDemo ? false : state.isDemoMode,
-        rateHistory: useCurrencyStore.getState().ratesHistory,
+        rateHistory: state.rateHistory ?? useCurrencyStore.getState().ratesHistory,
       }),
       onRehydrateStorage: () => (state, error) => {
         if (!error && state?.rateHistory) restoreRateHistory(state.rateHistory)
@@ -939,7 +1011,8 @@ export async function replaceWorkspace(workspace: WorkspaceData, isDemoMode = fa
 export function subscribeToRateHistory() {
   setWorkspaceSnapshotReader(serializeCurrentWorkspace)
   return useCurrencyStore.subscribe((state, previous) => {
-    if (state.ratesHistory !== previous.ratesHistory && useDataStore.persist.hasHydrated()) {
+    if (state.ratesHistory !== previous.ratesHistory && useDataStore.persist.hasHydrated() &&
+      useDataStore.getState().rateHistory !== state.ratesHistory) {
       useDataStore.setState({ rateHistory: state.ratesHistory })
     }
   })

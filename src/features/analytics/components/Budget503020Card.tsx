@@ -32,7 +32,7 @@ export function Budget503020Card({ budget, currency }: Budget503020Props) {
           </div>
           <div>
             <h2 className="text-headline-sm font-bold text-on-surface">Regla 50 / 30 / 20</h2>
-            <p className="text-body-sm text-on-surface-variant">Distribución óptima de tus ingresos</p>
+            <p className="text-body-sm text-on-surface-variant">Referencia orientativa según categorías</p>
           </div>
         </div>
 
@@ -58,7 +58,7 @@ export function Budget503020Card({ budget, currency }: Budget503020Props) {
               <span className={budget.needsPct > 60 ? 'text-error font-bold' : 'text-on-surface font-bold'}>
                 {formatCurrency(budget.needs, currency)}
               </span>
-              <span className="text-[11px] text-on-surface-variant font-medium ml-1">
+              <span className="text-[0.875rem] text-on-surface-variant font-medium ml-1">
                 de {formatCurrency(targetNeeds, currency)}
               </span>
               <span className="text-xs font-bold text-on-surface-variant ml-1.5">
@@ -74,9 +74,9 @@ export function Budget503020Card({ budget, currency }: Budget503020Props) {
               style={{ width: `${Math.min(100, budget.needsPct)}%` }}
             />
           </div>
-          <div className="flex justify-between text-[11px] text-on-surface-variant">
+          <div className="flex justify-between text-[0.875rem] text-on-surface-variant">
             <span>Alimentación, vivienda, servicios, salud y deudas.</span>
-            <span>Límite seguro: 50%</span>
+            <span>Referencia: 50%</span>
           </div>
         </div>
 
@@ -91,7 +91,7 @@ export function Budget503020Card({ budget, currency }: Budget503020Props) {
               <span className={budget.wantsPct > 35 ? 'text-amber-600 font-bold' : 'text-on-surface font-bold'}>
                 {formatCurrency(budget.wants, currency)}
               </span>
-              <span className="text-[11px] text-on-surface-variant font-medium ml-1">
+              <span className="text-[0.875rem] text-on-surface-variant font-medium ml-1">
                 de {formatCurrency(targetWants, currency)}
               </span>
               <span className="text-xs font-bold text-on-surface-variant ml-1.5">
@@ -107,7 +107,7 @@ export function Budget503020Card({ budget, currency }: Budget503020Props) {
               style={{ width: `${Math.min(100, budget.wantsPct)}%` }}
             />
           </div>
-          <div className="flex justify-between text-[11px] text-on-surface-variant">
+          <div className="flex justify-between text-[0.875rem] text-on-surface-variant">
             <span>Cafeterías, delivery, entretenimiento y compras.</span>
             <span>Límite seguro: 30%</span>
           </div>
@@ -124,7 +124,7 @@ export function Budget503020Card({ budget, currency }: Budget503020Props) {
               <span className="text-secondary-fixed-variant font-bold">
                 {formatCurrency(budget.savings, currency)}
               </span>
-              <span className="text-[11px] text-on-surface-variant font-medium ml-1">
+              <span className="text-[0.875rem] text-on-surface-variant font-medium ml-1">
                 • Meta: {formatCurrency(targetSavings, currency)}
               </span>
               <span className="text-xs font-bold text-secondary-fixed-variant ml-1.5">
@@ -138,7 +138,7 @@ export function Budget503020Card({ budget, currency }: Budget503020Props) {
               style={{ width: `${Math.min(100, budget.savingsPct)}%` }}
             />
           </div>
-          <div className="flex justify-between text-[11px] text-on-surface-variant">
+          <div className="flex justify-between text-[0.875rem] text-on-surface-variant">
             <span>Excedente mensual para fondo de emergencia, USDT o metas.</span>
             <span>Meta sana: 20%</span>
           </div>

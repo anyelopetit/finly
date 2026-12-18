@@ -8,12 +8,14 @@ import { CategoryIcon } from '@/components/common/CategoryIcon'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { ArrowRightLeft } from 'lucide-react'
+import { usePrivacyStore } from '@/store'
 
 interface ReceiptCardProps {
   transaction: Transaction
 }
 
 export function ReceiptCard({ transaction }: ReceiptCardProps) {
+  const hidden = usePrivacyStore((s) => s.isHidden)
   const category = useDataStore((s) => s.categories.find((c) => c.id === transaction.category_id))
   const isIncome = transaction.type === 'income'
   const dateFormatted = format(parseISO(transaction.date), "d 'de' MMMM, yyyy", { locale: es })
@@ -56,8 +58,8 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
             isIncome ? 'text-secondary' : 'text-on-surface'
           }`}
         >
-          {isIncome ? '+' : '-'}
-          {formatCurrency(transaction.amount, transaction.currency)}
+          {!hidden && (isIncome ? '+' : '-')}
+          {formatCurrency(transaction.amount, transaction.currency, hidden)}
         </h2>
         <div className="flex flex-col items-center">
           <span className="text-label-md text-on-surface-variant font-medium">
@@ -66,7 +68,7 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
           {equivalent !== null && (
             <span className="mt-0.5 inline-flex items-center gap-1 text-label-md font-bold text-primary bg-primary-fixed/30 px-3 py-1 rounded-full">
               <ArrowRightLeft className="w-3.5 h-3.5" />
-              ≈ {formatCurrency(equivalent, otherCurrency)}
+              ≈ {formatCurrency(equivalent, otherCurrency, hidden)}
             </span>
           )}
         </div>
@@ -107,12 +109,13 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
         {/* Historical Exchange Rate Snapshot */}
         {rate && (
           <div className="pt-2 border-t border-outline-variant/20">
-            <div className="p-3.5 rounded-2xl bg-surface-container-low border border-outline-variant/30 space-y-1.5">
+            <details className="p-3.5 rounded-2xl bg-surface-container-low border border-outline-variant/30 space-y-1.5">
+              <summary className="cursor-pointer text-sm font-bold text-primary">Ver tasa usada</summary>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
-                  Tasa aplicada en la compra
+                  Tasa aplicada
                 </span>
-                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-surface-container-highest text-primary">
+                <span className="text-[0.875rem] font-extrabold uppercase px-2 py-0.5 rounded-full bg-surface-container-highest text-primary">
                   {transaction.exchange_rate_source || 'BCV'}
                 </span>
               </div>
@@ -121,7 +124,7 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
                   1 {transaction.currency === 'VES' ? 'USD' : transaction.currency} = {(transaction.currency === 'USDT' ? transaction.market_rate ?? rate : transaction.currency === 'EUR' ? transaction.eur_rate ?? rate : rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} Bs.
                 </span>
                 {rateDateFormatted && (
-                  <span className="text-[11px] text-on-surface-variant">
+                  <span className="text-[0.875rem] text-on-surface-variant">
                     {rateDateFormatted}
                   </span>
                 )}
@@ -130,11 +133,11 @@ export function ReceiptCard({ transaction }: ReceiptCardProps) {
                 <div className="text-xs text-on-surface-variant pt-1 border-t border-outline-variant/20 flex justify-between">
                   <span>Equivalente calculado:</span>
                   <span className="font-bold text-on-surface">
-                    {formatCurrency(equivalent, otherCurrency)}
+                    {formatCurrency(equivalent, otherCurrency, hidden)}
                   </span>
                 </div>
               )}
-            </div>
+            </details>
           </div>
         )}
       </div>

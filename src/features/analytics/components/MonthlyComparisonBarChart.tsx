@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts'
 import { formatCurrency } from '@/lib/calculations'
+import { fromMinor } from '@/lib/money'
 import type { Currency } from '@/types'
 
 interface MonthlyComparisonBarChartProps {
@@ -21,16 +22,17 @@ export function MonthlyComparisonBarChart({ data, currency }: MonthlyComparisonB
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-headline-sm font-bold text-on-surface">Ritmo de Gastos e Ingresos</h2>
-          <p className="text-body-sm text-on-surface-variant">Comparativa de flujo de efectivo por mes</p>
+          <p className="text-body-sm text-on-surface-variant">Ingresos reales y gastos netos por mes · {currency}</p>
         </div>
       </div>
 
       <div className="h-52 w-full min-h-[208px]">
         {mounted ? (
           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={180}>
-            <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <XAxis dataKey="month" stroke="#858191" fontSize={12} />
-              <YAxis stroke="#858191" fontSize={12} />
+              <YAxis stroke="#858191" fontSize={11} width={56} tickFormatter={(value: number) =>
+                new Intl.NumberFormat('es', { notation: 'compact', maximumFractionDigits: 1 }).format(fromMinor(value))} />
               <Tooltip
                 formatter={(val: unknown) => [
                   typeof val === 'number' ? formatCurrency(val, currency) : '',

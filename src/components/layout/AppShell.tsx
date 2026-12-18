@@ -1,8 +1,10 @@
-import { type ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { useLocation } from 'react-router-dom'
 import { TopBar } from './TopBar'
 import { BottomNav } from './BottomNav'
+import { StatusNotice } from '@/components/common/StatusNotice'
+import { PwaUpdateNotice } from '@/components/common/PwaUpdateNotice'
 
 interface AppShellProps {
   children: ReactNode
@@ -27,9 +29,10 @@ export function AppShell({ children, hideNav = false }: AppShellProps) {
       {!hideNav && <TopBar />}
 
       <main
-        className="flex flex-col relative w-full px-margin pb-28 bg-surface min-h-screen"
-        style={{ paddingTop: hideNav ? '0' : '4rem' }}
+        className="finly-main flex min-w-0 flex-col relative w-full px-margin pb-28 bg-surface min-h-screen"
+        style={{ paddingTop: hideNav ? 'env(safe-area-inset-top, 0px)' : 'calc(64px + env(safe-area-inset-top, 0px))' }}
       >
+        <PwaUpdateNotice />
         <motion.div
           key={location.pathname}
           variants={pageVariants}
@@ -38,11 +41,12 @@ export function AppShell({ children, hideNav = false }: AppShellProps) {
           transition={pageTransition}
           className="flex flex-col w-full pb-4"
         >
-          {children}
+          <Suspense fallback={<p role="status">Cargando…</p>}>{children}</Suspense>
         </motion.div>
       </main>
 
       {!hideNav && <BottomNav />}
+      <StatusNotice />
     </div>
   )
 }

@@ -18,7 +18,6 @@ interface DistributionSegment {
 interface HeroBalanceCardProps {
   title: string
   balance: number
-  changePercent: number
   currency: Currency
   fx: FxSnapshot
   accounts: Account[]
@@ -26,7 +25,6 @@ interface HeroBalanceCardProps {
   accountPositions: Record<string, AccountBalanceBreakdown>
   activeAccount: Account | null
   unconfigured?: boolean
-  hasMovements?: boolean
   onChangeCurrency: (currency: Currency) => void
   onConfigure?: () => void
 }
@@ -41,7 +39,6 @@ const DISTRIBUTION_COLORS: Record<Currency, string> = {
 export function HeroBalanceCard({
   title,
   balance,
-  changePercent,
   currency,
   fx,
   accounts,
@@ -49,7 +46,6 @@ export function HeroBalanceCard({
   accountPositions,
   activeAccount,
   unconfigured = false,
-  hasMovements = true,
   onChangeCurrency,
   onConfigure,
 }: HeroBalanceCardProps) {
@@ -57,7 +53,6 @@ export function HeroBalanceCard({
   const [detailsExpanded, setDetailsExpanded] = useState(false)
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false)
 
-  const isPositive = changePercent >= 0
   const secondaryCurrency: Currency = currency === 'VES' ? 'USD' : 'VES'
   const secondaryBalance = convertMinor(balance, currency, secondaryCurrency, fx)
 
@@ -109,7 +104,7 @@ export function HeroBalanceCard({
       <div className="relative z-10 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2.5 h-2.5 rounded-full bg-secondary-fixed shrink-0" />
-          <span className="text-label-md text-surface-container-high tracking-wide truncate">
+          <span className="text-label-md text-surface-container-high tracking-wide break-words">
             {title}
           </span>
         </div>
@@ -118,27 +113,13 @@ export function HeroBalanceCard({
             <span className="text-label-sm bg-secondary-fixed/20 text-secondary-fixed font-bold px-2.5 py-1 rounded-full">
               Paso 1 pendiente
             </span>
-          ) : !hasMovements ? (
-            <span className="text-label-sm bg-surface-container-highest/20 font-bold px-2.5 py-1 rounded-full text-surface-container-high">
-              Sin movimientos aún
-            </span>
-          ) : (
-            <span
-              className={cn(
-                'text-label-sm bg-surface-container-highest/20 font-bold px-2.5 py-1 rounded-full tabular-nums',
-                isPositive ? 'text-secondary-fixed' : 'text-error-container'
-              )}
-            >
-              {isPositive ? '+' : ''}
-              {changePercent.toFixed(1)}% este mes
-            </span>
-          )}
+          ) : null}
           <motion.button
             type="button"
             whileTap={{ scale: 0.9 }}
             onClick={toggle}
             aria-label={isHidden ? 'Mostrar montos' : 'Ocultar montos'}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
           >
             {isHidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </motion.button>
@@ -147,9 +128,8 @@ export function HeroBalanceCard({
 
       {/* Main Balance + Currency Selector */}
       <div className="relative z-20 my-3">
-        {hasPending && <p className="text-label-sm text-surface-container-high">Disponible</p>}
         <div className="flex items-baseline gap-2 flex-wrap">
-          <span className="text-display tracking-tight text-white font-bold tabular-nums">
+          <span className="max-w-full break-words text-display tracking-tight text-white font-bold tabular-nums">
             {unconfigured ? '—' : isHidden ? '••••••' : formatCurrency(balance, currency)}
           </span>
           <div className="relative">
@@ -157,7 +137,8 @@ export function HeroBalanceCard({
               type="button"
               onClick={() => setCurrencyMenuOpen((o) => !o)}
               className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-2.5 py-1 text-label-md font-bold text-white transition-colors cursor-pointer"
-              aria-label="Cambiar moneda de visualización"
+              aria-label={`${currency}, cambiar moneda de visualización`}
+              aria-expanded={currencyMenuOpen}
             >
               <span>{currency}</span>
               <ChevronDown
@@ -207,7 +188,7 @@ export function HeroBalanceCard({
           {pending.incoming > 0 && <p>{isHidden ? '••••••' : formatMinor(pending.incoming, currency)} por acreditar</p>}
         </div>}
         {unconfigured ? (
-          <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-label-sm text-surface-container-high">
               Configura tu saldo inicial para activar tu balance real.
             </p>
@@ -258,13 +239,13 @@ export function HeroBalanceCard({
                 {activeAccount ? (
                   <div className="pt-3 grid grid-cols-2 gap-2 text-xs">
                     <div className="rounded-xl bg-white/5 px-3 py-2">
-                      <span className="block text-[10px] text-white/60 uppercase font-semibold">
+                      <span className="block text-[0.875rem] text-white/60 uppercase font-semibold">
                         Moneda nativa
                       </span>
                       <span className="font-bold text-white">{activeAccount.currency}</span>
                     </div>
                     <div className="rounded-xl bg-white/5 px-3 py-2">
-                      <span className="block text-[10px] text-white/60 uppercase font-semibold">
+                      <span className="block text-[0.875rem] text-white/60 uppercase font-semibold">
                         Saldo actual
                       </span>
                       <span className="font-bold text-white tabular-nums">
@@ -272,7 +253,7 @@ export function HeroBalanceCard({
                       </span>
                     </div>
                     <div className="rounded-xl bg-white/5 px-3 py-2">
-                      <span className="block text-[10px] text-white/60 uppercase font-semibold">
+                      <span className="block text-[0.875rem] text-white/60 uppercase font-semibold">
                         Equivalente USD
                       </span>
                       <span className="font-bold text-white tabular-nums">
@@ -280,7 +261,7 @@ export function HeroBalanceCard({
                       </span>
                     </div>
                     <div className="rounded-xl bg-white/5 px-3 py-2">
-                      <span className="block text-[10px] text-white/60 uppercase font-semibold">
+                      <span className="block text-[0.875rem] text-white/60 uppercase font-semibold">
                         Participación
                       </span>
                       <span className="font-bold text-secondary-fixed tabular-nums">
@@ -305,7 +286,7 @@ export function HeroBalanceCard({
                             />
                           ))}
                         </div>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] tabular-nums">
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[0.875rem] tabular-nums">
                           {distribution.map((seg) => (
                             <div key={seg.currency} className="flex items-center gap-1.5">
                               <span

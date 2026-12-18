@@ -1,56 +1,68 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useDataStore } from '@/store/dataStore'
-import { useCurrencyStore, useEntitlementsStore, useUIStore } from '@/store'
+import { useCurrencyStore } from '@/store'
 import { Button } from '@/components/ui/Button'
 import { FinlyLogo } from '@/components/common/FinlyLogo'
 import { OnboardingStep3 } from '../components/OnboardingStep3'
 import { ACCOUNT_CURRENCIES, currencyMeta } from '@/lib/currency'
 import type { Currency } from '@/types'
-import { ArrowRight, Check, Lock, Wallet } from 'lucide-react'
+import { ArrowRight, Check, Wallet } from 'lucide-react'
+import { pilotTracker } from '@/lib/pilotMetrics'
+import { PilotConsent } from '@/features/profile/components/PilotConsent'
+import { MAX_AMOUNT, parseDecimalInput } from '@/lib/money'
+import { PwaUpdateNotice } from '@/components/common/PwaUpdateNotice'
 
 export default function OnboardingPage() {
   const navigate = useNavigate()
   const { profile, updateProfile, accounts, addAccount } = useDataStore()
   const { activeCurrency, setActiveCurrency } = useCurrencyStore()
-  const plan = useEntitlementsStore((state) => state.plan)
-  const openPlusSheet = useUIStore((state) => state.openPlusSheet)
-  const isPlus = plan === 'plus'
 
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [selectedCurrency, setSelectedCurrency] = useState<Currency>(activeCurrency)
   const [accountName, setAccountName] = useState('')
   const [initialBalance, setInitialBalance] = useState('')
+  const [balanceError, setBalanceError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const requestId = useRef(crypto.randomUUID())
 
   const chooseCurrency = (currency: Currency) => {
-    if (currency === 'USDT' && !isPlus) {
-      openPlusSheet('usdt')
-      return
-    }
     setSelectedCurrency(currency)
   }
 
-  const handleFinish = (skipAccount = false) => {
-    const balanceNum = parseFloat(initialBalance.replace(',', '.')) || 0
-    updateProfile({ primary_currency: selectedCurrency })
-    if (!skipAccount && accounts.length === 0) {
-      const meta = currencyMeta(selectedCurrency)
-      addAccount({
-        name:
-          accountName.trim() ||
-          (selectedCurrency === 'VES' ? 'Cuenta principal Bs.' : 'Cuenta principal'),
-        provider: 'Efectivo',
-        type: 'cash',
-        currency: selectedCurrency,
-        initial_balance: balanceNum,
-        color: selectedCurrency === 'VES' ? '#E31B23' : '#4D6700',
-        icon: selectedCurrency === 'USDT' ? 'Coins' : 'Wallet',
-      })
+  const handleFinish = async (skipAccount = false) => {
+    if (saving) return
+    const balanceNum = initialBalance.trim() ? parseDecimalInput(initialBalance, 2, true) : 0
+    if (!skipAccount && (balanceNum === null || Math.abs(balanceNum) > MAX_AMOUNT)) {
+      setBalanceError('Escribe un saldo válido dentro del límite permitido.')
+      return
     }
-    setActiveCurrency(selectedCurrency)
-    localStorage.setItem('finly_onboarding_completed', 'true')
-    navigate('/')
+    try {
+      setSaving(true)
+      await updateProfile({ primary_currency: selectedCurrency })
+      if (!skipAccount && accounts.length === 0) {
+        const meta = currencyMeta(selectedCurrency)
+        await addAccount({
+          name: accountName.trim() || (selectedCurrency === 'VES' ? 'Cuenta principal Bs.' : 'Cuenta principal'),
+          provider: 'Efectivo',
+          type: 'cash',
+          currency: selectedCurrency,
+          initial_balance: balanceNum ?? 0,
+          initial_balance_known: initialBalance.trim() !== '',
+          color: selectedCurrency === 'VES' ? '#E31B23' : '#4D6700',
+          icon: selectedCurrency === 'USDT' ? 'Coins' : 'Wallet',
+        }, requestId.current)
+      }
+      setActiveCurrency(selectedCurrency)
+      localStorage.setItem('finly_onboarding_completed', 'true')
+      if (!useDataStore.getState().isDemoMode) pilotTracker.onboardingCompleted()
+      navigate('/')
+    } catch (cause) {
+      setBalanceError(cause instanceof Error ? cause.message : 'No se pudo guardar la cuenta.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -71,6 +83,8 @@ export default function OnboardingPage() {
         )}
       </div>
 
+      <PwaUpdateNotice />
+
       <div className="my-auto flex flex-col items-center py-8 text-center">
         <AnimatePresence mode="wait">
           {step === 1 && (
@@ -90,12 +104,12 @@ export default function OnboardingPage() {
                 <span className="text-primary">En dos minutos.</span>
               </h1>
               <p className="mx-auto max-w-xs text-body-md leading-relaxed text-on-surface-variant">
-                Registra lo que entra y sale, en dólares o bolívares, sin cuentas ni contraseñas.
-                Todo queda en tu teléfono.
+                Registra lo que entra y sale en dólares o bolívares, sin crear un usuario.
+                Tus datos financieros se guardan en este dispositivo.
               </p>
               <ul className="mx-auto max-w-xs space-y-2 text-left">
                 {[
-                  'Gratis y sin registro',
+                  'Registro de movimientos gratuito',
                   'Tasa del día guardada en cada movimiento',
                   'Tus datos se pueden exportar cuando quieras',
                 ].map((item) => (
@@ -120,18 +134,18 @@ export default function OnboardingPage() {
               <div className="space-y-1 text-center">
                 <h1 className="text-headline-md font-bold text-on-surface">¿En qué moneda vives?</h1>
                 <p className="text-body-sm text-on-surface-variant">
-                  Puedes cambiarla o tener cuentas en las dos.
+                  Puedes cambiarla o tener cuentas en distintas monedas.
                 </p>
               </div>
               <div className="space-y-2">
                 {ACCOUNT_CURRENCIES.map((currency) => {
                   const meta = currencyMeta(currency)
-                  const locked = currency === 'USDT' && !isPlus
                   const active = selectedCurrency === currency
                   return (
                     <button
                       key={currency}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => chooseCurrency(currency)}
                       className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-all ${
                         active
@@ -149,12 +163,10 @@ export default function OnboardingPage() {
                             ? 'Dólares en efectivo, Zelle o billeteras'
                             : currency === 'VES'
                               ? 'Bolívares en bancos y pago móvil'
-                              : 'Stablecoin con tasa de mercado'}
+                              : currency === 'EUR' ? 'Euros en efectivo o cuentas' : 'USDT con tasa de mercado'}
                         </span>
                       </span>
-                      {locked ? (
-                        <Lock className="h-4 w-4 text-on-surface-variant/60" />
-                      ) : active ? (
+                      {active ? (
                         <Check className="h-5 w-5 text-primary" strokeWidth={3} />
                       ) : null}
                     </button>
@@ -171,16 +183,18 @@ export default function OnboardingPage() {
               accountName={accountName}
               setAccountName={setAccountName}
               initialBalance={initialBalance}
-              setInitialBalance={setInitialBalance}
-              isPlus={isPlus}
-              onRequestPlus={() => openPlusSheet('usdt')}
+              setInitialBalance={(value) => { setInitialBalance(value); setBalanceError('') }}
+              error={balanceError}
             />
           )}
         </AnimatePresence>
       </div>
 
       <div className="z-10 space-y-4 pb-4">
-        <div className="flex justify-center gap-2">
+        {step === 3 && <PilotConsent compact />}
+        <div className="space-y-2 text-center" aria-label={`Paso ${step} de 3`}>
+          <p className="text-body-sm font-semibold text-on-surface-variant" aria-live="polite">Paso {step} de 3</p>
+          <div className="flex justify-center gap-2" aria-hidden="true">
           {[1, 2, 3].map((s) => (
             <div
               key={s}
@@ -189,6 +203,7 @@ export default function OnboardingPage() {
               }`}
             />
           ))}
+          </div>
         </div>
 
         {step < 3 ? (
@@ -206,10 +221,11 @@ export default function OnboardingPage() {
             variant="secondary"
             fullWidth
             size="lg"
+            disabled={saving}
             onClick={() => handleFinish(false)}
             className="glow-lime shadow-fab"
           >
-            Empezar
+            {saving ? 'Guardando…' : 'Empezar'}
             <Check className="ml-1 h-5 w-5" strokeWidth={3} />
           </Button>
         )}
@@ -217,8 +233,9 @@ export default function OnboardingPage() {
         {step === 3 && (
           <button
             type="button"
+            disabled={saving}
             onClick={() => handleFinish(true)}
-            className="mx-auto block text-[12px] font-medium text-on-surface-variant hover:text-on-surface"
+            className="mx-auto block text-[0.875rem] font-medium text-on-surface-variant hover:text-on-surface"
           >
             Ahora no, quiero explorar primero
           </button>

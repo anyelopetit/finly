@@ -40,7 +40,7 @@ export function CategoryPieChart({
   if (chartData.length === 0) {
     return (
       <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm space-y-4">
-        <h2 className="text-headline-sm font-bold text-on-surface">Gastos por Categoría</h2>
+        <h2 className="text-headline-sm font-bold text-on-surface">¿En qué gastaste?</h2>
         <p className="text-body-md text-on-surface-variant text-center py-10">
           No hay gastos registrados en este período.
         </p>
@@ -52,12 +52,14 @@ export function CategoryPieChart({
     <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-headline-sm font-bold text-on-surface">Gastos por Categoría</h2>
-          <p className="text-body-sm text-on-surface-variant">Distribución porcentual de egresos</p>
+          <h2 className="text-headline-sm font-bold text-on-surface">¿En qué gastaste?</h2>
+          <p className="text-body-sm text-on-surface-variant">Gastos netos por categoría, con reembolsos incluidos</p>
         </div>
       </div>
 
-      <div className="h-56 w-full flex items-center justify-center min-h-[224px]">
+      {chartData.some((item) => item.value < 0) ? (
+        <p className="text-body-sm text-on-surface-variant">En este periodo algunos reembolsos superan los gastos de su categoría.</p>
+      ) : <div className="h-56 w-full flex items-center justify-center min-h-[224px]">
         {mounted ? (
           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={200}>
             <PieChart>
@@ -86,7 +88,7 @@ export function CategoryPieChart({
         ) : (
           <div className="w-28 h-28 rounded-full border-4 border-dashed border-primary/20 animate-pulse" />
         )}
-      </div>
+      </div>}
 
       {/* Category breakdown table */}
       <div className="space-y-2.5 pt-2 border-t border-outline-variant/30">

@@ -5,6 +5,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { subscribeToRateHistory, useDataStore } from '@/store/dataStore'
 import { readStoredRecovery } from '@/store/workspaceStorage'
+import { saveLocalFile } from '@/lib/csv'
+import { installDiagnosticListeners } from '@/lib/diagnostics'
+import { PwaUpdateProvider } from '@/components/common/PwaUpdateNotice'
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/inter/latin-600.css'
+import '@fontsource/inter/latin-700.css'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -18,35 +25,8 @@ const queryClient = new QueryClient({
 
 const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
 
-// Offline shell. Registered only in production builds so dev reloads are never
-// served from a stale cache.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register(`${import.meta.env.BASE_URL}sw.js`)
-      .then((registration) => {
-        const offerUpdate = () => {
-          if (!registration.waiting || !navigator.serviceWorker.controller) return
-          if (window.confirm('Hay una actualización de Finly. Guarda tus cambios antes de actualizar. ¿Actualizar ahora?')) {
-            navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true })
-            registration.waiting.postMessage('SKIP_WAITING')
-          }
-        }
-        offerUpdate()
-        registration.addEventListener('updatefound', () => {
-          const worker = registration.installing
-          worker?.addEventListener('statechange', () => {
-            if (worker.state === 'installed') offerUpdate()
-          })
-        })
-      })
-      .catch(() => {
-        // Offline support is progressive; the app still works online.
-      })
-  })
-}
-
 const root = ReactDOM.createRoot(document.getElementById('root')!)
+installDiagnosticListeners()
 
 function SaveNotice() {
   const [failed, setFailed] = React.useState(false)
@@ -61,51 +41,61 @@ function SaveNotice() {
     }
   }, [])
   if (!failed) return null
-  return <aside role="alert" className="fixed bottom-20 left-4 right-4 z-50 rounded-xl bg-surface-container-lowest p-4 shadow-lg text-on-surface">
+  return <aside role="alert" className="sticky top-0 z-50 bg-surface-container-lowest p-4 shadow-lg text-on-surface">
     No se pudo guardar el libro. Mantén esta página abierta y libera espacio antes de reintentar.
     <button className="ml-2 font-bold text-primary" onClick={() => useDataStore.setState({})}>Reintentar</button>
   </aside>
 }
 
+function RecoveryScreen() {
+  const [notice, setNotice] = React.useState('')
+  const [saving, setSaving] = React.useState(false)
+  let keys: string[] = []
+  try {
+    keys = Object.keys(localStorage).filter((key) => key.startsWith('finly-storage-recovery-') || key === 'finly-local-storage-data')
+  } catch { /* El navegador puede bloquear el almacenamiento local. */ }
+  const download = async (key?: string) => {
+    setSaving(true)
+    try {
+      const raw = key ? localStorage.getItem(key) : await readStoredRecovery()
+      if (!raw) { setNotice('No hay una copia disponible en ese almacenamiento.'); return }
+      setNotice(await saveLocalFile('finly-libro-recuperacion.json', raw, 'application/json'))
+    } catch { setNotice('No se pudo guardar la copia. Revisa el espacio disponible y vuelve a intentar.') }
+    finally { setSaving(false) }
+  }
+  return <main className="space-y-4 p-6 text-on-surface">
+    <h1>No se pudo abrir tu libro</h1>
+    <p>Conserva una copia de los datos originales antes de volver a intentar.</p>
+    <button disabled={saving} className="min-h-12 rounded-xl bg-primary px-4 text-white" onClick={() => void download()}>
+      Guardar libro local de recuperación
+    </button>
+    {keys.map((key, index) => <button key={key} disabled={saving}
+      className="block min-h-12 rounded-xl border px-4 text-primary" onClick={() => void download(key)}>
+      Guardar copia de recuperación {index + 1}
+    </button>)}
+    {notice && <p role="status">{notice}</p>}
+    <button className="min-h-12 rounded-xl border px-4 text-primary" onClick={() => window.location.reload()}>Reintentar</button>
+  </main>
+}
+
 async function start() {
   await useDataStore.persist.rehydrate()
   if (!useDataStore.persist.hasHydrated()) {
-    root.render(
-      <main className="p-6 text-on-surface">
-        <h1>No se pudo abrir tu libro</h1>
-        <p>Conserva una copia de los datos originales antes de volver a intentar.</p>
-        <button onClick={async () => {
-          const raw = await readStoredRecovery().catch(() => null)
-          if (!raw) return
-          const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }))
-          const link = document.createElement('a')
-          link.href = url
-          link.download = 'finly-libro-recuperacion.json'
-          link.click()
-          URL.revokeObjectURL(url)
-        }}>Descargar libro local de recuperación</button>
-        {Object.keys(localStorage).filter((key) => key.startsWith('finly-storage-recovery-') || key === 'finly-local-storage-data').map((key) => (
-          <button key={key} onClick={() => {
-            const url = URL.createObjectURL(new Blob([localStorage.getItem(key) || ''], { type: 'application/json' }))
-            const link = document.createElement('a')
-            link.href = url
-            link.download = `${key}.json`
-            link.click()
-            URL.revokeObjectURL(url)
-          }}>Descargar copia de recuperación</button>
-        ))}
-        <button onClick={() => window.location.reload()}>Reintentar</button>
-      </main>
-    )
+    root.render(<RecoveryScreen />)
     return
   }
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'finly-book-erased') location.reload()
+  })
   subscribeToRateHistory()
   root.render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter basename={routerBasename}>
-        <App />
         <SaveNotice />
+        <PwaUpdateProvider>
+          <App />
+        </PwaUpdateProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </React.StrictMode>

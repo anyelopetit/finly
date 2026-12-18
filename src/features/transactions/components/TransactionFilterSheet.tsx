@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CalendarDays, Check, SlidersHorizontal, X } from 'lucide-react'
 import type { Account, Category, Currency } from '@/types'
 import { cn } from '@/lib/utils'
+import { useDialogFocus } from '@/components/common/useDialogFocus'
 import {
   DEFAULT_TRANSACTION_FILTERS,
   type TransactionFilters,
@@ -24,6 +25,7 @@ const CURRENCIES: Array<{ value: Currency | 'all'; label: string }> = [
   { value: 'USD', label: 'USD ($)' },
   { value: 'VES', label: 'VES (Bs.)' },
   { value: 'USDT', label: 'USDT (₮)' },
+  { value: 'EUR', label: 'EUR (€)' },
 ]
 
 const PERIODS: Array<{ value: TransactionPeriod; label: string }> = [
@@ -65,7 +67,7 @@ function FilterChip({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-medium transition-all',
+        'inline-flex min-h-12 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-all',
         active
           ? 'bg-primary text-on-primary font-semibold shadow-sm ring-2 ring-primary/20'
           : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
@@ -85,11 +87,11 @@ function SectionHeader({
 }) {
   return (
     <div className="mb-2 flex items-center justify-between gap-2">
-      <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+      <span className="text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant">
         {title}
       </span>
       {hint && (
-        <span className="text-[11px] font-medium text-on-surface-variant/70">{hint}</span>
+        <span className="text-xs font-medium text-on-surface-variant">{hint}</span>
       )}
     </div>
   )
@@ -105,19 +107,11 @@ export function TransactionFilterSheet({
 }: TransactionFilterSheetProps) {
   const reducedMotion = useReducedMotion()
   const [draft, setDraft] = useState<TransactionFilters>(filters)
+  const dialog = useDialogFocus<HTMLDivElement>(onClose, isOpen)
 
   useEffect(() => {
     if (isOpen) setDraft(filters)
   }, [isOpen, filters])
-
-  useEffect(() => {
-    if (!isOpen) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
 
   const activeCount = useMemo(() => countActive(draft), [draft])
 
@@ -160,6 +154,7 @@ export function TransactionFilterSheet({
           />
 
           <motion.div
+            ref={dialog}
             role="dialog"
             aria-modal="true"
             aria-labelledby="filters-title"
@@ -173,30 +168,30 @@ export function TransactionFilterSheet({
               <div className="mx-auto h-1.5 w-10 rounded-full bg-outline-variant/60" />
             </div>
 
-            <header className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-3 sm:pt-5">
-              <div className="flex items-center gap-2">
+            <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-5 pb-2 pt-3 sm:pt-5">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="grid h-8 w-8 place-items-center rounded-full bg-primary-fixed/50 text-primary">
                   <SlidersHorizontal className="h-4 w-4" />
                 </div>
                 <h2
                   id="filters-title"
-                  className="text-[19px] font-semibold tracking-[-0.02em] text-on-surface"
+                  className="text-[1.1875rem] font-semibold tracking-[-0.02em] text-on-surface"
                 >
                   Filtros
                 </h2>
                 {activeCount > 0 && (
-                  <span className="rounded-full bg-secondary-fixed px-2 py-0.5 text-[11px] font-bold text-on-secondary-fixed">
+                  <span className="rounded-full bg-secondary-fixed px-2 py-0.5 text-[0.875rem] font-bold text-on-secondary-fixed">
                     {activeCount} {activeCount === 1 ? 'activo' : 'activos'}
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={reset}
                   disabled={activeCount === 0}
-                  className="rounded-full px-2 py-1 text-[12px] font-semibold text-primary transition-colors hover:bg-primary-fixed/30 disabled:pointer-events-none disabled:opacity-40"
+                  className="rounded-full px-2 py-1 text-[0.875rem] font-semibold text-primary transition-colors hover:bg-primary-fixed/30 disabled:pointer-events-none disabled:opacity-40"
                 >
                   Limpiar todo
                 </button>
@@ -302,14 +297,14 @@ export function TransactionFilterSheet({
               {/* Periodo */}
               <section>
                 <SectionHeader title="Periodo / Fechas" />
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-2">
                   {PERIODS.map((option) => (
                     <button
                       key={option.value}
                       type="button"
                       onClick={() => patch({ period: option.value })}
                       className={cn(
-                        'flex items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-[12px] transition-all',
+                        'flex items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-[0.875rem] transition-all',
                         draft.period === option.value
                           ? 'bg-primary font-semibold text-on-primary shadow-sm ring-2 ring-primary/20'
                           : 'bg-surface-container-low font-medium text-on-surface-variant hover:bg-surface-container'
@@ -322,27 +317,27 @@ export function TransactionFilterSheet({
                 </div>
 
                 {draft.period === 'custom' && (
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <label className="rounded-2xl bg-surface-container-low px-3 py-2">
-                      <span className="block text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                  <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
+                    <label className="min-w-0 rounded-2xl bg-surface-container-low px-3 py-2">
+                      <span className="block text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant">
                         Desde
                       </span>
                       <input
                         type="date"
                         value={draft.customFrom}
                         onChange={(event) => patch({ customFrom: event.target.value })}
-                        className="w-full bg-transparent text-[12px] font-medium text-on-surface outline-none"
+                        className="min-w-0 w-full bg-transparent text-[0.875rem] font-medium text-on-surface outline-none"
                       />
                     </label>
-                    <label className="rounded-2xl bg-surface-container-low px-3 py-2">
-                      <span className="block text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                    <label className="min-w-0 rounded-2xl bg-surface-container-low px-3 py-2">
+                      <span className="block text-[0.875rem] font-bold uppercase tracking-wider text-on-surface-variant">
                         Hasta
                       </span>
                       <input
                         type="date"
                         value={draft.customTo}
                         onChange={(event) => patch({ customTo: event.target.value })}
-                        className="w-full bg-transparent text-[12px] font-medium text-on-surface outline-none"
+                        className="min-w-0 w-full bg-transparent text-[0.875rem] font-medium text-on-surface outline-none"
                       />
                     </label>
                   </div>
@@ -373,16 +368,16 @@ export function TransactionFilterSheet({
               className="shrink-0 border-t border-hairline/60 bg-surface-container-lowest px-5 pt-3"
               style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={handleApply}
-                  className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[18px] bg-secondary-fixed text-[14px] font-bold text-on-secondary-fixed shadow-fab transition-transform active:scale-[0.99]"
+                  className="flex min-h-[52px] flex-[1_1_10rem] items-center justify-center gap-2 rounded-[18px] bg-secondary-fixed px-2 py-2 text-[0.875rem] font-bold text-on-secondary-fixed shadow-fab transition-transform active:scale-[0.99]"
                 >
                   <Check className="h-4 w-4" strokeWidth={2.6} />
                   Aplicar filtros
                   {activeCount > 0 && (
-                    <span className="rounded-full bg-on-secondary-fixed/10 px-1.5 py-0.5 text-[11px] font-bold">
+                    <span className="rounded-full bg-on-secondary-fixed/10 px-1.5 py-0.5 text-[0.875rem] font-bold">
                       {activeCount}
                     </span>
                   )}
@@ -391,7 +386,7 @@ export function TransactionFilterSheet({
                   type="button"
                   onClick={reset}
                   disabled={activeCount === 0}
-                  className="h-[52px] rounded-[18px] bg-surface-container-low px-4 text-[12px] font-semibold text-on-surface-variant transition-colors hover:bg-surface-container disabled:pointer-events-none disabled:opacity-40"
+                  className="min-h-[52px] flex-[1_1_8rem] rounded-[18px] bg-surface-container-low px-3 py-2 text-[0.875rem] font-semibold text-on-surface-variant transition-colors hover:bg-surface-container disabled:pointer-events-none disabled:opacity-40"
                 >
                   Restablecer
                 </button>

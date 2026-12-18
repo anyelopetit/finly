@@ -21,7 +21,7 @@ export function AccountPanel({
   return (
     <div className="rounded-[20px] border border-hairline bg-white p-2 shadow-pop">
       <div className="flex items-center justify-between px-2 pb-1.5 pt-0.5">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">
+        <span className="text-[0.875rem] font-semibold uppercase tracking-[0.14em] text-muted">
           Seleccionar Cuenta
         </span>
         <button
@@ -60,10 +60,10 @@ export function AccountPanel({
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[13px] font-medium truncate">{account.name}</span>
+                  <span className="text-[0.875rem] font-medium truncate">{account.name}</span>
                   <span
                     className={cn(
-                      'text-[9px] font-bold uppercase px-1 py-0.2 rounded',
+                      'text-[0.875rem] font-bold uppercase px-1 py-0.2 rounded',
                       account.currency === 'USD'
                         ? 'bg-secondary-fixed/50 text-secondary-fixed-variant'
                         : 'bg-primary-fixed/50 text-primary'
@@ -72,7 +72,7 @@ export function AccountPanel({
                     {account.currency}
                   </span>
                 </div>
-                <span className="text-[11px] text-on-surface-variant truncate block">
+                <span className="text-[0.875rem] text-on-surface-variant truncate block">
                   {account.provider}
                 </span>
               </div>

@@ -1,75 +1,47 @@
-import { useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { useDataStore } from '@/store/dataStore'
+import { ObligationDialog } from './ObligationDialog'
+import { MAX_AMOUNT, parseDecimalInput } from '@/lib/money'
 
 interface ContributeModalProps {
   initialAmount?: string
   goalId: string | null
   onClose: () => void
-  onContribute: (goalId: string, amount: number, note?: string) => void
+  onContribute: (goalId: string, amount: number, note?: string, requestId?: string) => Promise<void>
 }
 
 export function ContributeModal({ goalId, initialAmount = '', onClose, onContribute }: ContributeModalProps) {
-  const [actionAmount, setActionAmount] = useState(initialAmount)
-  const [actionNote, setActionNote] = useState('')
+  const goal = useDataStore((state) => state.goals.find((item) => item.id === goalId))
+  const [amount, setAmount] = useState(initialAmount)
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const requestId = useRef(crypto.randomUUID())
+  const close = () => { setAmount(initialAmount); setNote(''); setError(''); requestId.current = crypto.randomUUID(); onClose() }
+  if (!goalId) return null
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!goalId || !actionAmount) return
-    onContribute(goalId, parseFloat(actionAmount), actionNote)
-    setActionAmount('')
-    setActionNote('')
-    onClose()
-  }
-
-  return (
-    <AnimatePresence>
-      {goalId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className="relative w-full max-w-md bg-surface-container-lowest rounded-3xl p-6 shadow-2xl z-10 space-y-4"
-          >
-            <h2 className="text-headline-sm font-bold text-on-surface">Aportar Ahorro</h2>
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <Input
-                label="Monto a aportar"
-                type="number"
-                step="0.01"
-                min="0.5"
-                placeholder="50.00"
-                value={actionAmount}
-                onChange={(e) => setActionAmount(e.target.value)}
-                required
-              />
-              <Input
-                label="Nota o motivo"
-                placeholder="Ej. Quincena de ahorro"
-                value={actionNote}
-                onChange={(e) => setActionNote(e.target.value)}
-              />
-              <div className="flex gap-2 pt-2">
-                <Button type="button" variant="outline" fullWidth onClick={onClose}>
-                  Cancelar
-                </Button>
-                <Button type="submit" variant="secondary" fullWidth>
-                  Confirmar Aporte
-                </Button>
-              </div>
-            </form>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
-  )
+  return <ObligationDialog title="Aportar a la meta" onClose={() => { if (!saving) close() }}>
+    <p className="mb-3 text-body-md text-on-surface-variant">Meta · {goal?.name ?? 'Tu meta'}</p>
+    <form className="space-y-3" onSubmit={async (event) => {
+      event.preventDefault()
+      if (saving) return
+      const value = parseDecimalInput(amount)
+      if (value === null || value <= 0 || value > MAX_AMOUNT) { setError('Escribe un monto válido mayor que cero.'); return }
+      try { setSaving(true); await onContribute(goalId, value, note.trim(), requestId.current); close() }
+      catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo guardar el aporte.') }
+      finally { setSaving(false) }
+    }}>
+      <Input label={`Monto del aporte${goal ? ` (${goal.currency})` : ''}`} inputMode="decimal"
+        placeholder="50,00" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+      <details className="rounded-xl bg-surface-container-low p-3">
+        <summary className="min-h-10 cursor-pointer font-semibold text-primary">Añadir nota (opcional)</summary>
+        <Input label="Nota del aporte" value={note} onChange={(e) => setNote(e.target.value)} />
+      </details>
+      {error && <p role="alert" className="text-error">{error}</p>}
+      <Button type="submit" fullWidth disabled={saving}>{saving ? 'Guardando…' : 'Guardar aporte'}</Button>
+      <Button type="button" variant="outline" fullWidth disabled={saving} onClick={close}>Cancelar</Button>
+    </form>
+  </ObligationDialog>
 }

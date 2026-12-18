@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion'
+import { Link } from 'react-router-dom'
 import type { Insight } from '@/types'
 import {
   Sparkles,
@@ -69,24 +70,18 @@ export function InsightCard({ insight }: InsightCardProps) {
             </span>
           )}
         </div>
-        <p
-          className="text-body-sm text-on-surface-variant leading-snug"
-          dangerouslySetInnerHTML={{
-            __html: insight.message.replace(
-              /\*\*(.*?)\*\*/g,
-              '<strong class="text-on-surface font-semibold">$1</strong>'
-            ),
-          }}
-        />
+        <p className="text-body-sm text-on-surface-variant leading-snug">
+          {insight.message.split(/(\*\*.*?\*\*)/g).map((part, index) =>
+            part.startsWith('**') && part.endsWith('**')
+              ? <strong key={index} className="text-on-surface font-semibold">{part.slice(2, -2)}</strong>
+              : part)}
+        </p>
+        <Link to={insight.type === 'goal_progress' ? '/metas' : '/analisis'}
+          className="mt-2 inline-flex min-h-12 items-center gap-1 rounded-xl px-2 font-semibold text-primary focus-visible:outline focus-visible:outline-2">
+          {insight.type === 'goal_progress' ? 'Ver metas' : 'Ver análisis'} <ArrowRight aria-hidden="true" className="h-4 w-4" />
+        </Link>
       </div>
 
-      {/* Arrow */}
-      <motion.button
-        whileTap={{ scale: 0.9 }}
-        className="w-8 h-8 rounded-full bg-surface-container-lowest text-primary flex items-center justify-center shrink-0 cursor-pointer"
-      >
-        <ArrowRight className="w-4 h-4" />
-      </motion.button>
     </motion.div>
   )
 }

@@ -35,12 +35,15 @@ export default function SavingsPage() {
   const paying = positions.find((o) => o.id === payDebtId)
   const editing = positions.find((o) => o.id === editDebtId)
 
-  const hasSavingsData = goals.length > 0 || positions.length > 0
+  const receivables = positions.filter((o) => o.currency === activeCurrency && o.kind === 'receivable')
+    .reduce((total, o) => total + o.remainingMinor, 0)
+  const otherCurrencies = [...new Set(positions.filter((o) => o.remainingMinor > 0 && o.currency !== activeCurrency).map((o) => o.currency))]
+  const hasTabData = activeTab === 'goals' ? goals.length > 0 : positions.length > 0
 
   return (
     <div className="flex flex-col w-full pb-8 space-y-4 pt-1">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-headline-lg text-on-surface font-bold tracking-tight">
             Metas y Deudas
@@ -49,23 +52,24 @@ export default function SavingsPage() {
             Planifica tu ahorro y mantén el control
           </p>
         </div>
-        <Button
+        {hasTabData && <Button
           variant="secondary"
           size="sm"
+          className="shrink-0 whitespace-nowrap px-3"
           onClick={() => (activeTab === 'goals' ? setIsNewGoalOpen(true) : setIsNewDebtOpen(true))}
         >
           <Plus className="w-4 h-4 mr-0.5" />
           {activeTab === 'goals' ? 'Nueva Meta' : 'Nueva Deuda'}
-        </Button>
+        </Button>}
       </div>
 
       {/* Hero Overview Card — only when there is real data to show */}
-      {hasSavingsData && (
+      {hasTabData && (
         <div className="bg-gradient-to-br from-primary via-primary-container to-primary text-white rounded-3xl p-6 shadow-hero space-y-4">
           <div className="flex justify-between items-start">
             <div>
               <span className="text-label-sm text-surface-container-high uppercase tracking-wider font-semibold">
-                {activeTab === 'goals' ? 'Ahorro Acumulado en Metas' : 'Deuda Total Pendiente'}
+                {activeTab === 'goals' ? `Ahorro en metas · ${activeCurrency}` : `Por pagar · ${activeCurrency}`}
               </span>
               <h2 className="text-display font-black mt-1">
                 {isHidden
@@ -84,7 +88,11 @@ export default function SavingsPage() {
             </div>
           </div>
 
-          {activeTab === 'goals' && totalGoalTarget > 0 && (
+          {activeTab === 'debts' && <div>
+            <p>Por cobrar · {activeCurrency} · {formatCurrency(receivables, activeCurrency, isHidden)}</p>
+            {otherCurrencies.length > 0 && <p className="mt-2 text-sm">También hay pendientes en {otherCurrencies.join(', ')}. Revisa la lista.</p>}
+          </div>}
+          {!isHidden && activeTab === 'goals' && totalGoalTarget > 0 && (
             <div className="space-y-1.5 pt-2 border-t border-white/10">
               <div className="flex justify-between text-body-sm text-surface-container-high">
                 <span>Meta total: {formatCurrency(totalGoalTarget, activeCurrency)}</span>

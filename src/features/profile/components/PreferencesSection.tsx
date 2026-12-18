@@ -17,6 +17,10 @@ export function PreferencesSection() {
           </p>
         </div>
         <button
+          type="button"
+          role="switch"
+          aria-label="Modo privacidad"
+          aria-checked={isHidden}
           onClick={togglePrivacy}
           className={`w-12 h-7 rounded-full p-1 transition-colors cursor-pointer ${
             isHidden ? 'bg-primary' : 'bg-surface-container-high'
@@ -30,7 +34,7 @@ export function PreferencesSection() {
         </button>
       </div>
 
-      <div className="flex items-center justify-between py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 py-2">
         <div>
           <p className="text-label-md font-bold text-on-surface">Moneda Predeterminada</p>
           <p className="text-body-sm text-on-surface-variant">Alterna en cualquier momento</p>
@@ -38,6 +42,8 @@ export function PreferencesSection() {
         <div className="flex gap-1 bg-surface-container-low p-1 rounded-full">
           {(['USD', 'VES'] as const).map((c: Currency) => (
             <button
+              type="button"
+              aria-pressed={activeCurrency === c}
               key={c}
               onClick={() => setActiveCurrency(c)}
               className={`px-3 py-1 rounded-full text-label-sm font-bold cursor-pointer ${

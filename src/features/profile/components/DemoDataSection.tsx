@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog'
 import { Button } from '@/components/ui/Button'
 import { Database, RotateCcw, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -14,13 +16,14 @@ export function DemoDataSection({
   onToggleDemo,
   onClearAll,
 }: DemoDataSectionProps) {
+  const [confirmRestore, setConfirmRestore] = useState(false)
   const recoveryKeys = Object.keys(window.localStorage).filter((key) => key.startsWith('finly-storage-recovery-'))
 
   return (
     <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full bg-primary-fixed/40 text-primary flex items-center justify-center">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="w-8 h-8 shrink-0 rounded-full bg-primary-fixed/40 text-primary flex items-center justify-center">
             <Database className="w-4 h-4" />
           </div>
           <div>
@@ -82,7 +85,7 @@ export function DemoDataSection({
         </button>
       </div>
 
-      <p className="text-[11px] leading-4 text-on-surface-variant/80">
+      <p className="text-[0.875rem] leading-4 text-on-surface-variant/80">
         Al desactivar los datos de prueba vuelves a tu espacio real. Al activarlos, tu espacio real se
         conserva en este navegador y se restaura al apagarlos.
       </p>
@@ -103,16 +106,7 @@ export function DemoDataSection({
         <Button
           variant="outline"
           fullWidth
-          onClick={async () => {
-            if (
-              window.confirm(
-                'Restaurar la copia anterior a la última actualización. Se reemplazarán los datos actuales.'
-              ) &&
-              await restoreMigrationBackup()
-            ) {
-              window.location.reload()
-            }
-          }}
+          onClick={() => setConfirmRestore(true)}
         >
           <RotateCcw className="w-4.5 h-4.5 mr-1" />
           Restaurar copia previa a la actualización
@@ -128,6 +122,13 @@ export function DemoDataSection({
         <Trash2 className="w-4.5 h-4.5 mr-1" />
         Borrar datos locales y empezar de cero
       </Button>
+      {confirmRestore && <ConfirmActionDialog title="Restaurar copia anterior"
+        description="Se reemplazarán los datos actuales por la copia previa a la actualización. Exporta tu libro actual antes de continuar."
+        confirmLabel="Restaurar copia" onClose={() => setConfirmRestore(false)}
+        onConfirm={async () => {
+          if (!await restoreMigrationBackup()) throw new Error('No se pudo restaurar la copia.')
+          window.location.reload()
+        }} />}
     </div>
   )
 }
